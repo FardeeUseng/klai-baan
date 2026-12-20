@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  Bell,
   ChevronDown,
   Home,
   LogIn,
@@ -15,6 +14,7 @@ import {
   Sparkles,
   Store,
 } from "lucide-react";
+import { NotificationDropdown } from "@/components/layout/NotificationDropdown";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import {
@@ -24,8 +24,8 @@ import {
 import { getRoleDisplayLabel } from "@/lib/auth";
 import {
   buildHomeUrl,
-  parseAreaParam,
-  parseCategoryParam,
+  parseAreaListParam,
+  parseCategoryListParam,
   parseFeedModeParam,
   parseOnlyAvailableParam,
 } from "@/lib/queryParams";
@@ -42,7 +42,6 @@ export function TopNavbar() {
     areas,
     authUser,
     signOut,
-    unreadNotificationCount,
     setSelectedArea,
     setActiveMode,
     setSelectedCategory,
@@ -54,13 +53,24 @@ export function TopNavbar() {
     pathname.startsWith("/market/") ||
     pathname.startsWith("/listings/");
   const urlMode = parseFeedModeParam(searchParams.get("mode"));
-  const urlArea = parseAreaParam(searchParams.get("area"));
-  const urlCategory = parseCategoryParam(searchParams.get("cat"));
+  const rawAreaParam = searchParams.get("area");
+  const urlAreas = parseAreaListParam(rawAreaParam);
+  const urlCategories = parseCategoryListParam(searchParams.get("cat"));
   const urlOnlyAvailable = parseOnlyAvailableParam(searchParams.get("avail"));
   const urlQuery = searchParams.get("q") ?? "";
 
   const activeMode: FeedMode = urlMode ?? "all";
-  const selectedArea: SubDistrictId = urlArea ?? state.preferences.selectedArea;
+  let selectedAreaValue: string = state.preferences.selectedArea;
+  if (rawAreaParam !== null) {
+    if (urlAreas.length === 0) {
+      selectedAreaValue = "all";
+    } else if (urlAreas.length === 1) {
+      selectedAreaValue = urlAreas[0];
+    } else {
+      selectedAreaValue = "__multi__";
+    }
+  }
+  const hasMultiAreas = urlAreas.length > 1;
   const onlyAvailable = urlOnlyAvailable ?? false;
 
   const [draftQuery, setDraftQuery] = useState(urlQuery);
@@ -90,15 +100,23 @@ export function TopNavbar() {
     router.push("/", { scroll: false });
   }
 
-  function handleAreaChange(nextArea: SubDistrictId) {
+  function handleAreaChange(nextValue: string) {
+    if (nextValue === "__multi__") {
+      return;
+    }
+    const nextArea = nextValue as SubDistrictId;
     setSelectedArea(nextArea);
     if (!isHome) {
       return;
     }
+    let nextAreas: Exclude<SubDistrictId, "all">[] = [];
+    if (nextArea !== "all") {
+      nextAreas = [nextArea];
+    }
     const nextUrl = buildHomeUrl({
       mode: activeMode,
-      area: nextArea,
-      category: urlCategory,
+      areas: nextAreas,
+      categories: urlCategories,
       onlyAvailable,
       query: draftQuery,
     });
@@ -108,17 +126,22 @@ export function TopNavbar() {
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     let targetMode: FeedMode = "all";
-    let targetCategory = null;
+    let targetCategories = urlCategories;
     let targetOnlyAvailable = false;
+    let targetAreas = urlAreas;
     if (isHome) {
       targetMode = activeMode;
-      targetCategory = urlCategory;
       targetOnlyAvailable = onlyAvailable;
+    } else {
+      targetCategories = [];
+      if (rawAreaParam === null && state.preferences.selectedArea !== "all") {
+        targetAreas = [state.preferences.selectedArea];
+      }
     }
     const nextUrl = buildHomeUrl({
       mode: targetMode,
-      area: selectedArea,
-      category: targetCategory,
+      areas: targetAreas,
+      categories: targetCategories,
       onlyAvailable: targetOnlyAvailable,
       query: draftQuery,
     });
@@ -149,13 +172,6 @@ export function TopNavbar() {
       return `${base} text-[#0d9488]`;
     }
     return `${base} opacity-75`;
-  }
-
-  let badgeText = "";
-  if (unreadNotificationCount > 9) {
-    badgeText = "9+";
-  } else if (unreadNotificationCount > 0) {
-    badgeText = String(unreadNotificationCount);
   }
 
   return (
@@ -213,12 +229,17 @@ export function TopNavbar() {
               </span>
               <span className="sr-only">เลือกตำบล/พื้นที่</span>
               <select
-                value={selectedArea}
+                value={selectedAreaValue}
                 onChange={(event) => {
-                  handleAreaChange(event.target.value as SubDistrictId);
+                  handleAreaChange(event.target.value);
                 }}
                 className="w-full min-w-0 cursor-pointer appearance-none truncate bg-transparent pr-1 text-[12px] font-bold text-slate-800 focus:outline-none"
               >
+                {hasMultiAreas && (
+                  <option value="__multi__">
+                    เลือก {urlAreas.length} ตำบล
+                  </option>
+                )}
                 {areas.map((area) => {
                   return (
                     <option key={area.id} value={area.id}>
@@ -248,8 +269,8 @@ export function TopNavbar() {
                 if (nextVal.length === 0 && isHome) {
                   const nextUrl = buildHomeUrl({
                     mode: activeMode,
-                    area: selectedArea,
-                    category: urlCategory,
+                    areas: urlAreas,
+                    categories: urlCategories,
                     onlyAvailable,
                     query: "",
                   });
@@ -349,18 +370,7 @@ export function TopNavbar() {
                     </span>
                   </Link>
 
-                  <Link
-                    href="/notifications"
-                    className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-700 shadow-xs transition hover:border-teal-200 hover:bg-[#ecfdf5] hover:text-[#0d9488]"
-                    aria-label="การแจ้งเตือน"
-                  >
-                    <Bell className="h-4 w-4" />
-                    {unreadNotificationCount > 0 && (
-                      <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9.5px] font-extrabold text-white ring-2 ring-white">
-                        {badgeText}
-                      </span>
-                    )}
-                  </Link>
+                  <NotificationDropdown variant="desktop" />
 
                   <button
                     type="button"

@@ -204,9 +204,11 @@ export function rankListings(params: {
   listings: ListingItem[];
   reviews: ReviewItem[];
   selectedArea: SubDistrictId;
+  selectedAreas?: Exclude<SubDistrictId, "all">[];
   categoryClicks: Partial<Record<CategoryId, number>>;
   searchQuery: string;
   selectedCategory: CategoryId | null;
+  selectedCategories?: CategoryId[];
   onlyAvailable: boolean;
   nowMs: number;
 }): RankedListing[] {
@@ -214,22 +216,41 @@ export function rankListings(params: {
     listings,
     reviews,
     selectedArea,
+    selectedAreas,
     categoryClicks,
     searchQuery,
     selectedCategory,
+    selectedCategories,
     onlyAvailable,
     nowMs,
   } = params;
+
+  let activeAreas: Exclude<SubDistrictId, "all">[] = [];
+  if (selectedAreas !== undefined) {
+    activeAreas = selectedAreas;
+  } else if (selectedArea !== "all") {
+    activeAreas = [selectedArea];
+  }
+
+  let activeCategories: CategoryId[] = [];
+  if (selectedCategories !== undefined) {
+    activeCategories = selectedCategories;
+  } else if (selectedCategory !== null) {
+    activeCategories = [selectedCategory];
+  }
 
   const globalMean = calculateGlobalMeanRating(listings, reviews);
   const ranked: RankedListing[] = [];
 
   for (const listing of listings) {
-    if (selectedArea !== "all" && listing.areaId !== selectedArea) {
+    if (activeAreas.length > 0 && !activeAreas.includes(listing.areaId)) {
       continue;
     }
 
-    if (selectedCategory !== null && listing.categoryId !== selectedCategory) {
+    if (
+      activeCategories.length > 0 &&
+      !activeCategories.includes(listing.categoryId)
+    ) {
       continue;
     }
 
@@ -261,7 +282,7 @@ export function rankListings(params: {
     }
 
     const matchedArea =
-      selectedArea !== "all" && listing.areaId === selectedArea;
+      activeAreas.length > 0 && activeAreas.includes(listing.areaId);
     let areaBonus = 0;
     if (matchedArea) {
       areaBonus = 0.35;

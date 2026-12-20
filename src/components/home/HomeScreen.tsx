@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
-  Bell,
+  Check,
   ChevronDown,
   ChevronRight,
   Home,
@@ -13,7 +13,6 @@ import {
   List,
   LogIn,
   LogOut,
-  MapPin,
   Newspaper,
   Search,
   Settings,
@@ -31,13 +30,14 @@ import {
 import { BannerSlider } from "@/components/home/BannerSlider";
 import { CategoryIcon } from "@/components/home/CategoryIcon";
 import { ListingCard } from "@/components/home/ListingCard";
+import { NotificationDropdown } from "@/components/layout/NotificationDropdown";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import { getAreaById, getCategoryById } from "@/lib/format";
 import {
   buildHomeUrl,
-  parseAreaParam,
-  parseCategoryParam,
+  parseAreaListParam,
+  parseCategoryListParam,
   parseFeedModeParam,
   parseOnlyAvailableParam,
 } from "@/lib/queryParams";
@@ -88,18 +88,37 @@ function getDeliveryStatusMeta(groupId: string): {
   };
 }
 
+type SpecificAreaId = Exclude<SubDistrictId, "all">;
+
+function parseHomeFiltersFromSearch(search: string): {
+  mode: FeedMode;
+  areas: SpecificAreaId[];
+  categories: CategoryId[];
+  onlyAvailable: boolean;
+  query: string;
+} {
+  const params = new URLSearchParams(search);
+  return {
+    mode: parseFeedModeParam(params.get("mode")) ?? "all",
+    areas: parseAreaListParam(params.get("area")),
+    categories: parseCategoryListParam(params.get("cat")),
+    onlyAvailable: parseOnlyAvailableParam(params.get("avail")) ?? false,
+    query: params.get("q") ?? "",
+  };
+}
+
 interface HomeScreenProps {
   initialMode?: FeedMode | null;
-  initialArea?: SubDistrictId | null;
-  initialCategory?: CategoryId | null;
+  initialAreas?: SpecificAreaId[];
+  initialCategories?: CategoryId[];
   initialOnlyAvailable?: boolean | null;
   initialQuery?: string;
 }
 
 export function HomeScreen({
   initialMode = null,
-  initialArea = null,
-  initialCategory = null,
+  initialAreas = [],
+  initialCategories = [],
   initialOnlyAvailable = null,
   initialQuery = "",
 }: HomeScreenProps) {
@@ -116,7 +135,6 @@ export function HomeScreen({
     listings,
     reviews,
     deliveryGroups,
-    unreadNotificationCount,
     setSelectedArea,
     setActiveMode,
     setSelectedCategory,
@@ -134,117 +152,270 @@ export function HomeScreen({
     setReferenceNowMs(Date.now());
   }, []);
 
-  // Derive active filter state directly from URL query params (SSR-seeded on first render)
+  // URL query snapshot (SSR-seeded on first render)
   const rawMode = searchParams.get("mode");
   const rawArea = searchParams.get("area");
   const rawCategory = searchParams.get("cat");
   const rawOnlyAvailable = searchParams.get("avail");
   const rawQuery = searchParams.get("q");
+  const searchParamsKey = searchParams.toString();
 
-  const activeMode: FeedMode =
-    parseFeedModeParam(rawMode) ?? initialMode ?? "all";
+  const [activeMode, setActiveModeState] = useState<FeedMode>(() => {
+    return parseFeedModeParam(rawMode) ?? initialMode ?? "all";
+  });
 
-  let selectedCategory: CategoryId | null = null;
-  if (rawCategory !== null) {
-    selectedCategory = parseCategoryParam(rawCategory);
-  } else {
-    selectedCategory = initialCategory;
-  }
+  const [selectedCategories, setSelectedCategoriesState] = useState<
+    CategoryId[]
+  >(() => {
+    if (rawCategory !== null) {
+      return parseCategoryListParam(rawCategory);
+    }
+    return initialCategories;
+  });
 
-  let onlyAvailable = false;
-  if (rawOnlyAvailable !== null) {
-    onlyAvailable = parseOnlyAvailableParam(rawOnlyAvailable) ?? false;
-  } else if (initialOnlyAvailable !== null) {
-    onlyAvailable = initialOnlyAvailable;
-  }
+  const [onlyAvailable, setOnlyAvailableState] = useState<boolean>(() => {
+    if (rawOnlyAvailable !== null) {
+      return parseOnlyAvailableParam(rawOnlyAvailable) ?? false;
+    }
+    if (initialOnlyAvailable !== null) {
+      return initialOnlyAvailable;
+    }
+    return false;
+  });
 
-  const urlQuery: string = rawQuery ?? initialQuery;
+  const [selectedAreas, setSelectedAreasState] = useState<SpecificAreaId[]>(
+    () => {
+      if (rawArea !== null) {
+        return parseAreaListParam(rawArea);
+      }
+      return initialAreas;
+    }
+  );
 
-  const urlArea = parseAreaParam(rawArea);
-  let selectedArea: SubDistrictId = initialArea ?? "all";
-  if (urlArea !== null) {
-    selectedArea = urlArea;
-  } else if (isHydrated && rawArea === null) {
-    selectedArea = state.preferences.selectedArea;
-  }
+  const [searchQuery, setSearchQuery] = useState<string>(
+    rawQuery ?? initialQuery
+  );
 
-  const [searchQuery, setSearchQuery] = useState(urlQuery);
+  const filterRef = useRef({
+    mode: activeMode,
+    areas: selectedAreas,
+    categories: selectedCategories,
+    onlyAvailable,
+    query: searchQuery,
+  });
+  const lastPushedUrlRef = useRef<string>(
+    buildHomeUrl({
+      mode: activeMode,
+      areas: selectedAreas,
+      categories: selectedCategories,
+      onlyAvailable,
+      query: searchQuery,
+    })
+  );
+  const didHydrateAreaRef = useRef(false);
 
+  // Sync URL -> state only when the live browser URL differs from our latest commit
+  // (avoids stale queued useSearchParams updates clobbering rapid multi-select clicks)
   useEffect(() => {
-    setSearchQuery(urlQuery);
-  }, [urlQuery]);
+    if (typeof window === "undefined") {
+      return;
+    }
 
-  const currentArea = getAreaById(selectedArea);
+    function syncFromWindowLocation() {
+      if (window.location.pathname !== "/") {
+        return;
+      }
+      const next = parseHomeFiltersFromSearch(window.location.search);
+      const actualUrl = buildHomeUrl(next);
+      if (actualUrl === lastPushedUrlRef.current) {
+        return;
+      }
+      filterRef.current = next;
+      setActiveModeState(next.mode);
+      setSelectedAreasState(next.areas);
+      setSelectedCategoriesState(next.categories);
+      setOnlyAvailableState(next.onlyAvailable);
+      setSearchQuery(next.query);
+      lastPushedUrlRef.current = actualUrl;
+    }
 
-  function pushHomeFilters(
+    syncFromWindowLocation();
+    window.addEventListener("popstate", syncFromWindowLocation);
+    return () => {
+      window.removeEventListener("popstate", syncFromWindowLocation);
+    };
+  }, [searchParamsKey]);
+
+  // Apply persisted single-area preference once after hydration when URL has no area param
+  useEffect(() => {
+    if (!isHydrated || didHydrateAreaRef.current) {
+      return;
+    }
+    didHydrateAreaRef.current = true;
+    const liveHasAreaParam =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).has("area");
+    if (
+      !liveHasAreaParam &&
+      rawArea === null &&
+      initialAreas.length === 0 &&
+      filterRef.current.areas.length === 0 &&
+      state.preferences.selectedArea !== "all"
+    ) {
+      const nextAreas: SpecificAreaId[] = [state.preferences.selectedArea];
+      filterRef.current = {
+        ...filterRef.current,
+        areas: nextAreas,
+      };
+      setSelectedAreasState(nextAreas);
+    }
+  }, [isHydrated, rawArea, initialAreas.length, state.preferences.selectedArea]);
+
+  let areaSelectValue = "all";
+  if (selectedAreas.length === 1) {
+    areaSelectValue = selectedAreas[0];
+  } else if (selectedAreas.length > 1) {
+    areaSelectValue = "__multi__";
+  }
+  const hasMultiAreas = selectedAreas.length > 1;
+
+  let areasSummaryLabel = "ทุกตำบล";
+  if (selectedAreas.length === 1) {
+    areasSummaryLabel = getAreaById(selectedAreas[0]).shortName;
+  } else if (selectedAreas.length > 1) {
+    areasSummaryLabel = selectedAreas
+      .map((areaId) => {
+        return getAreaById(areaId).shortName;
+      })
+      .join(", ");
+  }
+
+  function commitHomeFilters(
     overrides: Partial<{
       mode: FeedMode;
-      area: SubDistrictId;
-      category: CategoryId | null;
+      areas: SpecificAreaId[];
+      categories: CategoryId[];
       onlyAvailable: boolean;
       query: string;
     }>,
     replaceHistory: boolean = false
   ) {
-    let nextMode = activeMode;
+    const prev = filterRef.current;
+    let nextMode = prev.mode;
     if (overrides.mode !== undefined) {
       nextMode = overrides.mode;
     }
-    let nextArea = selectedArea;
-    if (overrides.area !== undefined) {
-      nextArea = overrides.area;
+    let nextAreas = prev.areas;
+    if (overrides.areas !== undefined) {
+      nextAreas = overrides.areas;
     }
-    let nextCategory = selectedCategory;
-    if (overrides.category !== undefined) {
-      nextCategory = overrides.category;
+    let nextCategories = prev.categories;
+    if (overrides.categories !== undefined) {
+      nextCategories = overrides.categories;
     }
-    let nextOnlyAvailable = onlyAvailable;
+    let nextOnlyAvailable = prev.onlyAvailable;
     if (overrides.onlyAvailable !== undefined) {
       nextOnlyAvailable = overrides.onlyAvailable;
     }
-    let nextQuery = searchQuery;
+    let nextQuery = prev.query;
     if (overrides.query !== undefined) {
       nextQuery = overrides.query;
     }
 
-    const nextState = {
+    filterRef.current = {
       mode: nextMode,
-      area: nextArea,
-      category: nextCategory,
+      areas: nextAreas,
+      categories: nextCategories,
       onlyAvailable: nextOnlyAvailable,
       query: nextQuery,
     };
 
-    const nextUrl = buildHomeUrl(nextState);
-    if (replaceHistory) {
-      router.replace(nextUrl, { scroll: false });
-      return;
+    setActiveModeState(nextMode);
+    setSelectedAreasState(nextAreas);
+    setSelectedCategoriesState(nextCategories);
+    setOnlyAvailableState(nextOnlyAvailable);
+    setSearchQuery(nextQuery);
+
+    const nextUrl = buildHomeUrl({
+      mode: nextMode,
+      areas: nextAreas,
+      categories: nextCategories,
+      onlyAvailable: nextOnlyAvailable,
+      query: nextQuery,
+    });
+    lastPushedUrlRef.current = nextUrl;
+
+    if (typeof window !== "undefined") {
+      if (replaceHistory) {
+        window.history.replaceState(null, "", nextUrl);
+      } else {
+        window.history.pushState(null, "", nextUrl);
+      }
     }
-    router.push(nextUrl, { scroll: false });
   }
 
   function handleSearchChange(nextQuery: string) {
-    setSearchQuery(nextQuery);
-    pushHomeFilters({ query: nextQuery }, true);
+    commitHomeFilters({ query: nextQuery }, true);
   }
 
-  function handleAreaSelect(nextArea: SubDistrictId) {
+  function handleAreaSelect(nextValue: string) {
+    if (nextValue === "__multi__") {
+      return;
+    }
+    const nextArea = nextValue as SubDistrictId;
     setSelectedArea(nextArea);
-    pushHomeFilters({ area: nextArea });
+    let nextAreas: SpecificAreaId[] = [];
+    if (nextArea !== "all") {
+      nextAreas = [nextArea];
+    }
+    commitHomeFilters({ areas: nextAreas });
+  }
+
+  function handleAreaToggle(areaId: SubDistrictId) {
+    if (areaId === "all") {
+      setSelectedArea("all");
+      commitHomeFilters({ areas: [] });
+      return;
+    }
+
+    const currentAreas = filterRef.current.areas;
+    let nextAreas: SpecificAreaId[] = [];
+    if (currentAreas.includes(areaId)) {
+      nextAreas = currentAreas.filter((item) => {
+        return item !== areaId;
+      });
+    } else {
+      nextAreas = [...currentAreas, areaId];
+    }
+
+    if (nextAreas.length === 1) {
+      setSelectedArea(nextAreas[0]);
+    } else {
+      setSelectedArea("all");
+    }
+    commitHomeFilters({ areas: nextAreas });
   }
 
   function handleAvailabilityToggle(nextEnabled: boolean) {
     setOnlyAvailable(nextEnabled);
-    pushHomeFilters({ onlyAvailable: nextEnabled });
+    commitHomeFilters({ onlyAvailable: nextEnabled });
   }
 
   function clearFeedFilters() {
-    setSearchQuery("");
     setSelectedArea("all");
     setActiveMode("all");
     setSelectedCategory(null);
     setOnlyAvailable(false);
-    router.push("/", { scroll: false });
+    commitHomeFilters(
+      {
+        mode: "all",
+        areas: [],
+        categories: [],
+        onlyAvailable: false,
+        query: "",
+      },
+      false
+    );
   }
 
   const onlineProvidersCount = useMemo(() => {
@@ -268,29 +439,44 @@ export function HomeScreen({
   const categoryCounts = useMemo(() => {
     const map: Partial<Record<CategoryId, number>> = {};
     for (const item of listings) {
+      if (selectedAreas.length > 0 && !selectedAreas.includes(item.areaId)) {
+        continue;
+      }
+      if (onlyAvailable && !item.isAvailable) {
+        continue;
+      }
+      if (searchQuery.trim().length > 0) {
+        const searchResult = matchListingSearch(item, searchQuery);
+        if (!searchResult.matched) {
+          continue;
+        }
+      }
       map[item.categoryId] = (map[item.categoryId] ?? 0) + 1;
     }
     return map;
-  }, [listings]);
+  }, [listings, selectedAreas, onlyAvailable, searchQuery]);
 
   const modeListings = useMemo(() => {
     return listings.filter((listing) => {
       if (activeMode === "all") {
         return true;
       }
-      if (searchQuery.trim().length > 0 && selectedCategory === null) {
+      if (searchQuery.trim().length > 0 && selectedCategories.length === 0) {
         return true;
       }
       return listing.mode === activeMode;
     });
-  }, [listings, activeMode, searchQuery, selectedCategory]);
+  }, [listings, activeMode, searchQuery, selectedCategories]);
 
   const areaCounts = useMemo(() => {
     const map: Partial<Record<SubDistrictId, number>> = {};
     let totalMatching = 0;
 
     for (const item of modeListings) {
-      if (selectedCategory !== null && item.categoryId !== selectedCategory) {
+      if (
+        selectedCategories.length > 0 &&
+        !selectedCategories.includes(item.categoryId)
+      ) {
         continue;
       }
       if (onlyAvailable && !item.isAvailable) {
@@ -308,7 +494,7 @@ export function HomeScreen({
 
     map.all = totalMatching;
     return map;
-  }, [modeListings, selectedCategory, onlyAvailable, searchQuery]);
+  }, [modeListings, selectedCategories, onlyAvailable, searchQuery]);
 
   const rankedListings = useMemo(() => {
     let reviewList = reviews;
@@ -318,10 +504,12 @@ export function HomeScreen({
     return rankListings({
       listings: modeListings,
       reviews: reviewList,
-      selectedArea,
+      selectedArea: "all",
+      selectedAreas,
       categoryClicks: state.preferences.categoryClicks,
       searchQuery,
-      selectedCategory,
+      selectedCategory: null,
+      selectedCategories,
       onlyAvailable,
       nowMs: referenceNowMs,
     });
@@ -329,48 +517,78 @@ export function HomeScreen({
     dataSource,
     modeListings,
     reviews,
-    selectedArea,
+    selectedAreas,
     state.preferences.categoryClicks,
     searchQuery,
-    selectedCategory,
+    selectedCategories,
     onlyAvailable,
     referenceNowMs,
   ]);
 
-  function handleCategoryTileClick(categoryId: CategoryId) {
-    const category = getCategoryById(categoryId);
+  function handleCategoryToggle(categoryId: CategoryId) {
     recordCategoryClick(categoryId);
 
-    if (selectedCategory === categoryId) {
-      setSelectedCategory(null);
-      pushHomeFilters({ category: null });
-      return;
+    const currentCategories = filterRef.current.categories;
+    let nextCategories: CategoryId[] = [];
+    if (currentCategories.includes(categoryId)) {
+      nextCategories = currentCategories.filter((item) => {
+        return item !== categoryId;
+      });
+    } else {
+      nextCategories = [...currentCategories, categoryId];
     }
 
+    let nextMode: FeedMode = filterRef.current.mode;
+    if (nextCategories.length > 0 && nextMode !== "all") {
+      let hasIncompatible = false;
+      for (const catId of nextCategories) {
+        const cat = getCategoryById(catId);
+        if (cat.mode !== nextMode) {
+          hasIncompatible = true;
+          break;
+        }
+      }
+      if (hasIncompatible) {
+        nextMode = "all";
+      }
+    }
+
+    setActiveMode(nextMode);
+    if (nextCategories.length === 1) {
+      setSelectedCategory(nextCategories[0]);
+    } else {
+      setSelectedCategory(null);
+    }
+    commitHomeFilters({ mode: nextMode, categories: nextCategories });
+  }
+
+  function handleBannerCategorySelect(categoryId: CategoryId) {
+    const category = getCategoryById(categoryId);
+    recordCategoryClick(categoryId);
     setActiveMode(category.mode);
     setSelectedCategory(categoryId);
-    pushHomeFilters({ mode: category.mode, category: categoryId });
+    commitHomeFilters({ mode: category.mode, categories: [categoryId] });
   }
 
   function handleModePillClick(targetMode: FeedMode) {
     if (targetMode === "all") {
       setActiveMode("all");
       setSelectedCategory(null);
-      pushHomeFilters({ mode: "all", category: null });
+      commitHomeFilters({ mode: "all", categories: [] });
       return;
     }
 
-    let nextCategory = selectedCategory;
-    if (selectedCategory !== null) {
-      const currentCategory = getCategoryById(selectedCategory);
-      if (currentCategory.mode !== targetMode) {
-        nextCategory = null;
-      }
-    }
+    const nextCategories = filterRef.current.categories.filter((catId) => {
+      return getCategoryById(catId).mode === targetMode;
+    });
 
     setActiveMode(targetMode);
-    setSelectedCategory(nextCategory);
-    pushHomeFilters({ mode: targetMode, category: nextCategory });
+    if (nextCategories.length === 1) {
+      setSelectedCategory(nextCategories[0]);
+    } else {
+      setSelectedCategory(null);
+    }
+    commitHomeFilters({ mode: targetMode, categories: nextCategories });
   }
 
   function getAllPillClass(): string {
@@ -424,10 +642,20 @@ export function HomeScreen({
 
   const hasActiveFilter =
     searchQuery.trim().length > 0 ||
-    selectedCategory !== null ||
+    selectedCategories.length > 0 ||
     onlyAvailable ||
-    selectedArea !== "all" ||
+    selectedAreas.length > 0 ||
     activeMode !== "all";
+
+  const activeFilterCount =
+    selectedAreas.length +
+    selectedCategories.length +
+    (function countAvail() {
+      if (onlyAvailable) {
+        return 1;
+      }
+      return 0;
+    })();
 
   let sectionHeadingText = "บริการและตลาดชุมชนแนะนำในพื้นที่";
   let headingIconWrapClass = "bg-slate-200/80 text-slate-800";
@@ -439,18 +667,25 @@ export function HomeScreen({
     sectionHeadingText = "ตลาดชุมชนแนะนำในพื้นที่ (รอบส่งเย็น 16:30)";
     headingIconWrapClass = "bg-orange-100 text-[#f97316]";
   }
-  if (selectedCategory !== null) {
-    sectionHeadingText = `หมวดหมู่: ${getCategoryById(selectedCategory).label}`;
+  if (selectedCategories.length === 1) {
+    sectionHeadingText = `หมวดหมู่: ${getCategoryById(selectedCategories[0]).label}`;
+  } else if (selectedCategories.length > 1) {
+    const joinedCats = selectedCategories
+      .map((catId) => {
+        return getCategoryById(catId).shortLabel;
+      })
+      .join(", ");
+    sectionHeadingText = `หมวดหมู่ (${selectedCategories.length}): ${joinedCats}`;
   }
-  if (selectedArea !== "all") {
-    sectionHeadingText = `${sectionHeadingText} • ${currentArea.shortName}`;
+  if (selectedAreas.length > 0) {
+    sectionHeadingText = `${sectionHeadingText} • ${areasSummaryLabel}`;
   }
 
   let mobileFilterBtnClass =
-    "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0d9488] shadow-sm transition hover:border-teal-300";
-  if (showMobileFilters || onlyAvailable) {
+    "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0d9488] shadow-sm transition hover:border-teal-300";
+  if (showMobileFilters || activeFilterCount > 0) {
     mobileFilterBtnClass =
-      "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#0d9488] bg-[#0d9488] text-white shadow-sm transition";
+      "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#0d9488] bg-[#0d9488] text-white shadow-sm transition";
   }
 
   let mobileAvailBtnClass =
@@ -480,16 +715,18 @@ export function HomeScreen({
       "rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold text-white";
   }
 
-  let mobileSectionHeading = `แนะนำใกล้ ${currentArea.shortName}`;
-  if (selectedCategory !== null) {
-    mobileSectionHeading = `หมวด: ${getCategoryById(selectedCategory).label}`;
+  let mobileSectionHeading = `แนะนำใกล้ ${areasSummaryLabel}`;
+  if (selectedCategories.length === 1) {
+    mobileSectionHeading = `หมวด: ${getCategoryById(selectedCategories[0]).label}`;
+  } else if (selectedCategories.length > 1) {
+    mobileSectionHeading = `เลือก ${selectedCategories.length} หมวดหมู่`;
   }
 
   let emptyStateTitle = "ไม่พบรายการที่ตรงกับเงื่อนไขการค้นหา";
   let emptyStateSubtitle =
     "ลองเปลี่ยนคำค้น เช่น “แอร์ไม่เย็น”, “ไฟดับ”, หรือ “แกงถุง”";
-  if (selectedArea !== "all" && searchQuery.trim().length === 0) {
-    emptyStateTitle = `ยังไม่มีรายการใน${currentArea.shortName}`;
+  if (selectedAreas.length > 0 && searchQuery.trim().length === 0) {
+    emptyStateTitle = `ยังไม่มีรายการใน${areasSummaryLabel}`;
     emptyStateSubtitle =
       "ลองเลือกดูทุกตำบล หรือล้างตัวกรองเพื่อดูช่างและร้านค้าใกล้เคียง";
   }
@@ -527,12 +764,17 @@ export function HomeScreen({
               <label className="relative inline-flex cursor-pointer items-center gap-0.5 text-xs font-medium text-[#0d9488]">
                 <span className="sr-only">เลือกตำบล/พื้นที่</span>
                 <select
-                  value={selectedArea}
+                  value={areaSelectValue}
                   onChange={(event) => {
-                    handleAreaSelect(event.target.value as SubDistrictId);
+                    handleAreaSelect(event.target.value);
                   }}
                   className="appearance-none bg-transparent pr-4 text-[11.5px] font-semibold text-[#0d9488] focus:outline-none"
                 >
+                  {hasMultiAreas && (
+                    <option value="__multi__">
+                      เลือก {selectedAreas.length} ตำบล
+                    </option>
+                  )}
                   {areas.map((area) => {
                     return (
                       <option key={area.id} value={area.id}>
@@ -585,16 +827,7 @@ export function HomeScreen({
                     iconClassName="h-4 w-4"
                   />
                 </Link>
-                <Link
-                  href="/notifications"
-                  className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition hover:text-[#0d9488]"
-                  aria-label="การแจ้งเตือน"
-                >
-                  <Bell className="h-4 w-4" />
-                  {unreadNotificationCount > 0 && (
-                    <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
-                  )}
-                </Link>
+                <NotificationDropdown variant="mobile" />
               </>
             )}
           </div>
@@ -639,11 +872,16 @@ export function HomeScreen({
             className={mobileFilterBtnClass}
           >
             <SlidersHorizontal className="h-4 w-4" />
+            {activeFilterCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#f97316] px-1 text-[9.5px] font-extrabold text-white ring-2 ring-white">
+                {activeFilterCount}
+              </span>
+            )}
           </button>
         </div>
 
         {showMobileFilters && (
-          <div className="mt-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+          <div className="mt-2.5 max-h-[65vh] space-y-3 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3.5 shadow-md">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
@@ -661,14 +899,97 @@ export function HomeScreen({
                   onClick={() => {
                     clearFeedFilters();
                   }}
-                  className="text-xs font-semibold text-rose-600 hover:underline"
+                  className="text-xs font-bold text-rose-600 hover:underline"
                 >
-                  ล้างค่า
+                  ล้างทั้งหมด
                 </button>
               )}
             </div>
 
-            <div className="mt-2.5">
+            {/* Mobile Multi-select Areas */}
+            <div className="border-t border-slate-100 pt-2.5">
+              <div className="mb-1.5 flex items-center justify-between">
+                <p className="text-[11.5px] font-bold text-slate-800">
+                  ตำบล (เลือกได้หลายอัน)
+                </p>
+                {selectedAreas.length > 0 && (
+                  <span className="rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[10px] font-bold text-[#0f766e]">
+                    เลือก {selectedAreas.length}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {areas.map((area) => {
+                  let isAreaActive = false;
+                  if (area.id === "all") {
+                    isAreaActive = selectedAreas.length === 0;
+                  } else {
+                    isAreaActive = selectedAreas.includes(area.id);
+                  }
+                  let chipClass =
+                    "inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700";
+                  if (isAreaActive) {
+                    chipClass =
+                      "inline-flex items-center gap-1 rounded-full bg-[#0d9488] px-2.5 py-1 text-[11px] font-bold text-white";
+                  }
+                  return (
+                    <button
+                      key={area.id}
+                      type="button"
+                      onClick={() => {
+                        handleAreaToggle(area.id);
+                      }}
+                      className={chipClass}
+                    >
+                      {isAreaActive && area.id !== "all" && (
+                        <Check className="h-3 w-3" />
+                      )}
+                      <span>{area.shortName}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Mobile Multi-select Categories */}
+            <div className="border-t border-slate-100 pt-2.5">
+              <div className="mb-1.5 flex items-center justify-between">
+                <p className="text-[11.5px] font-bold text-slate-800">
+                  หมวดหมู่ (เลือกได้หลายอัน)
+                </p>
+                {selectedCategories.length > 0 && (
+                  <span className="rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[10px] font-bold text-[#0f766e]">
+                    เลือก {selectedCategories.length}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {CATEGORIES.map((category) => {
+                  const isCatActive = selectedCategories.includes(category.id);
+                  let chipClass =
+                    "inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700";
+                  if (isCatActive) {
+                    chipClass =
+                      "inline-flex items-center gap-1 rounded-full border border-[#0d9488] bg-[#ecfdf5] px-2.5 py-1 text-[11px] font-bold text-[#0f766e]";
+                  }
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      onClick={() => {
+                        handleCategoryToggle(category.id);
+                      }}
+                      className={chipClass}
+                    >
+                      {isCatActive && <Check className="h-3 w-3" />}
+                      <span>{category.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100 pt-2.5">
               <p className="mb-1.5 text-[11px] font-medium text-slate-500">
                 คำค้นแนะนำ:
               </p>
@@ -711,13 +1032,18 @@ export function HomeScreen({
             />
           </div>
           <select
-            value={selectedArea}
+            value={areaSelectValue}
             onChange={(event) => {
-              handleAreaSelect(event.target.value as SubDistrictId);
+              handleAreaSelect(event.target.value);
             }}
             aria-label="เลือกตำบล/พื้นที่"
             className="h-11 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 shadow-sm focus:border-[#0d9488] focus:outline-none"
           >
+            {hasMultiAreas && (
+              <option value="__multi__">
+                เลือก {selectedAreas.length} ตำบล
+              </option>
+            )}
             {areas.map((area) => {
               return (
                 <option key={area.id} value={area.id}>
@@ -754,38 +1080,56 @@ export function HomeScreen({
                 </button>
               </div>
 
-              {/* ตำบล pill buttons */}
+              {/* ตำบล multi-select buttons */}
               <div className="mt-3.5">
-                <p className="mb-2 text-xs font-bold text-slate-700">ตำบล</p>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-slate-700">ตำบล</p>
+                  <span className="text-[10.5px] font-medium text-slate-400">
+                    เลือกได้หลายอัน
+                  </span>
+                </div>
                 <div className="space-y-1.5">
                   {areas.map((area) => {
-                    const isSelected = selectedArea === area.id;
+                    let isSelected = false;
+                    if (area.id === "all") {
+                      isSelected = selectedAreas.length === 0;
+                    } else {
+                      isSelected = selectedAreas.includes(area.id);
+                    }
                     const count = areaCounts[area.id] ?? 0;
                     let areaBtnClass =
-                      "flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-[#ecfdf5]/40";
+                      "flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-[#ecfdf5]/40";
                     let areaBadgeClass =
-                      "inline-flex h-5 min-w-[24px] items-center justify-center rounded-full bg-slate-100 px-1.5 text-[10.5px] font-semibold text-slate-500";
+                      "inline-flex h-5 min-w-[24px] shrink-0 items-center justify-center rounded-full bg-slate-100 px-1.5 text-[10.5px] font-semibold text-slate-500";
+                    let areaCheckClass =
+                      "flex h-4 w-4 shrink-0 items-center justify-center rounded border border-slate-300 bg-white text-transparent transition";
                     if (isSelected) {
                       areaBtnClass =
-                        "flex w-full items-center justify-between rounded-xl bg-[#0d9488] px-3 py-2 text-xs font-bold text-white shadow-sm transition";
+                        "flex w-full items-center justify-between gap-2 rounded-xl bg-[#0d9488] px-3 py-2 text-xs font-bold text-white shadow-sm transition";
                       areaBadgeClass =
-                        "inline-flex h-5 min-w-[24px] items-center justify-center rounded-full bg-white/25 px-1.5 text-[10.5px] font-bold text-white";
+                        "inline-flex h-5 min-w-[24px] shrink-0 items-center justify-center rounded-full bg-white/25 px-1.5 text-[10.5px] font-bold text-white";
+                      areaCheckClass =
+                        "flex h-4 w-4 shrink-0 items-center justify-center rounded border border-white/60 bg-white/20 text-white transition";
                     }
 
                     return (
                       <button
                         key={area.id}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => {
-                          if (isSelected && area.id !== "all") {
-                            handleAreaSelect("all");
-                            return;
-                          }
-                          handleAreaSelect(area.id);
+                          handleAreaToggle(area.id);
                         }}
                         className={areaBtnClass}
                       >
-                        <span className="truncate">{area.shortName}</span>
+                        <span className="flex min-w-0 items-center gap-2">
+                          {area.id !== "all" && (
+                            <span className={areaCheckClass}>
+                              <Check className="h-3 w-3" strokeWidth={3} />
+                            </span>
+                          )}
+                          <span className="truncate">{area.shortName}</span>
+                        </span>
                         <span className={areaBadgeClass}>{count}</span>
                       </button>
                     );
@@ -793,34 +1137,47 @@ export function HomeScreen({
                 </div>
               </div>
 
-              {/* หมวดหมู่ rows with colored icons & pill counts */}
+              {/* หมวดหมู่ multi-select rows with colored icons & pill counts */}
               <div className="mt-4 border-t border-slate-100 pt-3.5">
-                <p className="mb-2 text-xs font-bold text-slate-700">หมวดหมู่</p>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-slate-700">หมวดหมู่</p>
+                  <span className="text-[10.5px] font-medium text-slate-400">
+                    เลือกได้หลายอัน
+                  </span>
+                </div>
                 <div className="space-y-1">
                   {CATEGORIES.map((category) => {
-                    const isSelected = selectedCategory === category.id;
+                    const isSelected = selectedCategories.includes(category.id);
                     const count = categoryCounts[category.id] ?? 0;
                     let catBtnClass =
-                      "flex w-full items-center justify-between gap-2 rounded-xl border border-transparent px-2.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50";
+                      "flex w-full items-center justify-between gap-2 rounded-xl border border-transparent px-2 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50";
                     let catBadgeClass =
                       "inline-flex h-5 min-w-[22px] shrink-0 items-center justify-center rounded-full bg-slate-100 px-1.5 text-[10.5px] font-semibold text-slate-500";
+                    let catCheckClass =
+                      "flex h-4 w-4 shrink-0 items-center justify-center rounded border border-slate-300 bg-white text-transparent transition";
                     if (isSelected) {
                       catBtnClass =
-                        "flex w-full items-center justify-between gap-2 rounded-xl border border-[#0d9488]/40 bg-[#ecfdf5] px-2.5 py-2 text-xs font-bold text-[#0d9488] transition";
+                        "flex w-full items-center justify-between gap-2 rounded-xl border border-[#0d9488]/40 bg-[#ecfdf5] px-2 py-2 text-xs font-bold text-[#0f766e] transition";
                       catBadgeClass =
                         "inline-flex h-5 min-w-[22px] shrink-0 items-center justify-center rounded-full bg-[#0d9488] px-1.5 text-[10.5px] font-bold text-white";
+                      catCheckClass =
+                        "flex h-4 w-4 shrink-0 items-center justify-center rounded border border-[#0d9488] bg-[#0d9488] text-white transition";
                     }
 
                     return (
                       <button
                         key={category.id}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => {
-                          handleCategoryTileClick(category.id);
+                          handleCategoryToggle(category.id);
                         }}
                         className={catBtnClass}
                       >
-                        <span className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className={catCheckClass}>
+                            <Check className="h-3 w-3" strokeWidth={3} />
+                          </span>
                           <span
                             className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${category.bgClass} ${category.textClass}`}
                           >
@@ -881,7 +1238,7 @@ export function HomeScreen({
             <BannerSlider
               banners={state.banners}
               onBannerCategorySelect={(categoryId) => {
-                handleCategoryTileClick(categoryId);
+                handleBannerCategorySelect(categoryId);
               }}
             />
 
@@ -944,14 +1301,15 @@ export function HomeScreen({
             <section aria-label="หมวดหมู่บริการและตลาด">
               <div className={categoryGridClass}>
                 {visibleCategories.map((category) => {
-                  const isSelected = selectedCategory === category.id;
+                  const isSelected = selectedCategories.includes(category.id);
                   let tileWrapClass =
                     "md:border-slate-200/80 md:hover:border-teal-300";
                   let tileIconRingClass = "group-hover:scale-105";
                   let tileLabelClass =
                     "text-[11px] font-semibold leading-tight text-slate-700";
                   if (isSelected) {
-                    tileWrapClass = "md:border-[#0d9488] md:bg-[#ecfdf5]";
+                    tileWrapClass =
+                      "md:border-[#0d9488] md:bg-[#ecfdf5] md:ring-1 md:ring-[#0d9488]/30";
                     tileIconRingClass =
                       "ring-2 ring-[#0d9488] ring-offset-2 md:ring-0";
                     tileLabelClass =
@@ -961,11 +1319,17 @@ export function HomeScreen({
                     <button
                       key={category.id}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => {
-                        handleCategoryTileClick(category.id);
+                        handleCategoryToggle(category.id);
                       }}
-                      className={`group flex flex-col items-center gap-1 rounded-2xl p-1.5 text-center transition active:scale-95 md:border md:bg-white md:px-1.5 md:py-2.5 md:shadow-sm ${tileWrapClass}`}
+                      className={`group relative flex flex-col items-center gap-1 rounded-2xl p-1.5 text-center transition active:scale-95 md:border md:bg-white md:px-1.5 md:py-2.5 md:shadow-sm ${tileWrapClass}`}
                     >
+                      {isSelected && (
+                        <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#0d9488] text-white shadow-xs">
+                          <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                        </span>
+                      )}
                       <span
                         className={`flex h-11 w-11 items-center justify-center rounded-full shadow-sm transition md:h-10 md:w-10 md:rounded-xl md:shadow-none ${category.bgClass} ${category.textClass} ${tileIconRingClass}`}
                       >
@@ -1039,6 +1403,71 @@ export function HomeScreen({
                 </div>
               </div>
             </div>
+
+            {/* Active Multi-Filter Chips */}
+            {activeFilterCount > 0 && (
+              <div
+                aria-label="ตัวกรองที่เลือกอยู่"
+                className="flex flex-wrap items-center gap-1.5 px-0.5"
+              >
+                {selectedAreas.map((areaId) => {
+                  const area = getAreaById(areaId);
+                  return (
+                    <button
+                      key={`chip-area-${areaId}`}
+                      type="button"
+                      onClick={() => {
+                        handleAreaToggle(areaId);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-[#ecfdf5] px-2.5 py-1 text-[11.5px] font-bold text-[#0f766e] transition hover:bg-emerald-100"
+                    >
+                      <span>{area.shortName}</span>
+                      <X className="h-3 w-3" />
+                    </button>
+                  );
+                })}
+
+                {selectedCategories.map((catId) => {
+                  const category = getCategoryById(catId);
+                  return (
+                    <button
+                      key={`chip-cat-${catId}`}
+                      type="button"
+                      onClick={() => {
+                        handleCategoryToggle(catId);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-[11.5px] font-bold text-[#ea580c] transition hover:bg-orange-100"
+                    >
+                      <span>{category.shortLabel}</span>
+                      <X className="h-3 w-3" />
+                    </button>
+                  );
+                })}
+
+                {onlyAvailable && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleAvailabilityToggle(false);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11.5px] font-bold text-emerald-700 transition hover:bg-emerald-100"
+                  >
+                    <span>เฉพาะที่ว่าง / เปิดร้าน</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearFeedFilters();
+                  }}
+                  className="px-1.5 text-[11.5px] font-bold text-rose-600 hover:underline"
+                >
+                  ล้างทั้งหมด
+                </button>
+              </div>
+            )}
 
             {/* Listings: 1-col on mobile, 2-col on tablet, strict 3-col on desktop */}
             <section aria-label="รายการช่างและร้านค้า">
