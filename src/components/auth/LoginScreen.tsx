@@ -264,17 +264,19 @@ export function LoginScreen() {
       <header className="hidden border-b border-orange-100/80 bg-white/95 backdrop-blur-md lg:block">
         <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-4 px-6">
           <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <img
-              src="/images/klaibaan-logo.png"
-              alt="โลโก้ใกล้บ้าน อ.แว้ง"
-              className="h-11 w-11 shrink-0 object-contain drop-shadow-sm"
-            />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl shadow-sm ring-2 ring-teal-500/20">
+              <img
+                src="/images/hornbill-icon.png"
+                alt="โลโก้นกเงือก ใกล้บ้าน อ.แว้ง"
+                className="h-full w-full object-cover"
+              />
+            </div>
             <span className="leading-tight">
               <span className="block text-[17px] font-extrabold tracking-tight text-slate-900">
                 ใกล้บ้าน
               </span>
-              <span className="block text-[11px] font-medium text-slate-500">
-                รวมช่างชุมชนและตลาดของกินใกล้คุณ
+              <span className="block text-[11px] font-medium text-[#ea580c]">
+                อ.แว้ง • ดินแดนนกเงือก
               </span>
             </span>
           </Link>

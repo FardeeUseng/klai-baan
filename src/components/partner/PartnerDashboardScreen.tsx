@@ -21,7 +21,6 @@ import {
   Loader2,
   Lock,
   LogOut,
-  MapPin,
   MessageCircle,
   MessageSquare,
   Pencil,
@@ -40,6 +39,7 @@ import { EditListingModal } from "@/components/partner/EditListingModal";
 import { ShopPreviewModal } from "@/components/partner/ShopPreviewModal";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+import { HornbillIcon } from "@/components/ui/HornbillIcon";
 import {
   formatThaiTimeLabel,
   getAreaById,
@@ -426,101 +426,27 @@ export function PartnerDashboardScreen({
         className="hidden"
       />
 
-      {/* Desktop & Tablet Header */}
-      <header className="sticky top-0 z-30 hidden border-b border-orange-100/80 bg-white/95 backdrop-blur-md md:block">
-        <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-4 px-5 lg:px-6">
-          <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <img
-              src="/images/klaibaan-logo.png"
-              alt="โลโก้ใกล้บ้าน อ.แว้ง"
-              className="h-10 w-10 shrink-0 object-contain drop-shadow-sm"
-            />
-            <span className="leading-tight">
-              <span className="block text-[16px] font-extrabold tracking-tight text-slate-900">
-                ใกล้บ้าน
-              </span>
-              <span className="hidden text-[11px] font-medium text-slate-500 lg:block">
-                รวมช่างชุมชนและตลาดของกินใกล้คุณ
-              </span>
-            </span>
-          </Link>
-
-          <nav
-            aria-label="ลิงก์หลักแดชบอร์ดพาร์ทเนอร์"
-            className="flex items-center gap-4 text-[13px] font-semibold text-slate-700 lg:gap-6 lg:text-[13.5px]"
-          >
-            <Link href="/" className="transition hover:text-[#f97316]">
-              หน้าแรก
-            </Link>
-            <Link
-              href="/?mode=service"
-              className="transition hover:text-[#f97316]"
-            >
-              ค้นหาช่าง / บริการ
-            </Link>
-            <Link
-              href="/?mode=market"
-              className="transition hover:text-[#f97316]"
-            >
-              ตลาดของกิน
-            </Link>
-            <Link href="/partner/dashboard" className="text-[#ea580c]">
-              จัดการร้าน
-            </Link>
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-2.5">
-            <span className="hidden items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-bold text-[#ea580c] lg:inline-flex">
-              <MapPin className="h-3.5 w-3.5" />
-              <span>อ.แว้ง</span>
-            </span>
-
-            <Link
-              href="/profile"
-              className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50/80 py-1 pl-1.5 pr-3 transition hover:border-teal-200"
-            >
-              <DefaultAvatar
-                src={authUser?.avatarUrl ?? activeListing?.rawAvatarUrl}
-                alt={userDisplayName}
-                className="h-8 w-8 border border-white shadow-sm"
-                iconClassName="h-4 w-4"
-              />
-              <span className="min-w-0 leading-tight">
-                <span className="block max-w-[130px] truncate text-xs font-bold text-slate-900">
-                  {userDisplayName}
-                </span>
-                <span className={headerBadgeClass}>{headerBadgeLabel}</span>
-              </span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => {
-                void handleSignOutClick();
-              }}
-              aria-label="ออกจากระบบ"
-              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">ออกจากระบบ</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
       {/* Mobile Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-orange-100/80 bg-white/95 px-4 py-3 backdrop-blur-md md:hidden">
-        <Link href="/" className="flex min-w-0 items-center gap-2">
-          <img
-            src="/images/klaibaan-logo.png"
-            alt="โลโก้ใกล้บ้าน อ.แว้ง"
-            className="h-8 w-8 shrink-0 object-contain"
-          />
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-teal-100/90 bg-white/95 px-4 py-3 shadow-xs backdrop-blur-md md:hidden">
+        <Link href="/" className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl shadow-sm ring-1 ring-teal-500/20">
+            <img
+              src="/images/hornbill-icon.png"
+              alt="โลโก้นกเงือก ใกล้บ้าน อ.แว้ง"
+              className="h-full w-full object-cover"
+            />
+          </div>
           <div className="min-w-0">
-            <p className="truncate text-[15px] font-extrabold leading-tight text-slate-900">
+            <p className="truncate text-[14.5px] font-extrabold leading-tight text-slate-900">
               จัดการหน้าร้าน
             </p>
-            <span className={headerBadgeClass}>{headerBadgeLabel}</span>
+            <div className="mt-0.5 flex items-center gap-1.5">
+              <span className={headerBadgeClass}>{headerBadgeLabel}</span>
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#ea580c]">
+                <HornbillIcon className="h-2.5 w-2.5" />
+                <span>อ.แว้ง</span>
+              </span>
+            </div>
           </div>
         </Link>
 

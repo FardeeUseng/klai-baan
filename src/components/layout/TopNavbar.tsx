@@ -3,9 +3,24 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bell, ChevronDown, LogIn, LogOut, MapPin, Search } from "lucide-react";
+import {
+  Bell,
+  ChevronDown,
+  Home,
+  LogIn,
+  LogOut,
+  MapPin,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Store,
+} from "lucide-react";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+import {
+  FlyingHornbillSilhouette,
+  HornbillIcon,
+} from "@/components/ui/HornbillIcon";
 import { getRoleDisplayLabel } from "@/lib/auth";
 import {
   buildHomeUrl,
@@ -15,6 +30,8 @@ import {
   parseOnlyAvailableParam,
 } from "@/lib/queryParams";
 import type { FeedMode, SubDistrictId } from "@/types/klaibaan";
+
+type NavAccent = "teal" | "orange";
 
 export function TopNavbar() {
   const pathname = usePathname();
@@ -32,6 +49,10 @@ export function TopNavbar() {
   } = useKlaiBaan();
 
   const isHome = pathname === "/";
+  const isDetailRoute =
+    pathname.startsWith("/service/") ||
+    pathname.startsWith("/market/") ||
+    pathname.startsWith("/listings/");
   const urlMode = parseFeedModeParam(searchParams.get("mode"));
   const urlArea = parseAreaParam(searchParams.get("area"));
   const urlCategory = parseCategoryParam(searchParams.get("cat"));
@@ -48,10 +69,19 @@ export function TopNavbar() {
     setDraftQuery(urlQuery);
   }, [urlQuery]);
 
-  const isAllTab = isHome;
+  const isAllTab = isHome || isDetailRoute;
   const isRegister = pathname.startsWith("/partner/register");
   const isPartnerDashboard = pathname.startsWith("/partner/dashboard");
   const isAdmin = pathname.startsWith("/admin");
+
+  let userDisplayLabel = "";
+  if (authUser) {
+    if (authUser.displayName && authUser.displayName.trim().length > 0) {
+      userDisplayLabel = authUser.displayName.trim();
+    } else {
+      userDisplayLabel = authUser.email;
+    }
+  }
 
   function handleHomeClick() {
     setActiveMode("all");
@@ -95,163 +125,243 @@ export function TopNavbar() {
     router.push(nextUrl, { scroll: false });
   }
 
-  function getNavLinkClass(isActive: boolean): string {
+  function getNavPillClass(isActive: boolean, accent: NavAccent): string {
+    const base =
+      "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] transition-all lg:px-3";
     if (isActive) {
-      return "relative inline-flex h-[64px] shrink-0 items-center px-1 text-[13.5px] font-bold text-[#0d9488] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-[#0d9488]";
+      if (accent === "orange") {
+        return `${base} bg-gradient-to-r from-[#f97316] to-[#ea580c] font-bold text-white shadow-[0_4px_12px_rgba(249,115,22,0.28)]`;
+      }
+      return `${base} bg-white font-bold text-[#0f766e] shadow-[0_2px_10px_rgba(15,118,110,0.12)] ring-1 ring-teal-200/80`;
     }
-    return "inline-flex h-[64px] shrink-0 items-center px-1 text-[13.5px] font-medium text-slate-600 transition hover:text-[#0d9488]";
+    if (accent === "orange") {
+      return `${base} font-semibold text-slate-600 hover:bg-orange-50 hover:text-[#ea580c]`;
+    }
+    return `${base} font-semibold text-slate-600 hover:bg-white/85 hover:text-[#0d9488]`;
+  }
+
+  function getNavIconClass(isActive: boolean, accent: NavAccent): string {
+    const base = "hidden h-3.5 w-3.5 shrink-0 lg:block";
+    if (isActive) {
+      if (accent === "orange") {
+        return `${base} text-white`;
+      }
+      return `${base} text-[#0d9488]`;
+    }
+    return `${base} opacity-75`;
+  }
+
+  let badgeText = "";
+  if (unreadNotificationCount > 9) {
+    badgeText = "9+";
+  } else if (unreadNotificationCount > 0) {
+    badgeText = String(unreadNotificationCount);
   }
 
   return (
-    <header className="sticky top-0 z-40 hidden border-b border-slate-200/80 bg-white/95 backdrop-blur-md md:block">
-      <div className="mx-auto flex h-[64px] max-w-[1440px] items-center justify-between gap-3 px-4 lg:gap-4 lg:px-6">
-        {/* Brand + Area selector */}
-        <div className="flex min-w-0 shrink-0 items-center gap-3">
-          <Link
-            href="/"
-            onClick={(event) => {
-              event.preventDefault();
-              handleHomeClick();
-            }}
-            className="flex shrink-0 items-center gap-2"
-          >
-            <img
-              src="/images/klaibaan-logo.png"
-              alt="โลโก้ใกล้บ้าน อ.แว้ง"
-              className="h-10 w-10 shrink-0 object-contain drop-shadow-sm"
-            />
-            <div className="leading-tight">
-              <p className="text-[15px] font-extrabold tracking-tight text-slate-900">
-                KlaiBaan
-              </p>
-              <p className="text-[11px] font-semibold text-[#0d9488]">
-                ใกล้บ้าน
-              </p>
-            </div>
-          </Link>
+    <header className="sticky top-0 z-40 hidden md:block">
+      {/* Slim emerald-to-orange community signature strip */}
+      <div className="h-[3px] w-full bg-gradient-to-r from-[#0f766e] via-[#10b981] via-55% to-[#f97316]" />
 
-          <label className="relative hidden items-center rounded-full border border-slate-200 bg-[#faf9f6] px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-teal-300 lg:inline-flex">
-            <MapPin className="mr-1 h-3.5 w-3.5 shrink-0 text-[#0d9488]" />
-            <span className="sr-only">เลือกตำบล/พื้นที่</span>
-            <select
-              value={selectedArea}
-              onChange={(event) => {
-                handleAreaChange(event.target.value as SubDistrictId);
-              }}
-              className="cursor-pointer appearance-none bg-transparent pr-4 text-xs font-semibold text-slate-800 focus:outline-none"
-            >
-              {areas.map((area) => {
-                return (
-                  <option key={area.id} value={area.id}>
-                    {area.name}
-                  </option>
-                );
-              })}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-slate-500" />
-          </label>
+      <div className="relative border-b border-teal-100/90 bg-white/95 shadow-[0_8px_28px_rgba(15,118,110,0.07)] backdrop-blur-xl">
+        {/* Ambient Hala-Bala Waeng tint & subtle flying hornbill silhouettes */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden bg-[radial-gradient(ellipse_at_left,_rgba(16,185,129,0.10),_transparent_38%),radial-gradient(ellipse_at_right,_rgba(249,115,22,0.10),_transparent_40%)]"
+        >
+          <FlyingHornbillSilhouette className="absolute -top-0.5 right-3 h-8 w-[84px] -rotate-6 text-[#ea580c]/[0.09]" />
+          <FlyingHornbillSilhouette className="absolute bottom-0 left-[215px] hidden h-7 w-[72px] rotate-3 text-[#0d9488]/[0.09] 2xl:block" />
         </div>
 
-        {/* Center search bar (desktop) */}
-        <form
-          onSubmit={(event) => {
-            handleSearchSubmit(event);
-          }}
-          className="hidden max-w-[380px] flex-1 items-center rounded-full border border-slate-200 bg-[#faf9f6] p-1 pl-3.5 transition focus-within:border-[#0d9488] focus-within:bg-white focus-within:ring-2 focus-within:ring-teal-500/15 xl:flex"
-        >
-          <Search className="mr-2 h-4 w-4 shrink-0 text-slate-400" />
-          <input
-            type="search"
-            value={draftQuery}
-            onChange={(event) => {
-              const nextVal = event.target.value;
-              setDraftQuery(nextVal);
-              if (nextVal.length === 0 && isHome) {
-                const nextUrl = buildHomeUrl({
-                  mode: activeMode,
-                  area: selectedArea,
-                  category: urlCategory,
-                  onlyAvailable,
-                  query: "",
-                });
-                router.replace(nextUrl, { scroll: false });
-              }
-            }}
-            placeholder="ค้นหาช่าง ร้านค้า หรือสินค้าชุมชน..."
-            aria-label="ค้นหาช่าง ร้านค้า หรือสินค้าชุมชน"
-            className="w-full bg-transparent text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="shrink-0 rounded-full bg-[#0d9488] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-[#0f766e]"
-          >
-            ค้นหา
-          </button>
-        </form>
+        <div className="relative mx-auto flex h-[70px] max-w-[1440px] items-center justify-between gap-2.5 px-4 lg:gap-3 lg:px-6">
+          {/* Brand with Hornbill emblem + Area selector */}
+          <div className="flex min-w-0 shrink-0 items-center gap-2.5 lg:gap-3">
+            <Link
+              href="/"
+              onClick={(event) => {
+                event.preventDefault();
+                handleHomeClick();
+              }}
+              className="group flex shrink-0 items-center gap-2.5"
+            >
+              <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl shadow-[0_6px_16px_rgba(13,148,136,0.24)] ring-2 ring-teal-500/20 transition group-hover:scale-105 group-hover:ring-[#f97316]/40">
+                <img
+                  src="/images/hornbill-icon.png"
+                  alt="โลโก้นกเงือก ใกล้บ้าน อ.แว้ง"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div className="leading-tight">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[16px] font-extrabold tracking-tight text-slate-900">
+                    ใกล้บ้าน
+                  </span>
+                  <span className="hidden rounded-full bg-teal-50 px-1.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-[#0f766e] ring-1 ring-teal-200/70 2xl:inline-block">
+                    KlaiBaan
+                  </span>
+                </div>
+                <p className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-[11px] font-bold text-[#ea580c]">
+                  <HornbillIcon className="h-3.5 w-3.5 shrink-0 text-[#f97316]" />
+                  <span>อ.แว้ง • ดินแดนนกเงือก</span>
+                </p>
+              </div>
+            </Link>
 
-        {/* Navigation Links + Profile/Notifications */}
-        <nav
-          aria-label="เมนูหลักเดสก์ท็อป"
-          className="flex items-center gap-4 lg:gap-5"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              handleHomeClick();
-            }}
-            className={getNavLinkClass(isAllTab)}
-          >
-            หน้าแรก
-          </button>
-
-          <Link
-            href="/partner/register"
-            className={getNavLinkClass(isRegister)}
-          >
-            สมัครเป็นพาร์ทเนอร์
-          </Link>
-
-          <Link
-            href="/partner/dashboard"
-            className={getNavLinkClass(isPartnerDashboard)}
-          >
-            จัดการร้าน
-          </Link>
-
-          <Link href="/admin" className={getNavLinkClass(isAdmin)}>
-            แอดมิน
-          </Link>
-
-          <div className="flex shrink-0 items-center gap-2 border-l border-slate-200 pl-3">
-            {!authUser && (
-              <Link
-                href="/login"
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#0d9488] px-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#0f766e]"
+            <label className="relative hidden max-w-[168px] items-center rounded-full border border-teal-200/80 bg-emerald-50/60 py-1.5 pl-2.5 pr-6 text-xs font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-emerald-50 lg:inline-flex xl:max-w-[186px]">
+              <span className="mr-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[#0d9488] shadow-xs">
+                <MapPin className="h-3 w-3" />
+              </span>
+              <span className="sr-only">เลือกตำบล/พื้นที่</span>
+              <select
+                value={selectedArea}
+                onChange={(event) => {
+                  handleAreaChange(event.target.value as SubDistrictId);
+                }}
+                className="w-full min-w-0 cursor-pointer appearance-none truncate bg-transparent pr-1 text-[12px] font-bold text-slate-800 focus:outline-none"
               >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>เข้าสู่ระบบ</span>
-              </Link>
-            )}
+                {areas.map((area) => {
+                  return (
+                    <option key={area.id} value={area.id}>
+                      {area.shortName}
+                    </option>
+                  );
+                })}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-teal-700" />
+            </label>
+          </div>
 
-            {authUser && (
-              <>
-                <div className="flex shrink-0 items-center gap-2 rounded-full border border-teal-200 bg-[#ecfdf5]/70 py-1 pl-2.5 pr-1">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="max-w-[130px] truncate text-[11.5px] font-semibold text-slate-800">
-                      {(() => {
-                        if (
-                          authUser.displayName &&
-                          authUser.displayName.trim().length > 0
-                        ) {
-                          return authUser.displayName.trim();
-                        }
-                        return authUser.email;
-                      })()}
+          {/* Center search bar (xl+) */}
+          <form
+            onSubmit={(event) => {
+              handleSearchSubmit(event);
+            }}
+            className="hidden min-w-[190px] max-w-[330px] flex-1 items-center rounded-full border border-slate-200/90 bg-[#f8faf9] p-1 pl-3.5 shadow-inner transition focus-within:border-[#0d9488] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(13,148,136,0.12)] hover:border-teal-300/80 xl:flex"
+          >
+            <Search className="mr-2 h-4 w-4 shrink-0 text-[#0d9488]" />
+            <input
+              type="search"
+              value={draftQuery}
+              onChange={(event) => {
+                const nextVal = event.target.value;
+                setDraftQuery(nextVal);
+                if (nextVal.length === 0 && isHome) {
+                  const nextUrl = buildHomeUrl({
+                    mode: activeMode,
+                    area: selectedArea,
+                    category: urlCategory,
+                    onlyAvailable,
+                    query: "",
+                  });
+                  router.replace(nextUrl, { scroll: false });
+                }
+              }}
+              placeholder="ค้นหาช่าง ร้านค้า หรือสินค้าชุมชน..."
+              aria-label="ค้นหาช่าง ร้านค้า หรือสินค้าชุมชน"
+              className="w-full min-w-0 bg-transparent text-[13px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="shrink-0 rounded-full bg-gradient-to-r from-[#0d9488] to-[#0f766e] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:brightness-105"
+            >
+              ค้นหา
+            </button>
+          </form>
+
+          {/* Navigation Pill Tray + User Actions */}
+          <div className="flex shrink-0 items-center gap-2 lg:gap-2.5">
+            <nav
+              aria-label="เมนูหลักเดสก์ท็อป"
+              className="flex items-center gap-0.5 rounded-2xl border border-slate-200/75 bg-slate-100/75 p-1 shadow-xs"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  handleHomeClick();
+                }}
+                className={getNavPillClass(isAllTab, "teal")}
+              >
+                <Home className={getNavIconClass(isAllTab, "teal")} />
+                <span>หน้าแรก</span>
+              </button>
+
+              <Link
+                href="/partner/register"
+                className={getNavPillClass(isRegister, "orange")}
+              >
+                <Sparkles className={getNavIconClass(isRegister, "orange")} />
+                <span>สมัครพาร์ทเนอร์</span>
+              </Link>
+
+              <Link
+                href="/partner/dashboard"
+                className={getNavPillClass(isPartnerDashboard, "orange")}
+              >
+                <Store
+                  className={getNavIconClass(isPartnerDashboard, "orange")}
+                />
+                <span>จัดการร้าน</span>
+              </Link>
+
+              <Link
+                href="/admin"
+                className={getNavPillClass(isAdmin, "teal")}
+              >
+                <ShieldCheck className={getNavIconClass(isAdmin, "teal")} />
+                <span>แอดมิน</span>
+              </Link>
+            </nav>
+
+            <div className="flex shrink-0 items-center gap-1.5 border-l border-slate-200/90 pl-2.5">
+              {!authUser && (
+                <Link
+                  href="/login"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#0d9488] to-[#0f766e] px-4 text-[12.5px] font-bold text-white shadow-[0_6px_16px_rgba(13,148,136,0.28)] transition hover:brightness-105"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>เข้าสู่ระบบ</span>
+                </Link>
+              )}
+
+              {authUser && (
+                <>
+                  <Link
+                    href="/profile"
+                    aria-label="โปรไฟล์สมาชิก"
+                    className="flex shrink-0 items-center gap-2 rounded-full border border-teal-200/80 bg-gradient-to-r from-emerald-50/90 to-white py-1 pl-1 pr-2.5 shadow-xs transition hover:border-[#0d9488]/60 hover:shadow-sm xl:pr-3"
+                  >
+                    <DefaultAvatar
+                      src={authUser.avatarUrl}
+                      alt="โปรไฟล์ผู้ใช้งาน"
+                      className="h-7 w-7 border border-white shadow-xs"
+                      iconClassName="h-4 w-4"
+                    />
+                    <span className="hidden min-w-0 leading-tight xl:block">
+                      <span className="block max-w-[96px] truncate text-[11.5px] font-bold text-slate-900 2xl:max-w-[132px]">
+                        {userDisplayLabel}
+                      </span>
+                      <span className="block text-[9.5px] font-extrabold text-[#0f766e]">
+                        {getRoleDisplayLabel(authUser.role)}
+                      </span>
                     </span>
-                    <span className="shrink-0 rounded-full bg-[#0d9488] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    <span className="rounded-full bg-[#0d9488] px-1.5 py-0.5 text-[9.5px] font-bold text-white xl:hidden">
                       {getRoleDisplayLabel(authUser.role)}
                     </span>
-                  </div>
+                  </Link>
+
+                  <Link
+                    href="/notifications"
+                    className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-700 shadow-xs transition hover:border-teal-200 hover:bg-[#ecfdf5] hover:text-[#0d9488]"
+                    aria-label="การแจ้งเตือน"
+                  >
+                    <Bell className="h-4 w-4" />
+                    {unreadNotificationCount > 0 && (
+                      <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9.5px] font-extrabold text-white ring-2 ring-white">
+                        {badgeText}
+                      </span>
+                    )}
+                  </Link>
+
                   <button
                     type="button"
                     onClick={async () => {
@@ -261,40 +371,17 @@ export function TopNavbar() {
                         router.refresh();
                       }
                     }}
+                    title="ออกจากระบบ"
                     aria-label="ออกจากระบบ"
-                    className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-white px-2 text-[11px] font-bold text-slate-700 shadow-sm transition hover:bg-rose-50 hover:text-rose-600"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-600 shadow-xs transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                   >
-                    <LogOut className="h-3 w-3" />
-                    <span className="hidden xl:inline">ออกจากระบบ</span>
+                    <LogOut className="h-3.5 w-3.5" />
                   </button>
-                </div>
-
-                <Link
-                  href="/profile"
-                  className="shrink-0 rounded-full transition hover:ring-2 hover:ring-[#0d9488]/30"
-                  aria-label="โปรไฟล์สมาชิก"
-                >
-                  <DefaultAvatar
-                    src={authUser.avatarUrl}
-                    alt="โปรไฟล์ผู้ใช้งาน"
-                    className="h-8 w-8 border-2 border-[#ecfdf5] shadow-sm"
-                    iconClassName="h-4 w-4"
-                  />
-                </Link>
-                <Link
-                  href="/notifications"
-                  className="relative flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-700 transition hover:bg-[#ecfdf5] hover:text-[#0d9488]"
-                  aria-label="การแจ้งเตือน"
-                >
-                  <Bell className="h-4 w-4" />
-                  {unreadNotificationCount > 0 && (
-                    <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
-                  )}
-                </Link>
-              </>
-            )}
+                </>
+              )}
+            </div>
           </div>
-        </nav>
+        </div>
       </div>
     </header>
   );

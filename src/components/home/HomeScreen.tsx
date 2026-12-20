@@ -512,12 +512,14 @@ export function HomeScreen({
       {/* Mobile-only Header */}
       <header className="sticky top-0 z-20 bg-[#faf9f6]/95 px-4 pb-2.5 pt-3.5 backdrop-blur-md md:hidden">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <img
-              src="/images/klaibaan-logo.png"
-              alt="โลโก้ใกล้บ้าน อ.แว้ง"
-              className="h-9 w-9 shrink-0 object-contain drop-shadow-sm"
-            />
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl shadow-sm ring-1 ring-teal-500/20">
+              <img
+                src="/images/hornbill-icon.png"
+                alt="โลโก้นกเงือก ใกล้บ้าน อ.แว้ง"
+                className="h-full w-full object-cover"
+              />
+            </div>
             <div className="min-w-0">
               <p className="truncate text-[14.5px] font-extrabold leading-tight text-slate-900">
                 อ.แว้ง • ใกล้บ้าน

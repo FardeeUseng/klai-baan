@@ -12,7 +12,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isCheckoutRoute = pathname === "/market/checkout";
   const isDedicatedShell =
     pathname.startsWith("/admin") ||
-    pathname.startsWith("/partner/") ||
     pathname === "/login" ||
     isCheckoutRoute;
 
@@ -32,7 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <CheckoutDialog />
       <Suspense
         fallback={
-          <div className="hidden h-[64px] border-b border-slate-200/80 bg-white md:block" />
+          <div className="hidden h-[73px] border-b border-teal-100/80 bg-white md:block" />
         }
       >
         <TopNavbar />

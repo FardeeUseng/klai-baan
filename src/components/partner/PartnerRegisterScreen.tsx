@@ -17,10 +17,7 @@ import {
   Info,
   Leaf,
   Loader2,
-  LogOut,
-  MapPin,
   ShoppingBasket,
-  User,
   Wrench,
   X,
 } from "lucide-react";
@@ -36,8 +33,7 @@ const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
 export function PartnerRegisterScreen() {
   const router = useRouter();
-  const { areas, authUser, signOut, submitPartnerApplication, showToast } =
-    useKlaiBaan();
+  const { areas, submitPartnerApplication, showToast } = useKlaiBaan();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
@@ -88,15 +84,6 @@ export function PartnerRegisterScreen() {
       return area.id !== "all";
     });
   }, [areas]);
-
-  let userDisplayLabel = "บัญชีพาร์ทเนอร์";
-  if (authUser) {
-    if (authUser.displayName && authUser.displayName.trim().length > 0) {
-      userDisplayLabel = authUser.displayName.trim();
-    } else {
-      userDisplayLabel = authUser.email;
-    }
-  }
 
   function handleSelectMode(nextMode: ListingMode) {
     setMode(nextMode);
@@ -550,102 +537,8 @@ export function PartnerRegisterScreen() {
 
   return (
     <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-[#faf8f5]">
-      {/* Desktop & Tablet Top Header */}
-      <header className="sticky top-0 z-30 hidden border-b border-orange-100/80 bg-white/95 backdrop-blur-md md:block">
-        <div className="mx-auto flex h-[66px] max-w-6xl items-center justify-between gap-4 px-5 lg:px-6">
-          <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <img
-              src="/images/klaibaan-logo.png"
-              alt="โลโก้ใกล้บ้าน อ.แว้ง"
-              className="h-10 w-10 shrink-0 object-contain drop-shadow-sm"
-            />
-            <span className="leading-tight">
-              <span className="block text-[16px] font-extrabold tracking-tight text-slate-900">
-                ใกล้บ้าน
-              </span>
-              <span className="hidden text-[11px] font-medium text-slate-500 lg:block">
-                รวมช่างชุมชนและตลาดของกินใกล้คุณ
-              </span>
-            </span>
-          </Link>
-
-          <nav
-            aria-label="ลิงก์หลักหน้าลงทะเบียน"
-            className="flex items-center gap-4 text-[13px] font-semibold text-slate-700 lg:gap-6 lg:text-[13.5px]"
-          >
-            <Link href="/" className="transition hover:text-[#f97316]">
-              หน้าแรก
-            </Link>
-            <Link
-              href="/?mode=service"
-              className="transition hover:text-[#f97316]"
-            >
-              ค้นหาช่าง / บริการ
-            </Link>
-            <Link
-              href="/?mode=market"
-              className="transition hover:text-[#f97316]"
-            >
-              ตลาดของกิน
-            </Link>
-            <Link
-              href="/partner/dashboard"
-              className="transition hover:text-[#f97316]"
-            >
-              จัดการร้าน
-            </Link>
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="hidden items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-bold text-[#ea580c] lg:inline-flex">
-              <MapPin className="h-3.5 w-3.5" />
-              <span>อ.แว้ง</span>
-            </span>
-
-            {authUser && (
-              <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-2 pr-1">
-                <Link
-                  href="/profile"
-                  className="inline-flex min-w-0 items-center gap-1.5 text-xs font-bold text-slate-800 hover:text-[#0d9488]"
-                >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ecfdf5] text-[#0d9488]">
-                    <User className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="max-w-[120px] truncate">
-                    {userDisplayLabel}
-                  </span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const ok = await signOut();
-                    if (ok) {
-                      router.push("/");
-                      router.refresh();
-                    }
-                  }}
-                  aria-label="ออกจากระบบ"
-                  className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-white px-2 text-[11px] font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-600"
-                >
-                  <LogOut className="h-3 w-3" />
-                </button>
-              </div>
-            )}
-
-            {!authUser && (
-              <Link
-                href="/login?next=/partner/register"
-                className="inline-flex h-9 items-center justify-center rounded-xl border border-[#f97316] bg-orange-50 px-3.5 text-xs font-bold text-[#ea580c] transition hover:bg-[#f97316] hover:text-white"
-              >
-                เข้าสู่ระบบ
-              </Link>
-            )}
-          </div>
-        </div>
-      </header>
-
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 border-b border-orange-100/80 bg-white/95 px-4 py-3 backdrop-blur-md md:hidden">
+      <header className="sticky top-0 z-30 border-b border-teal-100/90 bg-white/95 px-4 py-3 shadow-xs backdrop-blur-md md:hidden">
         <div className="flex items-center justify-between gap-2">
           <Link
             href="/"
