@@ -11,13 +11,21 @@ import {
 import {
   approvePartnerAction,
   createOrderAction,
+  deleteCommentAction,
+  deleteReviewAction,
+  fetchLiveSupabaseStateAction,
   registerPartnerAction,
+  rejectPartnerAction,
   submitCommentAction,
   submitReviewAction,
   toggleAvailabilityAction,
+  toggleCommentHiddenAction,
   toggleEmergencyAlertAction,
+  toggleReviewHiddenAction,
 } from "@/app/actions/klaibaan";
-import { INITIAL_CART_ITEMS } from "@/data/mockData";
+import type { LiveSupabaseSnapshot } from "@/app/actions/klaibaan";
+import { AREAS, INITIAL_CART_ITEMS } from "@/data/mockData";
+import type { CommunityAnnouncementItem } from "@/lib/supabase/types";
 import {
   formatCurrentClockLabel,
   getAreaById,
@@ -38,6 +46,7 @@ import {
 } from "@/lib/storage";
 import type {
   AlertSeverity,
+  AreaOption,
   BatchDeliveryGroup,
   CartItem,
   CategoryId,
@@ -96,6 +105,10 @@ interface SubmitMarketOrderInput {
 
 interface KlaiBaanContextValue {
   isHydrated: boolean;
+  dataSource: "supabase" | "local";
+  areas: AreaOption[];
+  communityNews: CommunityAnnouncementItem[];
+  refreshFromSupabase: () => Promise<void>;
   state: PersistedAppState;
   listings: ListingItem[];
   reviews: ReviewItem[];
@@ -216,14 +229,65 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
     return createDefaultPersistedState();
   });
   const [isHydrated, setIsHydrated] = useState(false);
+  const [liveSnapshot, setLiveSnapshot] =
+    useState<LiveSupabaseSnapshot | null>(null);
+  const [dataSource, setDataSource] = useState<"supabase" | "local">("local");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+
+  let activeEmergency = state.emergencyAlert;
+  if (liveSnapshot) {
+    activeEmergency = liveSnapshot.emergencyAlert;
+  }
+
+  const refreshFromSupabase = useCallback(async () => {
+    try {
+      const result = await fetchLiveSupabaseStateAction();
+      if (!result.ok || result.mode !== "supabase" || !result.data) {
+        return;
+      }
+      const snapshot = result.data;
+      setLiveSnapshot(snapshot);
+      setDataSource("supabase");
+
+      const liveMarketShop = snapshot.listings.find((item) => {
+        return item.mode === "market";
+      });
+      if (liveMarketShop) {
+        setState((prev) => {
+          let changed = false;
+          const nextCart = prev.cartItems.map((cartItem) => {
+            if (cartItem.listingId === "market-pa-somanuk") {
+              changed = true;
+              return {
+                ...cartItem,
+                listingId: liveMarketShop.id,
+                shopName: liveMarketShop.name,
+                shopAreaId: liveMarketShop.areaId,
+              };
+            }
+            return cartItem;
+          });
+          if (!changed) {
+            return prev;
+          }
+          return {
+            ...prev,
+            cartItems: nextCart,
+          };
+        });
+      }
+    } catch {
+      // Keep local fallback state on transient network failure
+    }
+  }, []);
 
   useEffect(() => {
     const loaded = loadPersistedState();
     setState(loaded);
     setIsHydrated(true);
-  }, []);
+    void refreshFromSupabase();
+  }, [refreshFromSupabase]);
 
   useEffect(() => {
     if (!isHydrated) {
@@ -381,10 +445,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
         comment: trimmedComment,
         tags: input.tags,
         photoUrl: input.photoUrl,
+      }).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
       });
       showToast("บันทึกรีวิวขอบคุณที่ช่วยแบ่งปันในชุมชนครับ");
     },
-    [showToast]
+    [refreshFromSupabase, showToast]
   );
 
   const addQuestion = useCallback(
@@ -416,10 +484,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
         authorName: safeAuthor,
         message: trimmedMessage,
         isOwnerReply: false,
+      }).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
       });
       showToast("ส่งคำถามสาธารณะเรียบร้อยแล้ว");
     },
-    [showToast]
+    [refreshFromSupabase, showToast]
   );
 
   const addOwnerReply = useCallback(
@@ -435,7 +507,11 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString(),
       };
 
-      const matchedQuestion = state.questions.find((item) => {
+      let questionSource = state.questions;
+      if (liveSnapshot) {
+        questionSource = liveSnapshot.questions;
+      }
+      const matchedQuestion = questionSource.find((item) => {
         return item.id === questionId;
       });
       let targetListingId = "service-decha-electric";
@@ -469,10 +545,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
         message: trimmedMessage,
         isOwnerReply: true,
         parentId: questionId,
+      }).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
       });
       showToast("บันทึกคำตอบจากเจ้าของร้าน/ช่างแล้ว");
     },
-    [state.questions, showToast]
+    [liveSnapshot, refreshFromSupabase, state.questions, showToast]
   );
 
   const updatePartnerAvailability = useCallback(
@@ -507,10 +587,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
       void toggleAvailabilityAction({
         listingId,
         isAvailable,
+      }).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
       });
       showToast(toastText);
     },
-    [showToast]
+    [refreshFromSupabase, showToast]
   );
 
   const addPartnerPortfolioPhoto = useCallback(
@@ -560,8 +644,12 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
       });
       void toggleEmergencyAlertAction({
         isActive: isEnabled,
-        title: state.emergencyAlert.message,
-        severity: state.emergencyAlert.severity,
+        title: activeEmergency.message,
+        severity: activeEmergency.severity,
+      }).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
       });
       if (isEnabled) {
         showToast("เปิดแถบแจ้งเตือนด่วนหน้าแรกแล้ว");
@@ -569,7 +657,7 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
       }
       showToast("ปิดแถบแจ้งเตือนด่วนแล้ว");
     },
-    [state.emergencyAlert.message, state.emergencyAlert.severity, showToast]
+    [activeEmergency.message, activeEmergency.severity, refreshFromSupabase, showToast]
   );
 
   const updateEmergencyAlert = useCallback(
@@ -590,13 +678,17 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
         };
       });
       void toggleEmergencyAlertAction({
-        isActive: state.emergencyAlert.isEnabled,
+        isActive: activeEmergency.isEnabled,
         title: trimmed,
         severity,
+      }).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
       });
       showToast("อัปเดตข้อความแจ้งเตือนฉุกเฉินแล้ว");
     },
-    [state.emergencyAlert.isEnabled, showToast]
+    [activeEmergency.isEnabled, refreshFromSupabase, showToast]
   );
 
   const approvePartner = useCallback(
@@ -678,10 +770,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           ownerJobCountOffset: prev.ownerJobCountOffset + 1,
         };
       });
-      void approvePartnerAction(partnerId);
+      void approvePartnerAction(partnerId).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
+      });
       showToast("อนุมัติพาร์ตเนอร์และเผยแพร่ขึ้นหน้าแรกแล้ว");
     },
-    [showToast]
+    [refreshFromSupabase, showToast]
   );
 
   const rejectPartner = useCallback(
@@ -695,9 +791,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           rejectedPartnerIds: [...prev.rejectedPartnerIds, partnerId],
         };
       });
+      void rejectPartnerAction(partnerId).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
+      });
       showToast("ย้ายรายการไปสถานะขอเอกสารเพิ่มเติมแล้ว");
     },
-    [showToast]
+    [refreshFromSupabase, showToast]
   );
 
   const submitPartnerApplication = useCallback(
@@ -765,10 +866,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
         deliverySlot: input.deliverySlot,
         note: resolvedNote,
         photoDataUrls: input.samplePhotos,
+      }).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
       });
       showToast("ส่งคำขอสมัครเรียบร้อย รอแอดมินอนุมัติครับ");
     },
-    [showToast]
+    [refreshFromSupabase, showToast]
   );
 
   const toggleBannerActive = useCallback(
@@ -814,6 +919,18 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
 
   const toggleReviewHidden = useCallback(
     (reviewId: string) => {
+      let nextHiddenValue = true;
+      if (liveSnapshot) {
+        const matched = liveSnapshot.reviews.find((item) => {
+          return item.id === reviewId;
+        });
+        if (matched) {
+          nextHiddenValue = !matched.isHidden;
+        }
+      } else {
+        nextHiddenValue = !state.hiddenReviewIds.includes(reviewId);
+      }
+
       setState((prev) => {
         const isCurrentlyHidden = prev.hiddenReviewIds.includes(reviewId);
         let nextHidden: string[] = [];
@@ -829,9 +946,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           hiddenReviewIds: nextHidden,
         };
       });
+      void toggleReviewHiddenAction(reviewId, nextHiddenValue).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
+      });
       showToast("อัปเดตการแสดงผลรีวิวแล้ว");
     },
-    [showToast]
+    [liveSnapshot, refreshFromSupabase, state.hiddenReviewIds, showToast]
   );
 
   const deleteReview = useCallback(
@@ -845,13 +967,30 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           deletedReviewIds: [...prev.deletedReviewIds, reviewId],
         };
       });
+      void deleteReviewAction(reviewId).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
+      });
       showToast("ลบรีวิวออกจากระบบแล้ว");
     },
-    [showToast]
+    [refreshFromSupabase, showToast]
   );
 
   const toggleQuestionHidden = useCallback(
     (questionId: string) => {
+      let nextHiddenValue = true;
+      if (liveSnapshot) {
+        const matched = liveSnapshot.questions.find((item) => {
+          return item.id === questionId;
+        });
+        if (matched) {
+          nextHiddenValue = !matched.isHidden;
+        }
+      } else {
+        nextHiddenValue = !state.hiddenQuestionIds.includes(questionId);
+      }
+
       setState((prev) => {
         const isCurrentlyHidden = prev.hiddenQuestionIds.includes(questionId);
         let nextHidden: string[] = [];
@@ -867,9 +1006,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           hiddenQuestionIds: nextHidden,
         };
       });
+      void toggleCommentHiddenAction(questionId, nextHiddenValue).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
+      });
       showToast("อัปเดตการแสดงผลคำถามแล้ว");
     },
-    [showToast]
+    [liveSnapshot, refreshFromSupabase, state.hiddenQuestionIds, showToast]
   );
 
   const deleteQuestion = useCallback(
@@ -883,9 +1027,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           deletedQuestionIds: [...prev.deletedQuestionIds, questionId],
         };
       });
+      void deleteCommentAction(questionId).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
+      });
       showToast("ลบคำถามออกจากระบบแล้ว");
     },
-    [showToast]
+    [refreshFromSupabase, showToast]
   );
 
   const markNotificationRead = useCallback((notificationId: string) => {
@@ -1043,11 +1192,15 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
         itemsSummary: summaryParts.join(", "),
         totalAmount: subtotal,
         paymentMethod: input.paymentMethod,
+      }).then((res) => {
+        if (res.mode === "supabase") {
+          void refreshFromSupabase();
+        }
       });
       showToast(`ยืนยันคำสั่งซื้อ ${newOrder.id} เรียบร้อยแล้ว`);
       return newOrder;
     },
-    [state.cartItems, state.marketOrders.length, showToast]
+    [refreshFromSupabase, state.cartItems, state.marketOrders.length, showToast]
   );
 
   const recordListingCall = useCallback((listingId: string) => {
@@ -1097,34 +1250,113 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
     showToast("รีเซ็ตข้อมูลเดโมทั้งหมดเรียบร้อย");
   }, [showToast]);
 
+  const effectiveState = useMemo<PersistedAppState>(() => {
+    if (!liveSnapshot) {
+      return state;
+    }
+    return {
+      ...state,
+      emergencyAlert: liveSnapshot.emergencyAlert,
+    };
+  }, [liveSnapshot, state]);
+
+  const areas = useMemo<AreaOption[]>(() => {
+    if (liveSnapshot && liveSnapshot.areas.length > 0) {
+      return liveSnapshot.areas;
+    }
+    return AREAS;
+  }, [liveSnapshot]);
+
+  const communityNews = useMemo<CommunityAnnouncementItem[]>(() => {
+    if (liveSnapshot) {
+      return liveSnapshot.communityNews;
+    }
+    return [
+      {
+        id: "news-1",
+        type: "market",
+        categoryTag: "ตลาดนัด",
+        title: "ตลาดนัด อบต. พรุ่งนี้ 07:00 น.",
+        content: "พบกับสินค้าเกษตรอินทรีย์และของกินพื้นบ้านหน้าลาน อบต.บ้านไร่",
+        isActive: true,
+        severity: "amber",
+        createdAt: "2 ชม. ที่แล้ว",
+      },
+      {
+        id: "news-2",
+        type: "news",
+        categoryTag: "ประกาศ",
+        title: "หน่วยแพทย์เคลื่อนที่ ต.บ้านไร่",
+        content: "ตรวจสุขภาพประจำปีฟรี ณ ศาลาประชาคม ต.บ้านไร่",
+        isActive: true,
+        severity: "amber",
+        createdAt: "วันนี้ 10:00 น.",
+      },
+      {
+        id: "news-3",
+        type: "event",
+        categoryTag: "กิจกรรม",
+        title: "ฉีดวัคซีนสัตว์เลี้ยงฟรี ณ ศาลาหมู่บ้าน",
+        content: "นำสุนัขและแมวมารับบริการฉีดวัคซีนป้องกันโรคพิษสุนัขบ้า",
+        isActive: true,
+        severity: "amber",
+        createdAt: "เมื่อวาน",
+      },
+    ];
+  }, [liveSnapshot]);
+
   const listings = useMemo(() => {
+    if (liveSnapshot) {
+      return liveSnapshot.listings.map((listing) => {
+        const override = state.listingOverrides[listing.id];
+        if (!override || !Array.isArray(override.extraPortfolio) || override.extraPortfolio.length === 0) {
+          return listing;
+        }
+        return {
+          ...listing,
+          portfolio: [...override.extraPortfolio, ...listing.portfolio],
+        };
+      });
+    }
     return getAllListings(state);
-  }, [state]);
+  }, [liveSnapshot, state]);
 
   const reviews = useMemo(() => {
+    if (liveSnapshot) {
+      return liveSnapshot.reviews;
+    }
     return getAllReviews(state);
-  }, [state]);
+  }, [liveSnapshot, state]);
 
   const questions = useMemo(() => {
+    if (liveSnapshot) {
+      return liveSnapshot.questions;
+    }
     return getAllQuestions(state);
-  }, [state]);
+  }, [liveSnapshot, state]);
 
   const deliveryGroups = useMemo(() => {
+    if (liveSnapshot) {
+      return liveSnapshot.deliveryGroups;
+    }
     return getBatchDeliveryGroups(state);
-  }, [state]);
+  }, [liveSnapshot, state]);
 
   const notifications = useMemo(() => {
-    return getAllNotifications(state);
-  }, [state]);
+    return getAllNotifications(effectiveState);
+  }, [effectiveState]);
 
   const pendingPartners = useMemo(() => {
+    if (liveSnapshot) {
+      return liveSnapshot.pendingPartners;
+    }
     return state.pendingPartners.filter((partner) => {
       return (
         !state.approvedPartnerIds.includes(partner.id) &&
         !state.rejectedPartnerIds.includes(partner.id)
       );
     });
-  }, [state.pendingPartners, state.approvedPartnerIds, state.rejectedPartnerIds]);
+  }, [liveSnapshot, state.pendingPartners, state.approvedPartnerIds, state.rejectedPartnerIds]);
 
   const unreadNotificationCount = useMemo(() => {
     let count = 0;
@@ -1142,7 +1374,11 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
   const contextValue = useMemo<KlaiBaanContextValue>(() => {
     return {
       isHydrated,
-      state,
+      dataSource,
+      areas,
+      communityNews,
+      refreshFromSupabase,
+      state: effectiveState,
       listings,
       reviews,
       questions,
@@ -1192,7 +1428,11 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
     };
   }, [
     isHydrated,
-    state,
+    dataSource,
+    areas,
+    communityNews,
+    refreshFromSupabase,
+    effectiveState,
     listings,
     reviews,
     questions,

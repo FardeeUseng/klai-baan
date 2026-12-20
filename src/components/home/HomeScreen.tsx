@@ -23,7 +23,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  AREAS,
   BASE_ONLINE_PROVIDERS_OFFSET,
   CATEGORIES,
 } from "@/data/mockData";
@@ -54,37 +53,15 @@ const QUICK_SEARCH_SUGGESTIONS = [
   "แกงถุง",
 ];
 
-interface CommunityBulletin {
-  id: string;
-  tag: string;
-  tagClass: string;
-  title: string;
-  timeLabel: string;
+function getNewsTagClass(categoryTag: string): string {
+  if (categoryTag.includes("ตลาด")) {
+    return "bg-emerald-50 text-emerald-700";
+  }
+  if (categoryTag.includes("ประกาศ")) {
+    return "bg-amber-50 text-amber-700";
+  }
+  return "bg-teal-50 text-teal-700";
 }
-
-const COMMUNITY_BULLETINS: CommunityBulletin[] = [
-  {
-    id: "bul-1",
-    tag: "ตลาดนัด",
-    tagClass: "bg-[#ecfdf5] text-[#0d9488]",
-    title: "ตลาดนัด อบต. พรุ่งนี้ 07:00 น.",
-    timeLabel: "2 ชม. ที่แล้ว",
-  },
-  {
-    id: "bul-2",
-    tag: "ประกาศ",
-    tagClass: "bg-amber-100 text-amber-700",
-    title: "หน่วยแพทย์เคลื่อนที่ ต.บ้านไร่",
-    timeLabel: "วันนี้ 10:00 น.",
-  },
-  {
-    id: "bul-3",
-    tag: "กิจกรรม",
-    tagClass: "bg-sky-100 text-sky-700",
-    title: "ฉีดวัคซีนสัตว์เลี้ยงฟรี ณ ศาลาหมู่บ้าน",
-    timeLabel: "เมื่อวาน",
-  },
-];
 
 function getDeliveryStatusMeta(groupId: string): {
   label: string;
@@ -127,6 +104,9 @@ export function HomeScreen({
   const searchParams = useSearchParams();
   const {
     isHydrated,
+    dataSource,
+    areas,
+    communityNews,
     state,
     listings,
     reviews,
@@ -266,8 +246,11 @@ export function HomeScreen({
     const availableCount = listings.filter((item) => {
       return item.mode === "service" && item.isAvailable;
     }).length;
+    if (dataSource === "supabase") {
+      return availableCount;
+    }
     return BASE_ONLINE_PROVIDERS_OFFSET + availableCount;
-  }, [listings]);
+  }, [dataSource, listings]);
 
   const totalBatchOrders = useMemo(() => {
     let total = 0;
@@ -308,9 +291,13 @@ export function HomeScreen({
   }, [listings, activeMode, searchQuery, selectedCategory]);
 
   const rankedListings = useMemo(() => {
+    let reviewList = reviews;
+    if (dataSource === "supabase") {
+      reviewList = [];
+    }
     return rankListings({
       listings: modeListings,
-      reviews,
+      reviews: reviewList,
       selectedArea,
       categoryClicks: state.preferences.categoryClicks,
       searchQuery,
@@ -319,6 +306,7 @@ export function HomeScreen({
       nowMs: referenceNowMs,
     });
   }, [
+    dataSource,
     modeListings,
     reviews,
     selectedArea,
@@ -509,7 +497,7 @@ export function HomeScreen({
                   }}
                   className="appearance-none bg-transparent pr-4 text-[11.5px] font-semibold text-[#0d9488] focus:outline-none"
                 >
-                  {AREAS.map((area) => {
+                  {areas.map((area) => {
                     return (
                       <option key={area.id} value={area.id}>
                         {area.shortName}
@@ -665,7 +653,7 @@ export function HomeScreen({
             aria-label="เลือกตำบล/พื้นที่"
             className="h-11 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 shadow-sm focus:border-[#0d9488] focus:outline-none"
           >
-            {AREAS.map((area) => {
+            {areas.map((area) => {
               return (
                 <option key={area.id} value={area.id}>
                   {area.name}
@@ -705,7 +693,7 @@ export function HomeScreen({
               <div className="mt-3.5">
                 <p className="mb-2 text-xs font-bold text-slate-700">ตำบล</p>
                 <div className="space-y-1.5">
-                  {AREAS.map((area) => {
+                  {areas.map((area) => {
                     const isSelected = selectedArea === area.id;
                     const count = areaCounts[area.id] ?? 0;
                     let areaBtnClass =
@@ -1081,7 +1069,13 @@ export function HomeScreen({
               </div>
 
               <div className="divide-y divide-slate-100">
-                {COMMUNITY_BULLETINS.map((item) => {
+                {communityNews.length === 0 && (
+                  <p className="py-4 text-center text-xs text-slate-500">
+                    ยังไม่มีข่าวสารชุมชนในขณะนี้
+                  </p>
+                )}
+                {communityNews.map((item) => {
+                  const tagClass = getNewsTagClass(item.categoryTag);
                   return (
                     <Link
                       key={item.id}
@@ -1089,15 +1083,15 @@ export function HomeScreen({
                       className="block py-3 first:pt-3 last:pb-1 transition hover:opacity-80"
                     >
                       <span
-                        className={`inline-flex rounded-md px-2 py-0.5 text-[10.5px] font-bold ${item.tagClass}`}
+                        className={`inline-flex rounded-md px-2 py-0.5 text-[10.5px] font-bold ${tagClass}`}
                       >
-                        {item.tag}
+                        {item.categoryTag}
                       </span>
                       <p className="mt-1.5 text-[13px] font-bold leading-snug text-slate-900">
                         {item.title}
                       </p>
-                      <p className="mt-1 text-[11px] font-medium text-slate-400">
-                        {item.timeLabel}
+                      <p className="mt-1 line-clamp-1 text-[11px] font-medium text-slate-400">
+                        {item.content}
                       </p>
                     </Link>
                   );
@@ -1120,6 +1114,11 @@ export function HomeScreen({
               </div>
 
               <div className="mt-3 space-y-2.5">
+                {deliveryGroups.length === 0 && (
+                  <p className="rounded-xl border border-dashed border-slate-200 bg-[#faf9f6] px-3 py-4 text-center text-xs text-slate-500">
+                    ยังไม่มีออเดอร์ในรอบจัดส่งวันนี้
+                  </p>
+                )}
                 {deliveryGroups.map((group) => {
                   const area = getAreaById(group.areaId);
                   const statusMeta = getDeliveryStatusMeta(group.id);

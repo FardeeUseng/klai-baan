@@ -1,24 +1,69 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { AREAS, DEFAULT_EMERGENCY_ALERT } from "@/data/mockData";
+import { formatThaiTimeLabel } from "@/lib/format";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import {
   isUuid,
   mapCategoryIdToThaiLabel,
+  mapCommentRowsToQuestions,
+  mapDeliverySlotStringToId,
+  mapListingRowToItem,
   mapModeToSupabase,
+  mapReviewRowToItem,
   mapSubDistrictIdToThaiName,
+  mapSubDistrictRowToArea,
 } from "@/lib/supabase/types";
 import type {
+  CommunityAnnouncementItem,
+  SupabaseAnnouncementRow,
   SupabaseBatchSummaryRow,
+  SupabaseCommentRow,
   SupabaseListingRow,
+  SupabaseReviewRow,
+  SupabaseSubDistrictRow,
 } from "@/lib/supabase/types";
 import type {
   AlertSeverity,
+  AreaOption,
+  BatchDeliveryGroup,
   CategoryId,
+  DeliveryOrderItem,
+  EmergencyAlertState,
+  ListingItem,
   ListingMode,
+  PendingPartner,
+  QuestionItem,
   QuickTagId,
+  ReviewItem,
   SubDistrictId,
 } from "@/types/klaibaan";
+
+export interface LiveSupabaseSnapshot {
+  areas: AreaOption[];
+  listings: ListingItem[];
+  pendingPartners: PendingPartner[];
+  reviews: ReviewItem[];
+  questions: QuestionItem[];
+  deliveryGroups: BatchDeliveryGroup[];
+  emergencyAlert: EmergencyAlertState;
+  communityNews: CommunityAnnouncementItem[];
+}
+
+interface SupabaseOrderRow {
+  id: string;
+  listing_id: string;
+  sub_district_id: string;
+  customer_name: string;
+  customer_phone: string;
+  delivery_address: string;
+  delivery_slot: string;
+  items_summary: string;
+  total_amount: number;
+  status: string;
+  created_at: string;
+}
 
 export interface ActionResult<T = undefined> {
   ok: boolean;
@@ -637,4 +682,338 @@ export async function getAdminBatchDeliverySummaryAction(): Promise<
     message: "โหลดสรุปรอบจัดส่งเรียบร้อย",
     data: (data ?? []) as SupabaseBatchSummaryRow[],
   };
+}
+
+function getRiderForLiveArea(areaId: Exclude<SubDistrictId, "all">): string {
+  if (areaId === "banrai") {
+    return "พี่อ้น (วินชุมชนสาย 1)";
+  }
+  if (areaId === "nongna") {
+    return "น้องเจมส์ (ทีมส่งชุมชนสาย 2)";
+  }
+  return "พี่โต้ง (สายห้วยแห้ง-วังหิน)";
+}
+
+/**
+ * Load the full live Supabase snapshot (listings, pending approvals, reviews,
+ * Q&A comments, orders/batch summary, announcements, and sub-districts).
+ */
+export async function fetchLiveSupabaseStateAction(): Promise<
+  ActionResult<LiveSupabaseSnapshot | null>
+> {
+  const supabase = createAdminClient();
+  if (!supabase) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "ยังไม่ได้ตั้งค่า Supabase จึงใช้ข้อมูลจำลองในเครื่อง",
+      data: null,
+    };
+  }
+
+  const [
+    subsResult,
+    announcementsResult,
+    rankedResult,
+    pendingResult,
+    reviewsResult,
+    commentsResult,
+    ordersResult,
+  ] = await Promise.all([
+    supabase.from("sub_districts").select("*").order("name", { ascending: true }),
+    supabase
+      .from("announcements")
+      .select("*")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("ranked_listings")
+      .select("*")
+      .order("rank_score", { ascending: false }),
+    supabase
+      .from("listings")
+      .select("*")
+      .eq("approval_status", "pending")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("reviews")
+      .select("*")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("comments")
+      .select("*")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("orders")
+      .select("*")
+      .order("created_at", { ascending: false }),
+  ]);
+
+  if (rankedResult.error || subsResult.error || announcementsResult.error) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "โหลดข้อมูลจาก Supabase ไม่สำเร็จ",
+      data: null,
+    };
+  }
+
+  const subDistrictRows = (subsResult.data ?? []) as SupabaseSubDistrictRow[];
+  const areaByUuid = new Map<string, AreaOption>();
+  const mappedAreas: AreaOption[] = [AREAS[0]];
+  for (const row of subDistrictRows) {
+    const mapped = mapSubDistrictRowToArea(row);
+    areaByUuid.set(row.id, mapped);
+    mappedAreas.push(mapped);
+  }
+
+  const rankedRows = (rankedResult.data ?? []) as SupabaseListingRow[];
+  const listings: ListingItem[] = [];
+  const listingNameById = new Map<string, string>();
+  for (const row of rankedRows) {
+    const item = mapListingRowToItem(row);
+    listings.push(item);
+    listingNameById.set(row.id, row.name);
+  }
+
+  const pendingRows = (pendingResult.data ?? []) as SupabaseListingRow[];
+  const pendingPartners: PendingPartner[] = [];
+  for (const row of pendingRows) {
+    let enrichedRow = row;
+    if (row.sub_district_id) {
+      const subArea = areaByUuid.get(row.sub_district_id);
+      if (subArea) {
+        enrichedRow = { ...row, sub_district_name: subArea.shortName };
+      }
+    }
+    const item = mapListingRowToItem(enrichedRow);
+    pendingPartners.push({
+      id: item.id,
+      name: item.name,
+      categoryId: item.categoryId,
+      mode: item.mode,
+      areaId: item.areaId,
+      phone: item.phone,
+      lineId: item.lineId,
+      startingPrice: item.startingPrice,
+      priceUnitLabel: item.priceUnitLabel,
+      deliverySlot: row.delivery_slot ?? undefined,
+      samplePhotos: row.gallery_urls ?? [],
+      submittedAt: row.created_at ?? new Date().toISOString(),
+      idCardVerified: row.is_verified,
+      note: item.description,
+      avatarUrl: item.avatarUrl,
+      coverUrl: item.coverUrl,
+    });
+  }
+
+  const announcementRows = (announcementsResult.data ??
+    []) as SupabaseAnnouncementRow[];
+  let emergencyAlert: EmergencyAlertState = {
+    isEnabled: false,
+    severity: "amber",
+    message: DEFAULT_EMERGENCY_ALERT.message,
+    updatedAtLabel: "ล่าสุด",
+  };
+  const communityNews: CommunityAnnouncementItem[] = [];
+
+  for (const row of announcementRows) {
+    let contentText = "";
+    if (row.content) {
+      contentText = row.content;
+    }
+    let categoryTag = "ข่าวสาร";
+    if (row.category_tag && row.category_tag.trim().length > 0) {
+      categoryTag = row.category_tag.trim();
+    }
+    let createdAt = new Date().toISOString();
+    if (row.created_at) {
+      createdAt = row.created_at;
+    }
+
+    if (row.type === "emergency") {
+      emergencyAlert = {
+        isEnabled: row.is_active,
+        severity: "amber",
+        message: row.title,
+        updatedAtLabel: formatThaiTimeLabel(createdAt),
+      };
+      continue;
+    }
+
+    if (!row.is_active) {
+      continue;
+    }
+
+    communityNews.push({
+      id: row.id,
+      type: row.type,
+      categoryTag,
+      title: row.title,
+      content: contentText,
+      isActive: row.is_active,
+      severity: "amber",
+      createdAt,
+    });
+  }
+
+  const reviewRows = (reviewsResult.data ?? []) as SupabaseReviewRow[];
+  const reviews: ReviewItem[] = [];
+  for (const row of reviewRows) {
+    reviews.push(mapReviewRowToItem(row));
+  }
+
+  const commentRows = (commentsResult.data ?? []) as SupabaseCommentRow[];
+  const questions = mapCommentRowsToQuestions(commentRows);
+
+  const orderRows = (ordersResult.data ?? []) as SupabaseOrderRow[];
+  const groupMap = new Map<string, BatchDeliveryGroup>();
+  for (const order of orderRows) {
+    const areaOption = areaByUuid.get(order.sub_district_id);
+    let areaId: Exclude<SubDistrictId, "all"> = "banrai";
+    if (areaOption && areaOption.id !== "all") {
+      areaId = areaOption.id;
+    }
+    const slotId = mapDeliverySlotStringToId(order.delivery_slot);
+    const key = `${slotId}:${areaId}`;
+
+    let shopName = "ตลาดชุมชนใกล้บ้าน";
+    const matchedShop = listingNameById.get(order.listing_id);
+    if (matchedShop) {
+      shopName = matchedShop;
+    }
+
+    const orderItem: DeliveryOrderItem = {
+      id: order.id.slice(0, 8).toUpperCase(),
+      customerName: order.customer_name,
+      houseAddress: order.delivery_address,
+      phone: order.customer_phone,
+      shopName,
+      itemsSummary: order.items_summary,
+      totalPrice: Number(order.total_amount),
+      isCod: true,
+      note: "",
+    };
+
+    const existing = groupMap.get(key);
+    if (existing) {
+      existing.orders.push(orderItem);
+      continue;
+    }
+
+    groupMap.set(key, {
+      id: `batch-${slotId}-${areaId}`,
+      slotId,
+      slotLabel: order.delivery_slot,
+      areaId,
+      riderName: getRiderForLiveArea(areaId),
+      orders: [orderItem],
+    });
+  }
+
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "โหลดข้อมูลจาก Supabase เรียบร้อยแล้ว",
+    data: {
+      areas: mappedAreas,
+      listings,
+      pendingPartners,
+      reviews,
+      questions,
+      deliveryGroups: Array.from(groupMap.values()),
+      emergencyAlert,
+      communityNews,
+    },
+  };
+}
+
+export async function rejectPartnerAction(
+  listingId: string
+): Promise<ActionResult> {
+  const supabase = createAdminClient();
+  if (!supabase || !isUuid(listingId)) {
+    return { ok: true, mode: "fallback", message: "ใช้ localStorage" };
+  }
+  const { error } = await supabase
+    .from("listings")
+    .update({ approval_status: "rejected" })
+    .eq("id", listingId);
+  if (error) {
+    return { ok: false, mode: "supabase", message: "อัปเดตสถานะไม่สำเร็จ" };
+  }
+  revalidatePath("/admin");
+  return { ok: true, mode: "supabase", message: "ขอเอกสารเพิ่มเติมเรียบร้อย" };
+}
+
+export async function toggleReviewHiddenAction(
+  reviewId: string,
+  nextHidden: boolean
+): Promise<ActionResult> {
+  const supabase = createAdminClient();
+  if (!supabase || !isUuid(reviewId)) {
+    return { ok: true, mode: "fallback", message: "ใช้ localStorage" };
+  }
+  const { error } = await supabase
+    .from("reviews")
+    .update({ is_hidden: nextHidden })
+    .eq("id", reviewId);
+  if (error) {
+    return { ok: false, mode: "supabase", message: "อัปเดตรีวิวไม่สำเร็จ" };
+  }
+  revalidatePath("/");
+  revalidatePath("/admin");
+  return { ok: true, mode: "supabase", message: "อัปเดตสถานะรีวิวแล้ว" };
+}
+
+export async function deleteReviewAction(
+  reviewId: string
+): Promise<ActionResult> {
+  const supabase = createAdminClient();
+  if (!supabase || !isUuid(reviewId)) {
+    return { ok: true, mode: "fallback", message: "ใช้ localStorage" };
+  }
+  const { error } = await supabase.from("reviews").delete().eq("id", reviewId);
+  if (error) {
+    return { ok: false, mode: "supabase", message: "ลบรีวิวไม่สำเร็จ" };
+  }
+  revalidatePath("/");
+  revalidatePath("/admin");
+  return { ok: true, mode: "supabase", message: "ลบรีวิวเรียบร้อยแล้ว" };
+}
+
+export async function toggleCommentHiddenAction(
+  commentId: string,
+  nextHidden: boolean
+): Promise<ActionResult> {
+  const supabase = createAdminClient();
+  if (!supabase || !isUuid(commentId)) {
+    return { ok: true, mode: "fallback", message: "ใช้ localStorage" };
+  }
+  const { error } = await supabase
+    .from("comments")
+    .update({ is_hidden: nextHidden })
+    .eq("id", commentId);
+  if (error) {
+    return { ok: false, mode: "supabase", message: "อัปเดตคำถามไม่สำเร็จ" };
+  }
+  revalidatePath("/admin");
+  return { ok: true, mode: "supabase", message: "อัปเดตสถานะคำถามแล้ว" };
+}
+
+export async function deleteCommentAction(
+  commentId: string
+): Promise<ActionResult> {
+  const supabase = createAdminClient();
+  if (!supabase || !isUuid(commentId)) {
+    return { ok: true, mode: "fallback", message: "ใช้ localStorage" };
+  }
+  const { error } = await supabase
+    .from("comments")
+    .delete()
+    .eq("id", commentId);
+  if (error) {
+    return { ok: false, mode: "supabase", message: "ลบคำถามไม่สำเร็จ" };
+  }
+  revalidatePath("/admin");
+  return { ok: true, mode: "supabase", message: "ลบคำถามเรียบร้อยแล้ว" };
 }

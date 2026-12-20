@@ -37,11 +37,11 @@ interface PartnerDetailScreenProps {
   expectedMode?: ListingMode;
 }
 
-const SLUG_ALIASES: Record<string, string> = {
-  "decha-electrician": "service-decha-electric",
-  decha: "service-decha-electric",
-  "pa-somanuk": "market-pa-somanuk",
-  "pa-maew": "market-pa-maew-produce",
+const SLUG_ALIASES: Record<string, { id: string; nameHint: string }> = {
+  "decha-electrician": { id: "service-decha-electric", nameHint: "ช่างเดชา" },
+  decha: { id: "service-decha-electric", nameHint: "ช่างเดชา" },
+  "pa-somanuk": { id: "market-pa-somanuk", nameHint: "ป้าสมนึก" },
+  "pa-maew": { id: "market-pa-maew-produce", nameHint: "ป้าแมว" },
 };
 
 function resolveListing(
@@ -57,11 +57,17 @@ function resolveListing(
 
   const aliasTarget = SLUG_ALIASES[rawId];
   if (aliasTarget) {
-    const aliased = listings.find((item) => {
-      return item.id === aliasTarget;
+    const aliasedById = listings.find((item) => {
+      return item.id === aliasTarget.id;
     });
-    if (aliased) {
-      return aliased;
+    if (aliasedById) {
+      return aliasedById;
+    }
+    const aliasedByName = listings.find((item) => {
+      return item.name.includes(aliasTarget.nameHint);
+    });
+    if (aliasedByName) {
+      return aliasedByName;
     }
   }
 
@@ -107,6 +113,7 @@ export function PartnerDetailScreen({
   expectedMode,
 }: PartnerDetailScreenProps) {
   const {
+    dataSource,
     state,
     listings,
     reviews,
@@ -195,8 +202,14 @@ export function PartnerDetailScreen({
     if (!listing) {
       return { rating: 0, count: 0 };
     }
+    if (dataSource === "supabase") {
+      return {
+        rating: listing.baseRating,
+        count: listing.baseReviewCount,
+      };
+    }
     return getListingRatingMetrics(listing, reviews);
-  }, [listing, reviews]);
+  }, [dataSource, listing, reviews]);
 
   const applicableTags = useMemo(() => {
     if (!listing) {

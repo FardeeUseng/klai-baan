@@ -120,6 +120,7 @@ function makeAvatarInitials(authorName: string): string {
 
 export function PartnerDashboardScreen() {
   const {
+    dataSource,
     state,
     listings,
     reviews,
@@ -150,6 +151,18 @@ export function PartnerDashboardScreen() {
     });
     if (found) {
       return found;
+    }
+    const decha = listings.find((item) => {
+      return item.name.includes("ช่างเดชา");
+    });
+    if (decha) {
+      return decha;
+    }
+    const firstService = listings.find((item) => {
+      return item.mode === "service";
+    });
+    if (firstService) {
+      return firstService;
     }
     return listings[0];
   }, [listings, selectedPartnerId]);
@@ -219,7 +232,13 @@ export function PartnerDashboardScreen() {
 
   const area = getAreaById(partner.areaId);
   const category = getCategoryById(partner.categoryId);
-  const metrics = getListingRatingMetrics(partner, reviews);
+  let metrics = getListingRatingMetrics(partner, reviews);
+  if (dataSource === "supabase") {
+    metrics = {
+      rating: partner.baseRating,
+      count: partner.baseReviewCount,
+    };
+  }
   const shortGreetingName = extractShortGreetingName(partner.name);
 
   let viewsToday = 42;

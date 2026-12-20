@@ -55,6 +55,7 @@ const ALERT_PRESETS = [
 
 export function AdminDashboard() {
   const {
+    dataSource,
     state,
     listings,
     reviews,
@@ -98,8 +99,11 @@ export function AdminDashboard() {
     const availableCount = listings.filter((item) => {
       return item.mode === "service" && item.isAvailable;
     }).length;
+    if (dataSource === "supabase") {
+      return availableCount;
+    }
     return BASE_ONLINE_PROVIDERS_OFFSET + availableCount;
-  }, [listings]);
+  }, [dataSource, listings]);
 
   const totalMarketOrders = useMemo(() => {
     let total = 0;
@@ -109,7 +113,27 @@ export function AdminDashboard() {
     return total;
   }, [deliveryGroups]);
 
-  const jobsTodayCount = 14 + state.ownerJobCountOffset;
+  let jobsTodayCount = 14 + state.ownerJobCountOffset;
+  if (dataSource === "supabase") {
+    jobsTodayCount = listings.filter((item) => {
+      return item.mode === "service";
+    }).length;
+  }
+
+  let dataSourceLabel = "Mock Local";
+  let dataSourceClass =
+    "inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 ring-1 ring-amber-200";
+  let dataSourceDotClass = "h-2 w-2 rounded-full bg-amber-500";
+  let syncSubtitle =
+    "การเปลี่ยนแปลงทั้งหมดซิงก์กับหน้าชุมชนทันทีผ่านสถานะกลางและ localStorage";
+  if (dataSource === "supabase") {
+    dataSourceLabel = "Supabase Live";
+    dataSourceClass =
+      "inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200";
+    dataSourceDotClass = "h-2 w-2 rounded-full bg-emerald-500";
+    syncSubtitle =
+      "เชื่อมต่อฐานข้อมูล Supabase PostgreSQL จริง • ทุกการเปลี่ยนแปลงบันทึกลง DB ทันที";
+  }
 
   const navItems: Array<{
     id: AdminSectionId;
@@ -423,11 +447,13 @@ export function AdminDashboard() {
             <h1 className="text-xl font-extrabold text-slate-900">
               {getSectionTitle(activeSection)}
             </h1>
-            <p className="text-xs text-slate-500">
-              การเปลี่ยนแปลงทั้งหมดซิงก์กับหน้าชุมชนทันทีผ่านสถานะกลางและ localStorage
-            </p>
+            <p className="text-xs text-slate-500">{syncSubtitle}</p>
           </div>
           <div className="flex items-center gap-2.5">
+            <span className={dataSourceClass}>
+              <span className={dataSourceDotClass} />
+              <span>{dataSourceLabel}</span>
+            </span>
             <span className={alertHeaderPillClass}>
               <span className={alertHeaderDotClass} />
               <span>แจ้งเตือนฉุกเฉิน: {alertStatusLabel}</span>
@@ -719,6 +745,17 @@ export function AdminDashboard() {
                 </h2>
 
                 <div className="space-y-2.5">
+                  {deliveryGroups.length === 0 && (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center">
+                      <Package className="mx-auto h-7 w-7 text-slate-400" />
+                      <p className="mt-1.5 text-sm font-bold text-slate-700">
+                        ยังไม่มีออเดอร์ตลาดชุมชนวันนี้
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        เมื่อลูกค้ายืนยันคำสั่งซื้อจาก /market/checkout ยอดจะรวมแสดงที่นี่ทันที
+                      </p>
+                    </div>
+                  )}
                   {deliveryGroups.map((group) => {
                     const area = getAreaById(group.areaId);
                     return (
