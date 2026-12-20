@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+:root {
+  --kb-bg: #faf9f6;
+  --kb-surface: #ffffff;
+  --kb-primary: #0d9488;
+  --kb-primary-strong: #0f766e;
+  --kb-orange: #f97316;
+  --kb-orange-strong: #ea580c;
+  --kb-mint: #ecfdf5;
+  --kb-accent: #10b981;
+  --kb-line: #06c755;
+  --kb-amber: #f59e0b;
+  --kb-amber-soft: #fef3c7;
+  --kb-ink: #17201e;
+  --kb-muted: #5f6f6a;
+  --kb-border: #e6ebe8;
+}
+
+@theme inline {
+  --color-background: var(--kb-bg);
+  --color-foreground: var(--kb-ink);
+  --color-primary: var(--kb-primary);
+  --color-accent: var(--kb-accent);
+  --font-sans: "Prompt", "Noto Sans Thai", "Sukhumvit Set", "Sarabun", system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--kb-bg);
+  color: var(--kb-ink);
+  font-family: "Prompt", "Noto Sans Thai", "Sukhumvit Set", "Sarabun", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.kb-card {
+  background-color: #ffffff;
+  border: 1px solid #e7edea;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.kb-card-soft {
+  background-color: #ffffff;
+  border: 1px solid #edf2ef;
+  box-shadow: 0 4px 16px rgba(13, 148, 136, 0.06);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
