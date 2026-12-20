@@ -1,0 +1,640 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
+import {
+  isUuid,
+  mapCategoryIdToThaiLabel,
+  mapModeToSupabase,
+  mapSubDistrictIdToThaiName,
+} from "@/lib/supabase/types";
+import type {
+  SupabaseBatchSummaryRow,
+  SupabaseListingRow,
+} from "@/lib/supabase/types";
+import type {
+  AlertSeverity,
+  CategoryId,
+  ListingMode,
+  QuickTagId,
+  SubDistrictId,
+} from "@/types/klaibaan";
+
+export interface ActionResult<T = undefined> {
+  ok: boolean;
+  mode: "supabase" | "fallback";
+  message: string;
+  data?: T;
+}
+
+export interface SubmitReviewActionInput {
+  listingId: string;
+  authorName: string;
+  rating: number;
+  comment: string;
+  tags: QuickTagId[];
+  photoUrl: string | null;
+}
+
+export interface SubmitCommentActionInput {
+  listingId: string;
+  authorName: string;
+  message: string;
+  isOwnerReply?: boolean;
+  parentId?: string | null;
+}
+
+export interface RegisterPartnerActionInput {
+  name: string;
+  mode: ListingMode;
+  categoryId: CategoryId;
+  subDistrictId: Exclude<SubDistrictId, "all">;
+  phone: string;
+  lineId: string;
+  startingPrice: number;
+  priceUnitLabel: string;
+  deliverySlot?: string;
+  note: string;
+  photoDataUrls?: string[];
+}
+
+export interface ToggleAvailabilityActionInput {
+  listingId: string;
+  isAvailable: boolean;
+}
+
+export interface CreateOrderActionInput {
+  listingId: string;
+  subDistrictId: Exclude<SubDistrictId, "all">;
+  customerName: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  deliverySlot: string;
+  itemsSummary: string;
+  totalAmount: number;
+  paymentMethod?: "cod" | "promptpay";
+}
+
+export interface ToggleEmergencyAlertActionInput {
+  isActive: boolean;
+  title: string;
+  severity?: AlertSeverity;
+}
+
+function parseBase64DataUrl(dataUrl: string): {
+  buffer: Buffer;
+  contentType: string;
+  ext: string;
+} | null {
+  const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!match) {
+    return null;
+  }
+  const contentType = match[1];
+  const base64Payload = match[2];
+  let ext = "jpg";
+  if (contentType.includes("png")) {
+    ext = "png";
+  } else if (contentType.includes("webp")) {
+    ext = "webp";
+  }
+  return {
+    buffer: Buffer.from(base64Payload, "base64"),
+    contentType,
+    ext,
+  };
+}
+
+function revalidateListingRoutes(listingId: string) {
+  revalidatePath("/");
+  revalidatePath(`/service/${listingId}`);
+  revalidatePath(`/market/${listingId}`);
+  revalidatePath(`/listings/${listingId}`);
+}
+
+async function resolveSubDistrictUuid(
+  supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
+  rawSubDistrictId: string
+): Promise<string | null> {
+  if (isUuid(rawSubDistrictId)) {
+    return rawSubDistrictId;
+  }
+  const thaiName = mapSubDistrictIdToThaiName(
+    rawSubDistrictId as Exclude<SubDistrictId, "all">
+  );
+  const { data } = await supabase
+    .from("sub_districts")
+    .select("id")
+    .eq("name", thaiName)
+    .maybeSingle();
+  if (data && data.id) {
+    return String(data.id);
+  }
+  return null;
+}
+
+/**
+ * Insert a new customer review.
+ * Database trigger `trg_update_listing_rating` recalculates `rating_avg` and `review_count`.
+ */
+export async function submitReviewAction(
+  input: SubmitReviewActionInput
+): Promise<ActionResult<{ id: string }>> {
+  const supabase = createAdminClient();
+  if (!supabase) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "ยังไม่ได้ตั้งค่า Supabase จึงบันทึกไว้ใน localStorage ชั่วคราว",
+    };
+  }
+  if (!isUuid(input.listingId)) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "รายการจำลองยังไม่มี UUID ใน Supabase จึงบันทึกใน localStorage",
+    };
+  }
+
+  const photoUrls: string[] = [];
+  if (input.photoUrl && input.photoUrl.trim().length > 0) {
+    photoUrls.push(input.photoUrl.trim());
+  }
+
+  const { data, error } = await supabase
+    .from("reviews")
+    .insert({
+      listing_id: input.listingId,
+      author_name: input.authorName.trim(),
+      rating: input.rating,
+      comment: input.comment.trim(),
+      quick_tags: input.tags,
+      photo_urls: photoUrls,
+      is_hidden: false,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่สามารถบันทึกรีวิวลงฐานข้อมูลได้",
+    };
+  }
+
+  revalidateListingRoutes(input.listingId);
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "บันทึกรีวิวเรียบร้อยแล้ว",
+    data: { id: String(data.id) },
+  };
+}
+
+/**
+ * Insert a public Q&A question or an owner reply (`is_owner_reply = true`).
+ */
+export async function submitCommentAction(
+  input: SubmitCommentActionInput
+): Promise<ActionResult<{ id: string }>> {
+  const supabase = await createClient();
+  if (!supabase) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "ยังไม่ได้ตั้งค่า Supabase จึงบันทึกไว้ใน localStorage ชั่วคราว",
+    };
+  }
+  if (!isUuid(input.listingId)) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "รายการจำลองยังไม่มี UUID ใน Supabase จึงบันทึกใน localStorage",
+    };
+  }
+
+  let isOwnerReply = false;
+  if (input.isOwnerReply === true) {
+    isOwnerReply = true;
+  }
+
+  let parentId: string | null = null;
+  if (input.parentId && isUuid(input.parentId)) {
+    parentId = input.parentId.trim();
+  }
+
+  const { data, error } = await supabase
+    .from("comments")
+    .insert({
+      listing_id: input.listingId,
+      parent_id: parentId,
+      author_name: input.authorName.trim(),
+      content: input.message.trim(),
+      is_owner_reply: isOwnerReply,
+      is_hidden: false,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่สามารถบันทึกข้อความถาม-ตอบได้",
+    };
+  }
+
+  revalidateListingRoutes(input.listingId);
+  revalidatePath("/partner/dashboard");
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "บันทึกข้อความเรียบร้อยแล้ว",
+    data: { id: String(data.id) },
+  };
+}
+
+/**
+ * Upload partner photos to Supabase Storage bucket `klaibaan-media`
+ * and insert a new listing with `approval_status = 'pending'`.
+ */
+export async function registerPartnerAction(
+  input: RegisterPartnerActionInput
+): Promise<ActionResult<{ id: string; photoUrls: string[] }>> {
+  const supabase = createAdminClient();
+  if (!supabase) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "ยังไม่ได้ตั้งค่า Supabase จึงส่งเข้าคิว localStorage ชั่วคราว",
+    };
+  }
+
+  const uploadedUrls: string[] = [];
+  const sourcePhotos = input.photoDataUrls ?? [];
+
+  for (let index = 0; index < sourcePhotos.length; index += 1) {
+    const rawPhoto = sourcePhotos[index];
+    const parsed = parseBase64DataUrl(rawPhoto);
+    if (!parsed) {
+      if (rawPhoto.trim().length > 0) {
+        uploadedUrls.push(rawPhoto.trim());
+      }
+      continue;
+    }
+
+    const filePath = `partners/${Date.now()}-${index}.${parsed.ext}`;
+    const uploadResult = await supabase.storage
+      .from("klaibaan-media")
+      .upload(filePath, parsed.buffer, {
+        contentType: parsed.contentType,
+        upsert: false,
+      });
+
+    if (uploadResult.error) {
+      continue;
+    }
+
+    const publicUrlResult = supabase.storage
+      .from("klaibaan-media")
+      .getPublicUrl(filePath);
+    if (publicUrlResult.data.publicUrl) {
+      uploadedUrls.push(publicUrlResult.data.publicUrl);
+    }
+  }
+
+  const subDistrictUuid = await resolveSubDistrictUuid(
+    supabase,
+    input.subDistrictId
+  );
+
+  let avatarUrl: string | null = null;
+  let coverImageUrl: string | null = null;
+  if (uploadedUrls.length > 0) {
+    avatarUrl = uploadedUrls[0];
+    coverImageUrl = uploadedUrls[0];
+  }
+  if (uploadedUrls.length > 1) {
+    coverImageUrl = uploadedUrls[1];
+  }
+
+  const priceLabel = `${input.priceUnitLabel} ${Math.max(0, input.startingPrice)}.-`;
+
+  const { data, error } = await supabase
+    .from("listings")
+    .insert({
+      name: input.name.trim(),
+      mode: mapModeToSupabase(input.mode),
+      category: mapCategoryIdToThaiLabel(input.categoryId),
+      sub_district_id: subDistrictUuid,
+      phone: input.phone.trim(),
+      line_id: input.lineId.trim(),
+      price_label: priceLabel,
+      description: input.note.trim(),
+      avatar_url: avatarUrl,
+      cover_image_url: coverImageUrl,
+      gallery_urls: uploadedUrls,
+      delivery_slot: input.deliverySlot ?? null,
+      is_available: true,
+      is_verified: false,
+      approval_status: "pending",
+      last_active_at: new Date().toISOString(),
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่สามารถบันทึกคำขอลงทะเบียนได้",
+    };
+  }
+
+  revalidatePath("/admin");
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "ส่งคำขอลงทะเบียนเรียบร้อยแล้ว",
+    data: { id: String(data.id), photoUrls: uploadedUrls },
+  };
+}
+
+/**
+ * Update partner availability status and refresh `last_active_at`.
+ */
+export async function toggleAvailabilityAction(
+  input: ToggleAvailabilityActionInput
+): Promise<ActionResult> {
+  const supabase = createAdminClient();
+  if (!supabase) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "ยังไม่ได้ตั้งค่า Supabase จึงอัปเดตสถานะใน localStorage ชั่วคราว",
+    };
+  }
+  if (!isUuid(input.listingId)) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "รายการจำลองยังไม่มี UUID ใน Supabase จึงอัปเดตใน localStorage",
+    };
+  }
+
+  const { error } = await supabase
+    .from("listings")
+    .update({
+      is_available: input.isAvailable,
+      last_active_at: new Date().toISOString(),
+    })
+    .eq("id", input.listingId);
+
+  if (error) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่สามารถอัปเดตสถานะรับงานได้",
+    };
+  }
+
+  revalidateListingRoutes(input.listingId);
+  revalidatePath("/partner/dashboard");
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "อัปเดตสถานะรับงานเรียบร้อยแล้ว",
+  };
+}
+
+/**
+ * Create a new marketplace checkout order in `orders` table.
+ */
+export async function createOrderAction(
+  input: CreateOrderActionInput
+): Promise<ActionResult<{ id: string }>> {
+  const supabase = createAdminClient();
+  if (!supabase) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "ยังไม่ได้ตั้งค่า Supabase จึงบันทึกออเดอร์ใน localStorage ชั่วคราว",
+    };
+  }
+  if (!isUuid(input.listingId)) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "ร้านค้าจำลองยังไม่มี UUID ใน Supabase จึงบันทึกใน localStorage",
+    };
+  }
+
+  const subDistrictUuid = await resolveSubDistrictUuid(
+    supabase,
+    input.subDistrictId
+  );
+  if (!subDistrictUuid) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่พบข้อมูลตำบลในฐานข้อมูล",
+    };
+  }
+
+  const { data, error } = await supabase
+    .from("orders")
+    .insert({
+      listing_id: input.listingId,
+      sub_district_id: subDistrictUuid,
+      customer_name: input.customerName.trim(),
+      customer_phone: input.customerPhone.trim(),
+      delivery_address: input.deliveryAddress.trim(),
+      delivery_slot: input.deliverySlot,
+      items_summary: input.itemsSummary,
+      total_amount: input.totalAmount,
+      status: "pending",
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่สามารถบันทึกคำสั่งซื้อได้",
+    };
+  }
+
+  revalidatePath("/admin");
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "บันทึกคำสั่งซื้อเรียบร้อยแล้ว",
+    data: { id: String(data.id) },
+  };
+}
+
+/**
+ * Approve a pending partner listing (admin only via service role).
+ */
+export async function approvePartnerAction(
+  listingId: string
+): Promise<ActionResult> {
+  const supabase = createAdminClient();
+  if (!supabase) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "ยังไม่ได้ตั้งค่า Supabase Service Role จึงอนุมัติใน localStorage ชั่วคราว",
+    };
+  }
+  if (!isUuid(listingId)) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "รายการจำลองยังไม่มี UUID ใน Supabase จึงอนุมัติใน localStorage",
+    };
+  }
+
+  const { error } = await supabase
+    .from("listings")
+    .update({
+      approval_status: "approved",
+      is_verified: true,
+    })
+    .eq("id", listingId);
+
+  if (error) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่สามารถอนุมัติพาร์ตเนอร์ได้",
+    };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "อนุมัติพาร์ตเนอร์เรียบร้อยแล้ว",
+  };
+}
+
+/**
+ * Toggle or edit the emergency alert banner row in `announcements`.
+ */
+export async function toggleEmergencyAlertAction(
+  input: ToggleEmergencyAlertActionInput
+): Promise<ActionResult> {
+  const supabase = createAdminClient();
+  if (!supabase) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "ยังไม่ได้ตั้งค่า Supabase Service Role จึงบันทึกใน localStorage ชั่วคราว",
+    };
+  }
+
+  const { error } = await supabase
+    .from("announcements")
+    .update({
+      is_active: input.isActive,
+      title: input.title.trim(),
+    })
+    .eq("type", "emergency");
+
+  if (error) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่สามารถอัปเดตแถบแจ้งเตือนฉุกเฉินได้",
+    };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  revalidatePath("/notifications");
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "อัปเดตแถบแจ้งเตือนฉุกเฉินเรียบร้อยแล้ว",
+  };
+}
+
+/**
+ * Admin read helper: fetch pending listings via service role client.
+ */
+export async function getAdminPendingListingsAction(): Promise<
+  ActionResult<SupabaseListingRow[]>
+> {
+  const supabase = createAdminClient();
+  if (!supabase) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "ใช้ข้อมูลจำลองเนื่องจากยังไม่ได้ตั้งค่า Service Role Key",
+      data: [],
+    };
+  }
+
+  const { data, error } = await supabase
+    .from("listings")
+    .select("*")
+    .eq("approval_status", "pending")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่สามารถโหลดคิวอนุมัติได้",
+      data: [],
+    };
+  }
+
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "โหลดคิวอนุมัติเรียบร้อย",
+    data: (data ?? []) as SupabaseListingRow[],
+  };
+}
+
+/**
+ * Admin read helper: fetch aggregated batch deliveries from `admin_batch_delivery_summary`.
+ */
+export async function getAdminBatchDeliverySummaryAction(): Promise<
+  ActionResult<SupabaseBatchSummaryRow[]>
+> {
+  const supabase = createAdminClient();
+  if (!supabase) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "ใช้ข้อมูลจำลองเนื่องจากยังไม่ได้ตั้งค่า Service Role Key",
+      data: [],
+    };
+  }
+
+  const { data, error } = await supabase
+    .from("admin_batch_delivery_summary")
+    .select("*");
+
+  if (error) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่สามารถโหลดสรุปรอบจัดส่งได้",
+      data: [],
+    };
+  }
+
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "โหลดสรุปรอบจัดส่งเรียบร้อย",
+    data: (data ?? []) as SupabaseBatchSummaryRow[],
+  };
+}

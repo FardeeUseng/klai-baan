@@ -8,6 +8,15 @@ import {
   useMemo,
   useState,
 } from "react";
+import {
+  approvePartnerAction,
+  createOrderAction,
+  registerPartnerAction,
+  submitCommentAction,
+  submitReviewAction,
+  toggleAvailabilityAction,
+  toggleEmergencyAlertAction,
+} from "@/app/actions/klaibaan";
 import { INITIAL_CART_ITEMS } from "@/data/mockData";
 import {
   formatCurrentClockLabel,
@@ -365,6 +374,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           reviews: [newReview, ...prev.reviews],
         };
       });
+      void submitReviewAction({
+        listingId: input.listingId,
+        authorName: safeAuthor,
+        rating: safeRating,
+        comment: trimmedComment,
+        tags: input.tags,
+        photoUrl: input.photoUrl,
+      });
       showToast("บันทึกรีวิวขอบคุณที่ช่วยแบ่งปันในชุมชนครับ");
     },
     [showToast]
@@ -394,6 +411,12 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           questions: [newQuestion, ...prev.questions],
         };
       });
+      void submitCommentAction({
+        listingId: input.listingId,
+        authorName: safeAuthor,
+        message: trimmedMessage,
+        isOwnerReply: false,
+      });
       showToast("ส่งคำถามสาธารณะเรียบร้อยแล้ว");
     },
     [showToast]
@@ -411,6 +434,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
         message: trimmedMessage,
         createdAt: new Date().toISOString(),
       };
+
+      const matchedQuestion = state.questions.find((item) => {
+        return item.id === questionId;
+      });
+      let targetListingId = "service-decha-electric";
+      if (matchedQuestion) {
+        targetListingId = matchedQuestion.listingId;
+      }
 
       setState((prev) => {
         const nextQuestions = prev.questions.map((question) => {
@@ -432,9 +463,16 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           },
         };
       });
+      void submitCommentAction({
+        listingId: targetListingId,
+        authorName: ownerName,
+        message: trimmedMessage,
+        isOwnerReply: true,
+        parentId: questionId,
+      });
       showToast("บันทึกคำตอบจากเจ้าของร้าน/ช่างแล้ว");
     },
-    [showToast]
+    [state.questions, showToast]
   );
 
   const updatePartnerAvailability = useCallback(
@@ -465,6 +503,10 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
             },
           },
         };
+      });
+      void toggleAvailabilityAction({
+        listingId,
+        isAvailable,
       });
       showToast(toastText);
     },
@@ -516,13 +558,18 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           },
         };
       });
+      void toggleEmergencyAlertAction({
+        isActive: isEnabled,
+        title: state.emergencyAlert.message,
+        severity: state.emergencyAlert.severity,
+      });
       if (isEnabled) {
         showToast("เปิดแถบแจ้งเตือนด่วนหน้าแรกแล้ว");
         return;
       }
       showToast("ปิดแถบแจ้งเตือนด่วนแล้ว");
     },
-    [showToast]
+    [state.emergencyAlert.message, state.emergencyAlert.severity, showToast]
   );
 
   const updateEmergencyAlert = useCallback(
@@ -542,9 +589,14 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           },
         };
       });
+      void toggleEmergencyAlertAction({
+        isActive: state.emergencyAlert.isEnabled,
+        title: trimmed,
+        severity,
+      });
       showToast("อัปเดตข้อความแจ้งเตือนฉุกเฉินแล้ว");
     },
-    [showToast]
+    [state.emergencyAlert.isEnabled, showToast]
   );
 
   const approvePartner = useCallback(
@@ -626,6 +678,7 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           ownerJobCountOffset: prev.ownerJobCountOffset + 1,
         };
       });
+      void approvePartnerAction(partnerId);
       showToast("อนุมัติพาร์ตเนอร์และเผยแพร่ขึ้นหน้าแรกแล้ว");
     },
     [showToast]
@@ -699,6 +752,19 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           pendingPartners: [newPartner, ...prev.pendingPartners],
         };
+      });
+      void registerPartnerAction({
+        name: input.name.trim(),
+        mode: category.mode,
+        categoryId: input.categoryId,
+        subDistrictId: input.areaId,
+        phone: input.phone.trim(),
+        lineId: input.lineId.trim(),
+        startingPrice: Math.max(0, input.startingPrice),
+        priceUnitLabel: resolvedPriceUnit,
+        deliverySlot: input.deliverySlot,
+        note: resolvedNote,
+        photoDataUrls: input.samplePhotos,
       });
       showToast("ส่งคำขอสมัครเรียบร้อย รอแอดมินอนุมัติครับ");
     },
@@ -966,6 +1032,17 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
           cartItems: [],
           marketOrders: [newOrder, ...prev.marketOrders],
         };
+      });
+      void createOrderAction({
+        listingId: state.cartItems[0].listingId,
+        subDistrictId: input.areaId,
+        customerName: input.customerName.trim(),
+        customerPhone: input.phone.trim(),
+        deliveryAddress: input.houseAddress.trim(),
+        deliverySlot: input.slotLabel,
+        itemsSummary: summaryParts.join(", "),
+        totalAmount: subtotal,
+        paymentMethod: input.paymentMethod,
       });
       showToast(`ยืนยันคำสั่งซื้อ ${newOrder.id} เรียบร้อยแล้ว`);
       return newOrder;

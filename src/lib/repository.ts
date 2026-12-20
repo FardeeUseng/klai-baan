@@ -1,14 +1,40 @@
 import {
+  AREAS,
   BATCH_DELIVERY_GROUPS,
+  DEFAULT_EMERGENCY_ALERT,
   INITIAL_LISTINGS,
   INITIAL_NOTIFICATIONS,
   INITIAL_QUESTIONS,
   INITIAL_REVIEWS,
 } from "@/data/mockData";
+import { matchListingSearch, rankListings } from "@/lib/ranking";
+import { createClient } from "@/lib/supabase/client";
+import {
+  isUuid,
+  mapCategoryIdToThaiLabel,
+  mapCommentRowsToQuestions,
+  mapListingRowToItem,
+  mapModeToSupabase,
+  mapReviewRowToItem,
+  mapSubDistrictIdToThaiName,
+  mapSubDistrictRowToArea,
+} from "@/lib/supabase/types";
 import type {
+  AnnouncementFeedResult,
+  CommunityAnnouncementItem,
+  SupabaseAnnouncementRow,
+  SupabaseCommentRow,
+  SupabaseListingRow,
+  SupabaseReviewRow,
+  SupabaseSubDistrictRow,
+} from "@/lib/supabase/types";
+import type {
+  AreaOption,
   BatchDeliveryGroup,
+  CategoryId,
   DeliveryOrderItem,
   DeliverySlotId,
+  FeedMode,
   ListingItem,
   NotificationItem,
   PersistedAppState,
@@ -234,4 +260,329 @@ export function getAllNotifications(
   });
 
   return notifications;
+}
+
+export interface RankedListingsFilter {
+  mode?: FeedMode;
+  subDistrictId?: SubDistrictId;
+  categoryId?: CategoryId | null;
+  onlyAvailable?: boolean;
+  searchQuery?: string;
+}
+
+export interface ListingDetailResult {
+  listing: ListingItem | null;
+  reviews: ReviewItem[];
+  questions: QuestionItem[];
+  source: "supabase" | "fallback";
+}
+
+/**
+ * Fetch listings from the Supabase `ranked_listings` view (sorted by Bayesian Average,
+ * availability, and recency), with Thai fuzzy search and graceful mock fallback.
+ */
+export async function getRankedListings(
+  filters?: RankedListingsFilter
+): Promise<{ items: ListingItem[]; source: "supabase" | "fallback" }> {
+  let mode: FeedMode = "all";
+  let subDistrictId: SubDistrictId = "all";
+  let categoryId: CategoryId | null = null;
+  let onlyAvailable = false;
+  let searchQuery = "";
+
+  if (filters) {
+    if (filters.mode) {
+      mode = filters.mode;
+    }
+    if (filters.subDistrictId) {
+      subDistrictId = filters.subDistrictId;
+    }
+    if (filters.categoryId !== undefined) {
+      categoryId = filters.categoryId;
+    }
+    if (filters.onlyAvailable === true) {
+      onlyAvailable = true;
+    }
+    if (filters.searchQuery) {
+      searchQuery = filters.searchQuery;
+    }
+  }
+
+  const supabase = createClient();
+  if (supabase) {
+    let query = supabase
+      .from("ranked_listings")
+      .select("*")
+      .order("rank_score", { ascending: false });
+
+    if (mode !== "all") {
+      query = query.eq("mode", mapModeToSupabase(mode));
+    }
+    if (subDistrictId !== "all") {
+      query = query.eq(
+        "sub_district_name",
+        mapSubDistrictIdToThaiName(subDistrictId)
+      );
+    }
+    if (categoryId !== null) {
+      query = query.eq("category", mapCategoryIdToThaiLabel(categoryId));
+    }
+    if (onlyAvailable) {
+      query = query.eq("is_available", true);
+    }
+
+    const { data, error } = await query;
+    if (!error && Array.isArray(data)) {
+      const mapped = (data as SupabaseListingRow[]).map((row) => {
+        return mapListingRowToItem(row);
+      });
+      const filtered = mapped.filter((item) => {
+        return matchListingSearch(item, searchQuery).matched;
+      });
+      return { items: filtered, source: "supabase" };
+    }
+  }
+
+  const rankedFallback = rankListings({
+    listings: INITIAL_LISTINGS,
+    reviews: INITIAL_REVIEWS,
+    selectedArea: subDistrictId,
+    categoryClicks: {},
+    searchQuery,
+    selectedCategory: categoryId,
+    onlyAvailable,
+    nowMs: Date.now(),
+  });
+
+  const fallbackItems: ListingItem[] = [];
+  for (const entry of rankedFallback) {
+    if (mode !== "all" && entry.listing.mode !== mode) {
+      continue;
+    }
+    if (subDistrictId !== "all" && entry.listing.areaId !== subDistrictId) {
+      continue;
+    }
+    fallbackItems.push(entry.listing);
+  }
+
+  return { items: fallbackItems, source: "fallback" };
+}
+
+/**
+ * Fetch active emergency alerts and community news from Supabase `announcements`.
+ */
+export async function getAnnouncements(): Promise<
+  AnnouncementFeedResult & { source: "supabase" | "fallback" }
+> {
+  const supabase = createClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("announcements")
+      .select("*")
+      .eq("is_active", true)
+      .order("created_at", { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      const rows = data as SupabaseAnnouncementRow[];
+      const items: CommunityAnnouncementItem[] = [];
+      let emergencyAlert = {
+        isEnabled: false,
+        severity: DEFAULT_EMERGENCY_ALERT.severity,
+        message: DEFAULT_EMERGENCY_ALERT.message,
+        updatedAtLabel: DEFAULT_EMERGENCY_ALERT.updatedAtLabel,
+      };
+
+      for (const row of rows) {
+        let contentText = "";
+        if (row.content) {
+          contentText = row.content;
+        }
+        let categoryTag = "ข่าวสาร";
+        if (row.category_tag && row.category_tag.trim().length > 0) {
+          categoryTag = row.category_tag.trim();
+        }
+        let createdAt = new Date().toISOString();
+        if (row.created_at) {
+          createdAt = row.created_at;
+        }
+
+        if (row.type === "emergency") {
+          emergencyAlert = {
+            isEnabled: row.is_active,
+            severity: "amber",
+            message: row.title,
+            updatedAtLabel: createdAt,
+          };
+          continue;
+        }
+
+        items.push({
+          id: row.id,
+          type: row.type,
+          categoryTag,
+          title: row.title,
+          content: contentText,
+          isActive: row.is_active,
+          severity: "amber",
+          createdAt,
+        });
+      }
+
+      return { emergencyAlert, items, source: "supabase" };
+    }
+  }
+
+  const fallbackItems: CommunityAnnouncementItem[] = [
+    {
+      id: "news-1",
+      type: "market",
+      categoryTag: "ตลาดนัด",
+      title: "ตลาดนัด อบต. พรุ่งนี้ 07:00 น.",
+      content: "พบกับสินค้าเกษตรอินทรีย์และของกินพื้นบ้านหน้าลาน อบต.บ้านไร่",
+      isActive: true,
+      severity: "amber",
+      createdAt: "2 ชม. ที่แล้ว",
+    },
+    {
+      id: "news-2",
+      type: "news",
+      categoryTag: "ประกาศ",
+      title: "หน่วยแพทย์เคลื่อนที่ ต.บ้านไร่",
+      content: "ตรวจสุขภาพประจำปีฟรี ณ ศาลาประชาคม ต.บ้านไร่",
+      isActive: true,
+      severity: "amber",
+      createdAt: "วันนี้ 10:00 น.",
+    },
+    {
+      id: "news-3",
+      type: "event",
+      categoryTag: "กิจกรรม",
+      title: "ฉีดวัคซีนสัตว์เลี้ยงฟรี ณ ศาลาหมู่บ้าน",
+      content: "นำสุนัขและแมวมารับบริการฉีดวัคซีนป้องกันโรคพิษสุนัขบ้า",
+      isActive: true,
+      severity: "amber",
+      createdAt: "เมื่อวาน",
+    },
+  ];
+
+  return {
+    emergencyAlert: { ...DEFAULT_EMERGENCY_ALERT },
+    items: fallbackItems,
+    source: "fallback",
+  };
+}
+
+/**
+ * Fetch sub-districts from Supabase `sub_districts` with mock AREAS fallback.
+ */
+export async function getSubDistricts(): Promise<{
+  items: AreaOption[];
+  source: "supabase" | "fallback";
+}> {
+  const supabase = createClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("sub_districts")
+      .select("*")
+      .order("name", { ascending: true });
+
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const mapped = (data as SupabaseSubDistrictRow[]).map((row) => {
+        return mapSubDistrictRowToArea(row);
+      });
+      return {
+        items: [AREAS[0], ...mapped],
+        source: "supabase",
+      };
+    }
+  }
+
+  return {
+    items: AREAS,
+    source: "fallback",
+  };
+}
+
+/**
+ * Fetch listing details along with non-hidden reviews and comments.
+ */
+export async function getListingById(
+  id: string
+): Promise<ListingDetailResult> {
+  const supabase = createClient();
+  if (supabase && isUuid(id)) {
+    const listingResult = await supabase
+      .from("ranked_listings")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (!listingResult.error && listingResult.data) {
+      const listing = mapListingRowToItem(
+        listingResult.data as SupabaseListingRow
+      );
+
+      const reviewsResult = await supabase
+        .from("reviews")
+        .select("*")
+        .eq("listing_id", listing.id)
+        .eq("is_hidden", false)
+        .order("created_at", { ascending: false });
+
+      const commentsResult = await supabase
+        .from("comments")
+        .select("*")
+        .eq("listing_id", listing.id)
+        .eq("is_hidden", false)
+        .order("created_at", { ascending: false });
+
+      const mappedReviews: ReviewItem[] = [];
+      if (!reviewsResult.error && Array.isArray(reviewsResult.data)) {
+        for (const row of reviewsResult.data as SupabaseReviewRow[]) {
+          mappedReviews.push(mapReviewRowToItem(row));
+        }
+      }
+
+      let mappedQuestions: QuestionItem[] = [];
+      if (!commentsResult.error && Array.isArray(commentsResult.data)) {
+        mappedQuestions = mapCommentRowsToQuestions(
+          commentsResult.data as SupabaseCommentRow[]
+        );
+      }
+
+      return {
+        listing,
+        reviews: mappedReviews,
+        questions: mappedQuestions,
+        source: "supabase",
+      };
+    }
+  }
+
+  const fallbackListing = INITIAL_LISTINGS.find((item) => {
+    return item.id === id;
+  });
+
+  if (!fallbackListing) {
+    return {
+      listing: null,
+      reviews: [],
+      questions: [],
+      source: "fallback",
+    };
+  }
+
+  const fallbackReviews = INITIAL_REVIEWS.filter((review) => {
+    return review.listingId === fallbackListing.id && !review.isHidden;
+  });
+  const fallbackQuestions = INITIAL_QUESTIONS.filter((question) => {
+    return question.listingId === fallbackListing.id && !question.isHidden;
+  });
+
+  return {
+    listing: fallbackListing,
+    reviews: fallbackReviews,
+    questions: fallbackQuestions,
+    source: "fallback",
+  };
 }
