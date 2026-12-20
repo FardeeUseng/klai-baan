@@ -3,7 +3,9 @@ import { fetchLiveSupabaseStateAction } from "@/app/actions/klaibaan";
 import type { LiveSupabaseSnapshot } from "@/app/actions/klaibaan";
 import { AppShell } from "@/components/layout/AppShell";
 import { KlaiBaanProvider } from "@/components/providers/KlaiBaanProvider";
+import type { AuthUserInfo } from "@/lib/auth";
 import { getSiteUrl } from "@/lib/site";
+import { getCurrentAuthUser } from "@/lib/supabase/auth";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +47,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   let initialSupabaseSnapshot: LiveSupabaseSnapshot | null = null;
+  let initialAuthUser: AuthUserInfo | null = null;
   try {
     const result = await fetchLiveSupabaseStateAction();
     if (result.ok && result.mode === "supabase" && result.data) {
@@ -52,6 +55,11 @@ export default async function RootLayout({
     }
   } catch {
     initialSupabaseSnapshot = null;
+  }
+  try {
+    initialAuthUser = await getCurrentAuthUser();
+  } catch {
+    initialAuthUser = null;
   }
 
   return (
@@ -69,7 +77,10 @@ export default async function RootLayout({
         />
       </head>
       <body className="antialiased">
-        <KlaiBaanProvider initialSupabaseSnapshot={initialSupabaseSnapshot}>
+        <KlaiBaanProvider
+          initialSupabaseSnapshot={initialSupabaseSnapshot}
+          initialAuthUser={initialAuthUser}
+        >
           <AppShell>{children}</AppShell>
         </KlaiBaanProvider>
       </body>

@@ -4,19 +4,23 @@ import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { TopNavbar } from "@/components/layout/TopNavbar";
+import { CheckoutDialog } from "@/components/market/CheckoutDialog";
 import { Toast } from "@/components/ui/Toast";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const isCheckoutRoute = pathname === "/market/checkout";
   const isDedicatedShell =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/partner/") ||
-    pathname === "/market/checkout";
+    pathname === "/login" ||
+    isCheckoutRoute;
 
   if (isDedicatedShell) {
     return (
       <div className="min-h-screen w-full bg-[#faf9f6]">
         <Toast />
+        {!isCheckoutRoute && <CheckoutDialog />}
         {children}
       </div>
     );
@@ -25,6 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen w-full flex-col bg-[#faf9f6]">
       <Toast />
+      <CheckoutDialog />
       <Suspense
         fallback={
           <div className="hidden h-[64px] border-b border-slate-200/80 bg-white md:block" />

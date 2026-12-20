@@ -1,63 +1,81 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowLeft,
+  ArrowRight,
   Camera,
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronLeft,
   Clock,
-  Home,
-  Plus,
-  ShieldCheck,
-  Store,
+  Eye,
+  ImagePlus,
+  Info,
+  Leaf,
+  Loader2,
+  LogOut,
+  MapPin,
+  ShoppingBasket,
+  User,
   Wrench,
   X,
 } from "lucide-react";
 import { CATEGORIES } from "@/data/mockData";
+import { ShopPreviewModal } from "@/components/partner/ShopPreviewModal";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import { validateThaiPhone } from "@/lib/format";
 import type { CategoryId, ListingMode, SubDistrictId } from "@/types/klaibaan";
 
-const SERVICE_SAMPLE_PHOTOS = [
-  "/images/portfolio-panel.jpg",
-  "/images/service-plumber.jpg",
-  "/images/service-electrician.jpg",
-];
-
-const MARKET_SAMPLE_PHOTOS = [
-  "/images/market-food.jpg",
-  "/images/market-produce.jpg",
-  "/images/market-otop.jpg",
-];
-
-const WELCOME_IMAGE_URL = "/images/service-electrician.jpg";
+const MAX_PHOTOS = 5;
+const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
 export function PartnerRegisterScreen() {
-  const { areas, submitPartnerApplication, showToast } = useKlaiBaan();
+  const router = useRouter();
+  const { areas, authUser, signOut, submitPartnerApplication, showToast } =
+    useKlaiBaan();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
 
   const [mode, setMode] = useState<ListingMode>("service");
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState<CategoryId>("electrician");
   const [areaId, setAreaId] = useState<Exclude<SubDistrictId, "all">>("waeng");
+  const [startingPrice, setStartingPrice] = useState("");
   const [phone, setPhone] = useState("");
   const [phoneError, setPhoneError] = useState("");
   const [phoneTouched, setPhoneTouched] = useState(false);
   const [lineId, setLineId] = useState("");
-  const [startingPrice, setStartingPrice] = useState("เริ่มต้น 300 บาท");
+  const [otherContact, setOtherContact] = useState("");
   const [deliverySlot, setDeliverySlot] = useState("รอบส่ง 16:30 น.");
-  const [photos, setPhotos] = useState<string[]>([
-    "/images/portfolio-panel.jpg",
-    "/images/service-plumber.jpg",
-    "/images/service-electrician.jpg",
-  ]);
+  const [description, setDescription] = useState("");
+  const [avatarPhoto, setAvatarPhoto] = useState<string | null>(null);
+  const [coverPhoto, setCoverPhoto] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submittedName, setSubmittedName] = useState("");
+
+  useEffect(() => {
+    if (!isSubmitted) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      router.push("/partner/dashboard");
+    }, 1800);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isSubmitted, router]);
 
   const filteredCategories = useMemo(() => {
     return CATEGORIES.filter((category) => {
@@ -71,66 +89,207 @@ export function PartnerRegisterScreen() {
     });
   }, [areas]);
 
+  let userDisplayLabel = "บัญชีพาร์ทเนอร์";
+  if (authUser) {
+    if (authUser.displayName && authUser.displayName.trim().length > 0) {
+      userDisplayLabel = authUser.displayName.trim();
+    } else {
+      userDisplayLabel = authUser.email;
+    }
+  }
+
   function handleSelectMode(nextMode: ListingMode) {
     setMode(nextMode);
+    setSubmitError("");
     const matching = CATEGORIES.filter((category) => {
       return category.mode === nextMode;
     });
     if (matching.length > 0) {
       setCategoryId(matching[0].id);
     }
-
-    if (nextMode === "market") {
-      setStartingPrice("เริ่มต้น 45 บาท");
-      setPhotos([...MARKET_SAMPLE_PHOTOS]);
-      return;
-    }
-
-    setStartingPrice("เริ่มต้น 300 บาท");
-    setPhotos([...SERVICE_SAMPLE_PHOTOS]);
   }
 
-  function handleFilesSelected(event: React.ChangeEvent<HTMLInputElement>) {
-    const fileList = event.target.files;
+  function isValidImageFile(file: File): boolean {
+    const validType =
+      file.type === "image/jpeg" ||
+      file.type === "image/png" ||
+      file.type === "image/webp";
+    if (!validType) {
+      return false;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      return false;
+    }
+    return true;
+  }
+
+  function compressImageDataUrl(
+    dataUrl: string,
+    maxDimension: number,
+    quality: number
+  ): Promise<string> {
+    return new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        let targetWidth = image.width;
+        let targetHeight = image.height;
+        if (targetWidth > maxDimension || targetHeight > maxDimension) {
+          if (targetWidth >= targetHeight) {
+            targetHeight = Math.round(
+              (targetHeight * maxDimension) / targetWidth
+            );
+            targetWidth = maxDimension;
+          } else {
+            targetWidth = Math.round(
+              (targetWidth * maxDimension) / targetHeight
+            );
+            targetHeight = maxDimension;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, targetWidth, targetHeight);
+        ctx.drawImage(image, 0, 0, targetWidth, targetHeight);
+        const compressed = canvas.toDataURL("image/jpeg", quality);
+        if (compressed.length > 0) {
+          resolve(compressed);
+          return;
+        }
+        resolve(dataUrl);
+      };
+      image.onerror = () => {
+        resolve(dataUrl);
+      };
+      image.src = dataUrl;
+    });
+  }
+
+  function readFileAsDataUrl(
+    file: File,
+    maxDimension: number
+  ): Promise<string | null> {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          void compressImageDataUrl(reader.result, maxDimension, 0.82).then(
+            (compressed) => {
+              resolve(compressed);
+            }
+          );
+          return;
+        }
+        resolve(null);
+      };
+      reader.onerror = () => {
+        resolve(null);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleSingleImageSelected(
+    event: React.ChangeEvent<HTMLInputElement>,
+    target: "avatar" | "cover"
+  ) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+    if (!isValidImageFile(file)) {
+      showToast(
+        "รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 4 MB ต่อรูป",
+        "warning"
+      );
+      return;
+    }
+    let maxDimension = 1440;
+    if (target === "avatar") {
+      maxDimension = 512;
+    }
+    const dataUrl = await readFileAsDataUrl(file, maxDimension);
+    if (!dataUrl) {
+      showToast("ไม่สามารถอ่านไฟล์รูปภาพได้ กรุณาลองใหม่อีกครั้ง", "error");
+      return;
+    }
+    if (target === "avatar") {
+      setAvatarPhoto(dataUrl);
+      return;
+    }
+    setCoverPhoto(dataUrl);
+  }
+
+  async function appendImageFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) {
       return;
     }
 
-    const files = Array.from(fileList).slice(0, 4);
-    for (const file of files) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result !== "string") {
-          return;
-        }
-        const dataUrl = reader.result;
-        setPhotos((prev) => {
-          if (prev.length >= 4) {
-            return prev;
-          }
-          return [...prev, dataUrl];
-        });
-      };
-      reader.readAsDataURL(file);
+    const remainingSlots = MAX_PHOTOS - photos.length;
+    if (remainingSlots <= 0) {
+      showToast(`อัปโหลดรูปผลงานได้สูงสุด ${MAX_PHOTOS} รูปครับ`, "warning");
+      return;
     }
+
+    const incoming = Array.from(fileList).slice(0, remainingSlots);
+    const validFiles: File[] = [];
+    let skippedInvalid = false;
+
+    for (const file of incoming) {
+      if (!isValidImageFile(file)) {
+        skippedInvalid = true;
+        continue;
+      }
+      validFiles.push(file);
+    }
+
+    if (skippedInvalid) {
+      showToast(
+        "รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 4 MB ต่อรูป",
+        "warning"
+      );
+    }
+
+    if (validFiles.length === 0) {
+      return;
+    }
+
+    const results = await Promise.all(
+      validFiles.map((file) => {
+        return readFileAsDataUrl(file, 1280);
+      })
+    );
+    const dataUrls: string[] = [];
+    for (const url of results) {
+      if (url) {
+        dataUrls.push(url);
+      }
+    }
+    if (dataUrls.length === 0) {
+      return;
+    }
+
+    setPhotos((prev) => {
+      return [...prev, ...dataUrls].slice(0, MAX_PHOTOS);
+    });
+  }
+
+  function handleFilesSelected(event: React.ChangeEvent<HTMLInputElement>) {
+    void appendImageFiles(event.target.files);
     event.target.value = "";
   }
 
-  function handleAddMorePhoto() {
-    let pool = SERVICE_SAMPLE_PHOTOS;
-    if (mode === "market") {
-      pool = MARKET_SAMPLE_PHOTOS;
-    }
-    const candidate = pool.find((path) => {
-      return !photos.includes(path);
-    });
-    if (candidate) {
-      setPhotos((prev) => {
-        return [...prev, candidate];
-      });
-      return;
-    }
-    fileInputRef.current?.click();
+  function handleDrop(event: React.DragEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    setIsDragging(false);
+    void appendImageFiles(event.dataTransfer.files);
   }
 
   function handleRemovePhoto(indexToRemove: number) {
@@ -144,7 +303,7 @@ export function PartnerRegisterScreen() {
   function parsePriceNumber(raw: string): number {
     const digits = raw.replace(/\D/g, "");
     if (digits.length === 0) {
-      return 300;
+      return 0;
     }
     return Number(digits);
   }
@@ -175,22 +334,53 @@ export function PartnerRegisterScreen() {
     setPhoneError(check.errorMessage);
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const parsedPrice = parsePriceNumber(startingPrice);
+  const isPhoneValid =
+    phone.trim().length > 0 && validateThaiPhone(phone).isValid;
+  let isDeliverySlotComplete = true;
+  if (mode === "market") {
+    isDeliverySlotComplete = deliverySlot.trim().length > 0;
+  }
+  const isFormComplete =
+    name.trim().length > 0 &&
+    categoryId.trim().length > 0 &&
+    areaId.trim().length > 0 &&
+    parsedPrice > 0 &&
+    isPhoneValid &&
+    description.trim().length > 0 &&
+    isDeliverySlotComplete;
+
+  async function submitApplication() {
+    setSubmitError("");
 
     const cleanName = name.trim();
+    const cleanDescription = description.trim();
     const phoneCheck = validateThaiPhone(phone);
 
     if (cleanName.length === 0) {
-      showToast("กรุณากรอกชื่อช่างหรือชื่อร้านค้า");
+      setIsPreviewOpen(false);
+      setSubmitError("กรุณากรอกชื่อร้านหรือชื่อช่าง");
+      return;
+    }
+
+    if (parsedPrice <= 0) {
+      setIsPreviewOpen(false);
+      setSubmitError("กรุณากรอกราคาเริ่มต้นให้มากกว่า 0 บาท");
       return;
     }
 
     if (!phoneCheck.isValid) {
+      setIsPreviewOpen(false);
       setPhoneTouched(true);
       setPhoneError(phoneCheck.errorMessage);
-      showToast(phoneCheck.errorMessage);
+      setSubmitError(phoneCheck.errorMessage);
       phoneInputRef.current?.focus();
+      return;
+    }
+
+    if (cleanDescription.length === 0) {
+      setIsPreviewOpen(false);
+      setSubmitError("กรุณากรอกรายละเอียดงานหรือบริการ");
       return;
     }
 
@@ -201,28 +391,95 @@ export function PartnerRegisterScreen() {
       finalDeliverySlot = deliverySlot;
     }
 
-    submitPartnerApplication({
-      name: cleanName,
-      categoryId,
-      areaId,
-      phone: phoneCheck.digits,
-      lineId: lineId.trim(),
-      startingPrice: parsePriceNumber(startingPrice),
-      priceUnitLabel,
-      deliverySlot: finalDeliverySlot,
-      samplePhotos: photos,
-      note: startingPrice.trim(),
-    });
+    let fullNote = cleanDescription;
+    if (otherContact.trim().length > 0) {
+      fullNote = `${cleanDescription} • ช่องทางติดต่ออื่น: ${otherContact.trim()}`;
+    }
 
-    setPhoneError("");
-    setPhoneTouched(false);
-    setSubmittedName(cleanName);
-    setIsSubmitted(true);
+    setIsSubmitting(true);
+    try {
+      const result = await submitPartnerApplication({
+        name: cleanName,
+        categoryId,
+        areaId,
+        phone: phoneCheck.digits,
+        lineId: lineId.trim(),
+        startingPrice: parsedPrice,
+        priceUnitLabel,
+        deliverySlot: finalDeliverySlot,
+        avatarUrl: avatarPhoto,
+        coverUrl: coverPhoto,
+        samplePhotos: photos,
+        note: fullNote,
+      });
+
+      if (!result.ok) {
+        setIsPreviewOpen(false);
+        setSubmitError(result.message);
+        return;
+      }
+
+      setPhoneError("");
+      setPhoneTouched(false);
+      setIsPreviewOpen(false);
+      setSubmittedName(cleanName);
+      setIsSubmitted(true);
+    } catch {
+      setIsPreviewOpen(false);
+      setSubmitError("เกิดข้อผิดพลาดในการส่งใบสมัคร กรุณาลองใหม่อีกครั้ง");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
-  const isPhoneValid = phone.trim().length > 0 && validateThaiPhone(phone).isValid;
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await submitApplication();
+  }
+
+  function handleResetForm() {
+    setName("");
+    setStartingPrice("");
+    setPhone("");
+    setPhoneError("");
+    setPhoneTouched(false);
+    setLineId("");
+    setOtherContact("");
+    setDescription("");
+    setAvatarPhoto(null);
+    setCoverPhoto(null);
+    setPhotos([]);
+    setSubmitError("");
+    setSubmittedName("");
+    setIsSubmitted(false);
+  }
+
+  let namePlaceholder = "เช่น ช่างอับดุล การไฟฟ้า";
+  let pricePlaceholder = "300";
+  let linePlaceholder = "เช่น abdul_line";
+  let descPlaceholder = "เช่น รับซ่อมแซม เดินสายไฟ ติดตั้งปั๊มน้ำ เครื่องใช้ไฟฟ้า...";
+  if (mode === "market") {
+    namePlaceholder = "เช่น กะซะห์ แกงถุงปักษ์ใต้";
+    pricePlaceholder = "45";
+    linePlaceholder = "เช่น kasah_food";
+    descPlaceholder = "เช่น แกงถุงปักษ์ใต้ ขนมพื้นบ้าน ทำสดใหม่ทุกวัน...";
+  }
+
+  let serviceCardClass =
+    "relative flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-3 py-4 text-center transition hover:border-orange-300 hover:bg-orange-50/20 sm:py-5";
+  let marketCardClass =
+    "relative flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-3 py-4 text-center transition hover:border-orange-300 hover:bg-orange-50/20 sm:py-5";
+
+  if (mode === "service") {
+    serviceCardClass =
+      "relative flex flex-col items-center justify-center rounded-2xl border-2 border-[#f97316] bg-orange-50/55 px-3 py-4 text-center shadow-sm transition sm:py-5";
+  } else {
+    marketCardClass =
+      "relative flex flex-col items-center justify-center rounded-2xl border-2 border-[#f97316] bg-orange-50/55 px-3 py-4 text-center shadow-sm transition sm:py-5";
+  }
+
   let phoneInputClass =
-    "h-11 w-full rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15";
+    "h-11 w-full rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15";
   if (phoneError.length > 0) {
     phoneInputClass =
       "h-11 w-full rounded-xl border border-rose-400 bg-rose-50/30 pl-3.5 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/15";
@@ -232,626 +489,971 @@ export function PartnerRegisterScreen() {
       "h-11 w-full rounded-xl border border-emerald-400 bg-white pl-3.5 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15";
   }
 
-  let serviceCardClass =
-    "relative flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-center transition hover:border-teal-300 sm:h-auto sm:flex-col sm:items-start sm:justify-start sm:rounded-2xl sm:px-4 sm:py-3.5 sm:text-left";
-  let serviceIconClass = "text-slate-600";
-  let serviceTitleClass = "truncate text-[13px] font-bold text-slate-800 sm:text-[14.5px] sm:font-extrabold sm:text-slate-900";
-  let serviceSubtitleClass = "mt-0.5 hidden text-[11.5px] leading-snug text-slate-500 sm:block";
-
-  if (mode === "service") {
-    serviceCardClass =
-      "relative flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border-2 border-[#0d9488] bg-[#0d9488] px-2.5 text-center text-white shadow-sm transition sm:h-auto sm:flex-col sm:items-start sm:justify-start sm:rounded-2xl sm:px-4 sm:py-3.5 sm:text-left";
-    serviceIconClass = "text-white";
-    serviceTitleClass = "truncate text-[13px] font-extrabold text-white sm:text-[14.5px]";
-    serviceSubtitleClass = "mt-0.5 hidden text-[11.5px] leading-snug text-teal-50 sm:block";
+  let dropzoneClass =
+    "flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-slate-300 bg-[#faf9f6] px-4 py-5 text-center transition hover:border-[#f97316] hover:bg-orange-50/40";
+  if (isDragging) {
+    dropzoneClass =
+      "flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[#f97316] bg-orange-50/70 px-4 py-5 text-center transition";
   }
 
-  let marketCardClass =
-    "relative flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-center transition hover:border-orange-300 sm:h-auto sm:flex-col sm:items-start sm:justify-start sm:rounded-2xl sm:px-4 sm:py-3.5 sm:text-left";
-  let marketIconClass = "text-slate-600";
-  let marketTitleClass = "truncate text-[13px] font-bold text-slate-800 sm:text-[14.5px] sm:font-extrabold sm:text-slate-900";
-  let marketSubtitleClass = "mt-0.5 hidden text-[11.5px] leading-snug text-slate-500 sm:block";
+  let selectedCategoryLabel = "บริการชุมชน";
+  const matchedCategory = CATEGORIES.find((category) => {
+    return category.id === categoryId;
+  });
+  if (matchedCategory) {
+    selectedCategoryLabel = matchedCategory.label;
+  }
 
-  if (mode === "market") {
-    marketCardClass =
-      "relative flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border-2 border-[#f97316] bg-[#f97316] px-2.5 text-center text-white shadow-sm transition sm:h-auto sm:flex-col sm:items-start sm:justify-start sm:rounded-2xl sm:px-4 sm:py-3.5 sm:text-left";
-    marketIconClass = "text-white";
-    marketTitleClass = "truncate text-[13px] font-extrabold text-white sm:text-[14.5px]";
-    marketSubtitleClass = "mt-0.5 hidden text-[11.5px] leading-snug text-orange-50 sm:block";
+  let selectedAreaShortName = "ต.แว้ง";
+  const matchedArea = serviceAreas.find((area) => {
+    return area.id === areaId;
+  });
+  if (matchedArea) {
+    selectedAreaShortName = matchedArea.shortName;
   }
 
   let submitButtonClass =
-    "inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#0d9488] px-4 text-[15px] font-bold text-white shadow-sm transition hover:bg-[#0f766e] active:scale-[0.98]";
-  let mobileProgressLabel = "ขั้นตอนที่ 1 จาก 2 • ข้อมูลผู้ให้บริการ (50%)";
-  let mobileProgressWidth = "w-1/2 bg-[#0d9488]";
-  let stepTwoCircleClass =
-    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-600";
-  let stepTwoTextClass = "text-[13.5px] font-semibold text-slate-500";
-  let tabletStepTwoCircleClass =
-    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[11px] font-bold text-slate-600";
-  let tabletStepTwoTextClass = "text-[11px] font-semibold text-slate-500";
-
-  if (mode === "market") {
+    "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f97316] px-4 text-[15px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98] sm:flex-1";
+  if (!isFormComplete && !isSubmitting) {
     submitButtonClass =
-      "inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#f97316] px-4 text-[15px] font-bold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98]";
-    mobileProgressWidth = "w-1/2 bg-[#f97316]";
+      "inline-flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-200 px-4 text-[15px] font-extrabold text-slate-400 transition sm:flex-1";
+  }
+  if (isSubmitting) {
+    submitButtonClass =
+      "inline-flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-[#f97316] px-4 text-[15px] font-extrabold text-white opacity-75 shadow-sm transition sm:flex-1";
   }
 
+  let otherContactColClass = "col-span-2 md:col-span-1 lg:col-span-2 min-w-0";
+  if (mode === "market") {
+    otherContactColClass = "col-span-2 md:col-span-1 lg:col-span-1 min-w-0";
+  }
+
+  let stepTwoCircleClass =
+    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-100 ring-4 ring-orange-100/60";
+  let stepTwoLabelClass = "text-[13.5px] font-extrabold text-[#ea580c]";
+  let stepTwoText = "2. กรอกข้อมูลร้านค้า (กำลังทำ)";
+  let stepThreeCircleClass =
+    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-500";
+  let stepThreeLabelClass = "text-[13.5px] font-semibold text-slate-500";
+  let stepThreeText = "3. รอแอดมินอนุมัติ";
+
   if (isSubmitted) {
-    mobileProgressLabel = "ขั้นตอนที่ 2 จาก 2 • ยืนยันตัวตน & รอตรวจสอบ (100%)";
-    mobileProgressWidth = "w-full bg-emerald-500";
     stepTwoCircleClass =
-      "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0d9488] text-xs font-bold text-white";
-    stepTwoTextClass = "text-[13.5px] font-bold text-slate-900";
-    tabletStepTwoCircleClass =
-      "flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0d9488] text-[11px] font-bold text-white";
-    tabletStepTwoTextClass = "text-[11px] font-bold text-slate-900";
+      "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0d9488] text-white";
+    stepTwoLabelClass = "text-[13.5px] font-bold text-[#0f766e]";
+    stepTwoText = "2. กรอกข้อมูลร้านค้า (เสร็จสิ้น ✓)";
+    stepThreeCircleClass =
+      "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#f97316] text-white ring-4 ring-orange-100";
+    stepThreeLabelClass = "text-[13.5px] font-extrabold text-[#ea580c]";
+    stepThreeText = "3. รอแอดมินอนุมัติ (กำลังตรวจสอบ)";
   }
 
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-[#faf9f6]">
-      {/* Tablet & Desktop Top Header Bar */}
-      <header className="sticky top-0 z-30 hidden h-[64px] border-b border-slate-200/80 bg-white md:block">
-        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-4 px-5 lg:px-6">
-          <Link href="/" className="flex min-w-0 items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0d9488] text-white shadow-sm">
-              <Home className="h-5 w-5" />
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-[#faf8f5]">
+      {/* Desktop & Tablet Top Header */}
+      <header className="sticky top-0 z-30 hidden border-b border-orange-100/80 bg-white/95 backdrop-blur-md md:block">
+        <div className="mx-auto flex h-[66px] max-w-6xl items-center justify-between gap-4 px-5 lg:px-6">
+          <Link href="/" className="flex shrink-0 items-center gap-2.5">
+            <img
+              src="/images/klaibaan-logo.png"
+              alt="โลโก้ใกล้บ้าน อ.แว้ง"
+              className="h-10 w-10 shrink-0 object-contain drop-shadow-sm"
+            />
+            <span className="leading-tight">
+              <span className="block text-[16px] font-extrabold tracking-tight text-slate-900">
+                ใกล้บ้าน
+              </span>
+              <span className="hidden text-[11px] font-medium text-slate-500 lg:block">
+                รวมช่างชุมชนและตลาดของกินใกล้คุณ
+              </span>
             </span>
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-[15px] font-extrabold text-slate-900">
-                KlaiBaan ใกล้บ้าน • สำหรับผู้ให้บริการ
-              </p>
-              <p className="hidden text-[11px] font-medium text-slate-500 lg:block">
-                ระบบบริการชุมชน
-              </p>
-            </div>
           </Link>
 
-          <div className="flex shrink-0 items-center gap-4">
-            <p className="hidden text-xs font-medium text-slate-600 lg:block">
-              มีบัญชีอยู่แล้ว?{" "}
+          <nav
+            aria-label="ลิงก์หลักหน้าลงทะเบียน"
+            className="flex items-center gap-4 text-[13px] font-semibold text-slate-700 lg:gap-6 lg:text-[13.5px]"
+          >
+            <Link href="/" className="transition hover:text-[#f97316]">
+              หน้าแรก
+            </Link>
+            <Link
+              href="/?mode=service"
+              className="transition hover:text-[#f97316]"
+            >
+              ค้นหาช่าง / บริการ
+            </Link>
+            <Link
+              href="/?mode=market"
+              className="transition hover:text-[#f97316]"
+            >
+              ตลาดของกิน
+            </Link>
+            <Link
+              href="/partner/dashboard"
+              className="transition hover:text-[#f97316]"
+            >
+              จัดการร้าน
+            </Link>
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-bold text-[#ea580c] lg:inline-flex">
+              <MapPin className="h-3.5 w-3.5" />
+              <span>อ.แว้ง</span>
+            </span>
+
+            {authUser && (
+              <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-2 pr-1">
+                <Link
+                  href="/profile"
+                  className="inline-flex min-w-0 items-center gap-1.5 text-xs font-bold text-slate-800 hover:text-[#0d9488]"
+                >
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ecfdf5] text-[#0d9488]">
+                    <User className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="max-w-[120px] truncate">
+                    {userDisplayLabel}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await signOut();
+                    if (ok) {
+                      router.push("/");
+                      router.refresh();
+                    }
+                  }}
+                  aria-label="ออกจากระบบ"
+                  className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-white px-2 text-[11px] font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <LogOut className="h-3 w-3" />
+                </button>
+              </div>
+            )}
+
+            {!authUser && (
               <Link
-                href="/partner/dashboard"
-                className="font-bold text-[#0d9488] hover:underline"
+                href="/login?next=/partner/register"
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-[#f97316] bg-orange-50 px-3.5 text-xs font-bold text-[#ea580c] transition hover:bg-[#f97316] hover:text-white"
               >
                 เข้าสู่ระบบ
               </Link>
-            </p>
-            <Link
-              href="/"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-teal-300 hover:text-[#0d9488]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>กลับหน้าหลัก</span>
-            </Link>
+            )}
           </div>
         </div>
       </header>
 
-      {/* Mobile Header (< md) */}
-      <header className="sticky top-0 z-20 flex w-full items-center gap-2 border-b border-slate-100 bg-white px-3 py-3 md:hidden">
-        <Link
-          href="/"
-          aria-label="ย้อนกลับ"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="min-w-0 flex-1 truncate text-[16px] font-extrabold text-slate-900">
-          สมัครเป็นช่าง / เปิดร้านค้า
-        </h1>
+      {/* Mobile Top Header */}
+      <header className="sticky top-0 z-30 border-b border-orange-100/80 bg-white/95 px-4 py-3 backdrop-blur-md md:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            aria-label="กลับหน้าแรก"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 transition hover:bg-slate-100"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+
+          <div className="flex min-w-0 flex-col items-center">
+            <h1 className="truncate text-[16px] font-extrabold text-slate-900">
+              ลงทะเบียนพาร์ทเนอร์
+            </h1>
+            <span className="mt-0.5 inline-flex rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-[10.5px] font-bold text-[#ea580c]">
+              ขั้นตอนการเปิดร้าน / รับงาน
+            </span>
+          </div>
+
+          <Link
+            href="/"
+            className="shrink-0 text-[13px] font-extrabold text-[#0d9488]"
+          >
+            ใกล้บ้าน
+          </Link>
+        </div>
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 md:px-6 md:py-6 lg:py-8">
-        {/* Tablet Horizontal Banner + Stepper (md..lg only) */}
-        <section className="mb-5 hidden items-center justify-between gap-4 rounded-2xl border border-emerald-100 bg-[#ecfdf5] px-5 py-3.5 shadow-sm md:flex lg:hidden">
-          <div className="flex min-w-0 items-center gap-3">
-            <img
-              src={WELCOME_IMAGE_URL}
-              alt="ช่างชุมชนใกล้บ้าน"
-              className="h-12 w-12 shrink-0 rounded-xl border-2 border-white object-cover object-top shadow-sm"
-            />
-            <div className="min-w-0">
-              <p className="truncate text-[14.5px] font-extrabold text-slate-900">
-                ร่วมเป็นพาร์ทเนอร์กับใกล้บ้าน
-              </p>
-              <p className="text-xs font-medium text-slate-600">
-                ลงทะเบียนฟรี ไม่มีค่าธรรมเนียม
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 md:px-6 md:py-8 lg:py-10">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-10">
+          {/* Desktop Left Column: Heading + 3-Step Vertical Stepper + Illustration */}
+          <aside className="hidden space-y-6 lg:sticky lg:top-[96px] lg:col-span-4 lg:block">
+            <div className="space-y-2">
+              <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-slate-900">
+                ลงทะเบียนเปิดร้าน / รับงาน
+              </h1>
+              <p className="text-[14px] leading-relaxed text-slate-600">
+                กรอกข้อมูลร้านค้าหรือบริการของคุณ เพื่อเริ่มรับงานในชุมชน อ.แว้ง
               </p>
             </div>
-          </div>
 
-          <div className="flex shrink-0 items-center gap-3">
-            <div className="flex flex-col items-center gap-1">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0d9488] text-[11px] font-bold text-white">
-                1
-              </span>
-              <span className="text-[11px] font-bold text-slate-900">
-                ข้อมูลผู้ให้บริการ
-              </span>
-            </div>
-            <span className="mb-4 h-0.5 w-12 rounded-full bg-teal-300" />
-            <div className="flex flex-col items-center gap-1">
-              <span className={tabletStepTwoCircleClass}>2</span>
-              <span className={tabletStepTwoTextClass}>
-                ยืนยันตัวตน & รอตรวจสอบ
-              </span>
-            </div>
-          </div>
-        </section>
-
-        {/* Mobile Compact Horizontal Progress Bar (< md) */}
-        <div className="mb-3.5 md:hidden">
-          <p className="text-xs font-semibold text-slate-600">
-            {mobileProgressLabel}
-          </p>
-          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${mobileProgressWidth}`}
-            />
-          </div>
-        </div>
-
-        {/* Centered 12-Column Split Grid */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
-          {/* Left Column (col-span-4): Soft Mint Card (Desktop lg+ only) */}
-          <aside className="hidden flex-col justify-between rounded-3xl border border-emerald-100 bg-[#ecfdf5] p-6 shadow-sm lg:col-span-4 lg:flex">
-            <div>
-              <div className="overflow-hidden rounded-2xl border-2 border-white bg-[#faf9f6] shadow-sm">
-                <img
-                  src={WELCOME_IMAGE_URL}
-                  alt="ช่างและร้านค้าชุมชนใกล้บ้าน"
-                  className="aspect-square w-full object-cover object-top"
-                />
+            {/* 3-Step Vertical Stepper */}
+            <div className="space-y-1">
+              <div className="flex items-center gap-3">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0d9488] text-white">
+                  <Check className="h-4 w-4" strokeWidth={3} />
+                </span>
+                <p className="text-[13.5px] font-bold text-[#0f766e]">
+                  1. สร้างบัญชี (เสร็จสิ้น ✓)
+                </p>
               </div>
-
-              <h2 className="mt-5 text-[18px] font-extrabold leading-snug tracking-tight text-slate-900">
-                ร่วมเป็นพาร์ทเนอร์กับใกล้บ้าน
-              </h2>
-              <p className="mt-1 text-[13px] font-medium text-slate-600">
-                เพิ่มโอกาสรับงานและขายสินค้าให้คนในพื้นที่
-              </p>
-
-              <ul className="mt-4 space-y-2.5 text-[13px] font-medium text-slate-700">
-                <li className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#0d9488] text-[#0d9488]">
-                    <Check className="h-2.5 w-2.5" strokeWidth={3} />
-                  </span>
-                  <span>เข้าถึงลูกค้าในอำเภอโดยตรง</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#0d9488] text-[#0d9488]">
-                    <Check className="h-2.5 w-2.5" strokeWidth={3} />
-                  </span>
-                  <span>ลูกค้าโทรหาหรือทัก LINE ไม่ผ่านคนกลาง</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#0d9488] text-[#0d9488]">
-                    <Check className="h-2.5 w-2.5" strokeWidth={3} />
-                  </span>
-                  <span>ลงทะเบียนฟรี ไม่มีค่าธรรมเนียม</span>
-                </li>
-              </ul>
+              <div className="ml-3.5 h-5 w-[2px] bg-teal-200" />
+              <div className="flex items-center gap-3">
+                <span className={stepTwoCircleClass}>
+                  {!isSubmitted && (
+                    <span className="h-3 w-3 rounded-full bg-[#f97316]" />
+                  )}
+                  {isSubmitted && <Check className="h-4 w-4" strokeWidth={3} />}
+                </span>
+                <p className={stepTwoLabelClass}>{stepTwoText}</p>
+              </div>
+              <div className="ml-3.5 h-5 w-[2px] bg-slate-200" />
+              <div className="flex items-center gap-3">
+                <span className={stepThreeCircleClass}>
+                  {isSubmitted && <Clock className="h-3.5 w-3.5" />}
+                </span>
+                <p className={stepThreeLabelClass}>{stepThreeText}</p>
+              </div>
             </div>
 
-            {/* Vertical 2-Step Indicator */}
-            <div className="mt-6 border-t border-emerald-200/70 pt-5">
-              <div className="relative space-y-4">
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-4 left-[13px] top-4 w-0.5 bg-emerald-200"
-                />
-
-                <div className="relative flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0d9488] text-xs font-bold text-white shadow-sm">
-                      1
-                    </span>
-                    <span className="text-[13.5px] font-extrabold text-slate-900">
-                      ข้อมูลผู้ให้บริการ
-                    </span>
-                  </div>
-                  <Check
-                    className="h-4 w-4 shrink-0 text-[#0d9488]"
-                    strokeWidth={2.8}
-                  />
-                </div>
-
-                <div className="relative flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className={stepTwoCircleClass}>2</span>
-                    <span className={stepTwoTextClass}>
-                      ยืนยันตัวตน & รอตรวจสอบ
-                    </span>
-                  </div>
-                  {isSubmitted && (
-                    <Check
-                      className="h-4 w-4 shrink-0 text-[#0d9488]"
-                      strokeWidth={2.8}
-                    />
-                  )}
-                </div>
+            {/* Community Visual Card */}
+            <div className="overflow-hidden rounded-3xl border border-amber-200/70 bg-white shadow-sm">
+              <img
+                src="/images/klaibaan-community.jpg"
+                alt="ภาพประกอบชุมชนใกล้บ้าน อ.แว้ง จ.นราธิวาส"
+                className="aspect-[16/9] w-full object-cover object-center"
+              />
+              <div className="flex items-center justify-center gap-1.5 border-t border-amber-100/80 bg-gradient-to-r from-amber-50/70 via-white to-emerald-50/70 px-4 py-3 text-[13px] font-extrabold text-slate-800">
+                <span>พาร์ทเนอร์ อ.แว้ง • ดินแดนนกเงือก</span>
+                <Leaf className="h-4 w-4 text-emerald-600" />
               </div>
             </div>
           </aside>
 
-          {/* Right Column (col-span-8): Crisp White Form Card */}
-          <section className="min-w-0 max-w-full rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm md:rounded-3xl md:p-7 lg:col-span-8">
-            {isSubmitted && (
-              <div className="flex min-h-[380px] flex-col items-center justify-center space-y-4 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#ecfdf5] text-[#0d9488]">
-                  <CheckCircle2 className="h-9 w-9" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-extrabold text-slate-900">
-                    ส่งคำขอลงทะเบียนเรียบร้อยแล้ว!
-                  </h2>
-                  <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-slate-600">
-                    ระบบบันทึกข้อมูลของ{" "}
-                    <strong className="text-slate-900">{submittedName}</strong>{" "}
-                    เข้าคิวอนุมัติแอดมินเรียบร้อย แอดมินจะตรวจสอบและเปิดระบบให้ภายใน 24 ชม.
-                  </p>
-                </div>
-
-                <div className="flex w-full max-w-sm flex-col gap-2.5 pt-2 sm:flex-row">
-                  <Link
-                    href="/admin"
-                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0d9488] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f766e]"
-                  >
-                    <ShieldCheck className="h-4 w-4" />
-                    <span>ดูคิวอนุมัติ</span>
-                  </Link>
-                  <Link
-                    href="/"
-                    className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50"
-                  >
-                    กลับหน้าแรก
-                  </Link>
-                </div>
-              </div>
-            )}
-
-            {!isSubmitted && (
-              <form
-                onSubmit={(event) => {
-                  handleSubmit(event);
-                }}
-                className="min-w-0 space-y-3.5 md:space-y-4"
-              >
-                <div className="hidden md:block">
+          {/* Right Column (Desktop) / Single Centered Card (Tablet & Mobile) */}
+          <section className="mx-auto w-full max-w-[680px] lg:col-span-8 lg:max-w-none">
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_40px_rgba(15,23,42,0.06)] sm:p-6 lg:p-7">
+              {/* Tablet-only Card Header */}
+              <div className="mb-5 hidden md:block lg:hidden">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <h1 className="text-[22px] font-extrabold text-slate-900">
-                    สมัครเป็นช่าง / เปิดร้านค้า
+                    ลงทะเบียนพาร์ทเนอร์
                   </h1>
-                  <p className="mt-0.5 text-[13px] font-medium text-slate-500">
-                    กรอกข้อมูลเบื้องต้นเพื่อเปิดหน้าร้านและรับงานในชุมชน
-                  </p>
+                  <span className="inline-flex rounded-full border border-orange-200 bg-orange-50 px-3 py-0.5 text-[11.5px] font-bold text-[#ea580c]">
+                    ขั้นตอนการเปิดร้าน / รับงาน
+                  </span>
                 </div>
+                <p className="mt-1 text-[13px] text-slate-500">
+                  กรอกข้อมูลเพื่อลงทะเบียนช่างฝีมือ หรือร้านค้าชุมชนในตำบลของคุณ
+                </p>
+              </div>
 
-                {/* 2-Column Mode Selector (Compact single-row pills on mobile, rich cards on sm+) */}
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleSelectMode("service");
-                    }}
-                    aria-pressed={mode === "service"}
-                    className={serviceCardClass}
-                  >
-                    {mode === "service" && (
-                      <span className="absolute right-3 top-3 hidden items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-[#0d9488] shadow-sm sm:inline-flex">
-                        <Check className="h-3 w-3" strokeWidth={3} />
-                        <span>เลือกแล้ว</span>
-                      </span>
-                    )}
-                    <div className="flex items-center gap-1.5 sm:gap-2">
-                      <Wrench className={`h-4 w-4 shrink-0 ${serviceIconClass}`} />
-                      <span className={serviceTitleClass}>ช่าง & แรงงาน</span>
-                      {mode === "service" && (
-                        <Check
-                          className="h-3.5 w-3.5 shrink-0 text-white sm:hidden"
-                          strokeWidth={3}
-                        />
-                      )}
-                    </div>
-                    <span className={serviceSubtitleClass}>
-                      ช่างไฟฟ้า, แอร์, ประปา, ช่างสวน, รถรับจ้าง
+              {isSubmitted && (
+                <div className="space-y-5 py-6 text-center">
+                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                    <CheckCircle2 className="h-9 w-9" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <span className="inline-flex rounded-full border border-orange-200 bg-orange-50 px-3 py-0.5 text-xs font-bold text-[#ea580c]">
+                      ขั้นตอนที่ 3 • รอแอดมินอนุมัติ
                     </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleSelectMode("market");
-                    }}
-                    aria-pressed={mode === "market"}
-                    className={marketCardClass}
-                  >
-                    {mode === "market" && (
-                      <span className="absolute right-3 top-3 hidden items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-[#f97316] shadow-sm sm:inline-flex">
-                        <Check className="h-3 w-3" strokeWidth={3} />
-                        <span>เลือกแล้ว</span>
-                      </span>
-                    )}
-                    <div className="flex items-center gap-1.5 sm:gap-2">
-                      <Store className={`h-4 w-4 shrink-0 ${marketIconClass}`} />
-                      <span className={marketTitleClass}>ร้านค้าชุมชน</span>
-                      {mode === "market" && (
-                        <Check
-                          className="h-3.5 w-3.5 shrink-0 text-white sm:hidden"
-                          strokeWidth={3}
-                        />
-                      )}
-                    </div>
-                    <span className={marketSubtitleClass}>
-                      กับข้าว, ของสด, ผลไม้, สินค้าชุมชน
-                    </span>
-                  </button>
-                </div>
-
-                {/* 2-Column Form Grid (Tablet & Desktop), 1-Column Stack (Mobile) */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
-                  <div className="min-w-0">
-                    <label className="mb-1.5 block text-xs font-bold text-slate-800">
-                      ชื่อช่าง / ชื่อร้านค้า
-                    </label>
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(event) => {
-                        setName(event.target.value);
-                      }}
-                      placeholder="ช่างอับดุล ซ่อมไฟ & เดินสาย"
-                      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15"
-                    />
+                    <h2 className="text-[22px] font-extrabold text-slate-900">
+                      ส่งใบสมัครพาร์ทเนอร์เรียบร้อยแล้ว
+                    </h2>
+                    <p className="mx-auto max-w-md text-sm text-slate-600">
+                      ข้อมูลของ{" "}
+                      <span className="font-bold text-slate-900">
+                        {submittedName}
+                      </span>{" "}
+                      ถูกส่งเข้าคิวตรวจสอบแล้ว แอดมินชุมชน อ.แว้ง
+                      จะตรวจสอบและอนุมัติภายใน 24 ชม.
+                    </p>
+                    <p className="text-xs font-semibold text-[#0d9488]">
+                      กำลังพาไปหน้าจัดการร้านเพื่อดูสถานะใบสมัคร...
+                    </p>
                   </div>
 
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="partner-phone"
-                      className="mb-1.5 block text-xs font-bold text-slate-800"
+                  <div className="flex flex-col justify-center gap-2.5 pt-2 sm:flex-row">
+                    <Link
+                      href="/partner/dashboard"
+                      className="inline-flex h-11 items-center justify-center rounded-xl bg-[#f97316] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#ea580c]"
                     >
-                      เบอร์โทรศัพท์
-                    </label>
-                    <div className="relative">
-                      <input
-                        ref={phoneInputRef}
-                        id="partner-phone"
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="tel"
-                        maxLength={15}
-                        value={phone}
-                        onChange={(event) => {
-                          handlePhoneChange(event.target.value);
-                        }}
-                        onBlur={() => {
-                          handlePhoneBlur();
-                        }}
-                        placeholder="081-234-5678"
-                        aria-invalid={phoneError.length > 0}
-                        aria-describedby="partner-phone-error"
-                        className={phoneInputClass}
-                      />
-                      {isPhoneValid && (
-                        <CheckCircle2
-                          aria-hidden="true"
-                          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-500"
-                        />
-                      )}
-                    </div>
-                    {phoneError.length > 0 && (
-                      <p
-                        id="partner-phone-error"
-                        role="alert"
-                        className="mt-1 text-[11.5px] font-medium text-rose-600"
-                      >
-                        {phoneError}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="min-w-0">
-                    <label className="mb-1.5 block text-xs font-bold text-slate-800">
-                      หมวดหมู่บริการ
-                    </label>
-                    <div className="relative">
-                      <select
-                        value={categoryId}
-                        onChange={(event) => {
-                          setCategoryId(event.target.value as CategoryId);
-                        }}
-                        className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm font-medium text-slate-900 focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15"
-                      >
-                        {filteredCategories.map((category) => {
-                          return (
-                            <option key={category.id} value={category.id}>
-                              {category.label}
-                            </option>
-                          );
-                        })}
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                    </div>
-                  </div>
-
-                  <div className="min-w-0">
-                    <label className="mb-1.5 block text-xs font-bold text-slate-800">
-                      LINE ID (ถ้ามี)
-                    </label>
-                    <input
-                      type="text"
-                      value={lineId}
-                      onChange={(event) => {
-                        setLineId(event.target.value);
-                      }}
-                      placeholder="line_decha"
-                      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15"
-                    />
-                  </div>
-
-                  <div className="min-w-0">
-                    <label className="mb-1.5 block text-xs font-bold text-slate-800">
-                      ตำบลที่ให้บริการ
-                    </label>
-                    <div className="relative">
-                      <select
-                        value={areaId}
-                        onChange={(event) => {
-                          setAreaId(
-                            event.target.value as Exclude<SubDistrictId, "all">
-                          );
-                        }}
-                        className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm font-medium text-slate-900 focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15"
-                      >
-                        {serviceAreas.map((area) => {
-                          return (
-                            <option key={area.id} value={area.id}>
-                              {area.shortName} (และพื้นที่ใกล้เคียง)
-                            </option>
-                          );
-                        })}
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                    </div>
-                  </div>
-
-                  <div className="min-w-0">
-                    <label className="mb-1.5 block text-xs font-bold text-slate-800">
-                      ราคาเริ่มต้น / ค่าบริการ
-                    </label>
-                    <input
-                      type="text"
-                      value={startingPrice}
-                      onChange={(event) => {
-                        setStartingPrice(event.target.value);
-                      }}
-                      placeholder="เริ่มต้น 300 บาท"
-                      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15"
-                    />
-                  </div>
-
-                  {mode === "market" && (
-                    <div className="min-w-0 sm:col-span-2">
-                      <label className="mb-1.5 block text-xs font-bold text-slate-800">
-                        รอบจัดส่ง (สำหรับร้านค้าชุมชน)
-                      </label>
-                      <div className="relative">
-                        <Clock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#f97316]" />
-                        <select
-                          value={deliverySlot}
-                          onChange={(event) => {
-                            setDeliverySlot(event.target.value);
-                          }}
-                          className="h-11 w-full appearance-none rounded-xl border border-orange-200 bg-orange-50/40 pl-10 pr-9 text-sm font-medium text-slate-900 focus:border-[#f97316] focus:outline-none"
-                        >
-                          <option value="รอบส่ง 16:30 น.">
-                            รอบส่ง 16:30 น.
-                          </option>
-                          <option value="รอบส่ง 18:00 น.">
-                            รอบส่ง 18:00 น.
-                          </option>
-                          <option value="ทั้งรอบ 16:30 น. และ 18:00 น.">
-                            ทั้งรอบ 16:30 น. และ 18:00 น.
-                          </option>
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#f97316]" />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Horizontal Photo Upload Strip */}
-                <div className="min-w-0">
-                  <label className="mb-1.5 block text-xs font-bold text-slate-800">
-                    เพิ่มรูปโปรไฟล์ & รูปผลงานล่าสุด
-                  </label>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={(event) => {
-                      handleFilesSelected(event);
-                    }}
-                    className="hidden"
-                  />
-
-                  <div className="flex min-w-0 items-stretch gap-2.5">
+                      ดูสถานะในหน้าจัดการร้าน
+                    </Link>
+                    <Link
+                      href="/"
+                      className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+                    >
+                      กลับหน้าแรกชุมชน
+                    </Link>
                     <button
                       type="button"
                       onClick={() => {
-                        fileInputRef.current?.click();
+                        handleResetForm();
                       }}
-                      className="flex h-[74px] w-[86px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-slate-200 bg-[#faf9f6] px-2 text-center transition hover:border-[#0d9488] hover:bg-[#ecfdf5]/50 sm:h-[78px] sm:w-auto sm:flex-1"
+                      className="inline-flex h-11 items-center justify-center rounded-xl border border-teal-200 bg-[#ecfdf5] px-5 text-sm font-bold text-[#0f766e] transition hover:bg-teal-100"
                     >
-                      <Camera className="h-5 w-5 text-slate-500" />
-                      <span className="text-[10px] font-semibold leading-tight text-slate-600 sm:text-[11.5px]">
-                        <span className="sm:hidden">เพิ่มรูปโปรไฟล์ & ผลงาน</span>
-                        <span className="hidden sm:inline">
-                          เพิ่มรูปถ่ายหน้างาน หรือรูปโปรไฟล์
-                        </span>
-                      </span>
+                      ลงทะเบียนร้านเพิ่ม
                     </button>
+                  </div>
+                </div>
+              )}
 
-                    <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-0.5 sm:flex-none sm:overflow-visible">
-                      {photos.map((photoUrl, index) => {
-                        return (
-                          <div
-                            key={`${photoUrl.slice(0, 32)}-${index}`}
-                            className="relative h-[74px] w-[74px] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm sm:h-[78px] sm:w-[78px]"
+              {!isSubmitted && (
+                <form
+                  onSubmit={(event) => {
+                    void handleSubmit(event);
+                  }}
+                  className="space-y-6"
+                  noValidate
+                >
+                  {submitError.length > 0 && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700"
+                    >
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
+                  {/* Section 1: Partner Mode Selector */}
+                  <div className="space-y-3">
+                    <h2 className="text-[15.5px] font-extrabold text-slate-900">
+                      1. เลือกประเภทพาร์ทเนอร์
+                    </h2>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSelectMode("service");
+                        }}
+                        aria-pressed={mode === "service"}
+                        className={serviceCardClass}
+                      >
+                        {mode === "service" && (
+                          <span className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#f97316] text-white shadow-sm">
+                            <Check className="h-3 w-3" strokeWidth={3} />
+                          </span>
+                        )}
+                        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-teal-50 text-[#0d9488] ring-1 ring-teal-100">
+                          <Wrench className="h-5 w-5" />
+                        </span>
+                        <span className="mt-2 text-[13.5px] font-extrabold text-slate-900 sm:text-[14.5px]">
+                          บริการ / ช่างฝีมือ
+                        </span>
+                        <span className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                          ช่างซ่อม, ช่างไฟ, บริการต่างๆ
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSelectMode("market");
+                        }}
+                        aria-pressed={mode === "market"}
+                        className={marketCardClass}
+                      >
+                        {mode === "market" && (
+                          <span className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#f97316] text-white shadow-sm">
+                            <Check className="h-3 w-3" strokeWidth={3} />
+                          </span>
+                        )}
+                        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-50 text-[#f97316] ring-1 ring-orange-100">
+                          <ShoppingBasket className="h-5 w-5" />
+                        </span>
+                        <span className="mt-2 text-[13.5px] font-extrabold text-slate-900 sm:text-[14.5px]">
+                          ตลาด / ร้านอาหาร
+                        </span>
+                        <span className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                          แกงถุง, ร้านอาหาร, ขนมไทย
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Section 2: Shop / Service Info */}
+                  <div className="space-y-3">
+                    <h2 className="text-[15.5px] font-extrabold text-slate-900">
+                      2. ข้อมูลร้านค้า / บริการ
+                    </h2>
+
+                    <div className="grid grid-cols-2 gap-3 sm:gap-3.5">
+                      {/* Name: Mobile/Tablet full, Desktop half */}
+                      <div className="col-span-2 min-w-0 lg:col-span-1">
+                        <label
+                          htmlFor="partner-name"
+                          className="mb-1.5 block text-xs font-bold text-slate-800"
+                        >
+                          ชื่อร้าน หรือ ชื่อช่าง{" "}
+                          <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          id="partner-name"
+                          type="text"
+                          required
+                          value={name}
+                          onChange={(event) => {
+                            setName(event.target.value);
+                            if (submitError.length > 0) {
+                              setSubmitError("");
+                            }
+                          }}
+                          placeholder={namePlaceholder}
+                          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
+                        />
+                      </div>
+
+                      {/* Category */}
+                      <div className="col-span-1 min-w-0">
+                        <label
+                          htmlFor="partner-category"
+                          className="mb-1.5 block text-xs font-bold text-slate-800"
+                        >
+                          หมวดหมู่ <span className="text-rose-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <select
+                            id="partner-category"
+                            value={categoryId}
+                            onChange={(event) => {
+                              setCategoryId(event.target.value as CategoryId);
+                            }}
+                            className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-8 text-sm font-medium text-slate-900 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
                           >
-                            <img
-                              src={photoUrl}
-                              alt={`รูปที่ ${index + 1}`}
-                              className="h-full w-full object-cover"
+                            {filteredCategories.map((category) => {
+                              return (
+                                <option key={category.id} value={category.id}>
+                                  {category.label}
+                                </option>
+                              );
+                            })}
+                          </select>
+                          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                        </div>
+                      </div>
+
+                      {/* Sub-district */}
+                      <div className="col-span-1 min-w-0">
+                        <label
+                          htmlFor="partner-area"
+                          className="mb-1.5 block text-xs font-bold text-slate-800"
+                        >
+                          ตำบลที่ให้บริการ{" "}
+                          <span className="text-rose-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <select
+                            id="partner-area"
+                            value={areaId}
+                            onChange={(event) => {
+                              setAreaId(
+                                event.target.value as Exclude<
+                                  SubDistrictId,
+                                  "all"
+                                >
+                              );
+                            }}
+                            className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-8 text-sm font-medium text-slate-900 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
+                          >
+                            {serviceAreas.map((area) => {
+                              return (
+                                <option key={area.id} value={area.id}>
+                                  {area.shortName}
+                                </option>
+                              );
+                            })}
+                          </select>
+                          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                        </div>
+                      </div>
+
+                      {/* Starting Price */}
+                      <div className="col-span-2 min-w-0 md:col-span-1">
+                        <label
+                          htmlFor="partner-price"
+                          className="mb-1.5 block text-xs font-bold text-slate-800"
+                        >
+                          ราคาเริ่มต้น (บาท){" "}
+                          <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          id="partner-price"
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          value={startingPrice}
+                          onChange={(event) => {
+                            const cleaned = event.target.value.replace(
+                              /[^\d]/g,
+                              ""
+                            );
+                            setStartingPrice(cleaned);
+                            if (submitError.length > 0) {
+                              setSubmitError("");
+                            }
+                          }}
+                          placeholder={pricePlaceholder}
+                          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
+                        />
+                      </div>
+
+                      {/* Phone */}
+                      <div className="col-span-1 min-w-0">
+                        <label
+                          htmlFor="partner-phone"
+                          className="mb-1.5 block text-xs font-bold text-slate-800"
+                        >
+                          เบอร์โทรศัพท์{" "}
+                          <span className="text-rose-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <input
+                            ref={phoneInputRef}
+                            id="partner-phone"
+                            type="tel"
+                            inputMode="tel"
+                            autoComplete="tel"
+                            required
+                            maxLength={15}
+                            value={phone}
+                            onChange={(event) => {
+                              handlePhoneChange(event.target.value);
+                              if (submitError.length > 0) {
+                                setSubmitError("");
+                              }
+                            }}
+                            onBlur={() => {
+                              handlePhoneBlur();
+                            }}
+                            placeholder="08x-xxx-xxxx"
+                            aria-invalid={phoneError.length > 0}
+                            aria-describedby="partner-phone-error"
+                            className={phoneInputClass}
+                          />
+                          {isPhoneValid && (
+                            <CheckCircle2
+                              aria-hidden="true"
+                              className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-500"
                             />
+                          )}
+                        </div>
+                        {phoneError.length > 0 && (
+                          <p
+                            id="partner-phone-error"
+                            role="alert"
+                            className="mt-1 text-[11px] font-medium text-rose-600"
+                          >
+                            {phoneError}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* LINE ID (Optional) */}
+                      <div className="col-span-1 min-w-0">
+                        <label
+                          htmlFor="partner-line"
+                          className="mb-1.5 block text-xs font-bold text-slate-800"
+                        >
+                          LINE ID{" "}
+                          <span className="font-medium text-slate-400">
+                            (ไม่บังคับ)
+                          </span>
+                        </label>
+                        <input
+                          id="partner-line"
+                          type="text"
+                          value={lineId}
+                          onChange={(event) => {
+                            setLineId(event.target.value);
+                          }}
+                          placeholder={linePlaceholder}
+                          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
+                        />
+                      </div>
+
+                      {/* Delivery Slot (Market mode only) */}
+                      {mode === "market" && (
+                        <div className="col-span-2 min-w-0 lg:col-span-1">
+                          <label
+                            htmlFor="partner-delivery-slot"
+                            className="mb-1.5 block text-xs font-bold text-slate-800"
+                          >
+                            รอบจัดส่ง{" "}
+                            <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="relative">
+                            <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#f97316]" />
+                            <select
+                              id="partner-delivery-slot"
+                              value={deliverySlot}
+                              onChange={(event) => {
+                                setDeliverySlot(event.target.value);
+                              }}
+                              className="h-11 w-full appearance-none rounded-xl border border-orange-200 bg-orange-50/40 pl-9 pr-8 text-sm font-medium text-slate-900 focus:border-[#f97316] focus:outline-none"
+                            >
+                              <option value="รอบส่ง 16:30 น.">
+                                รอบส่ง 16:30 น.
+                              </option>
+                              <option value="รอบส่ง 18:00 น.">
+                                รอบส่ง 18:00 น.
+                              </option>
+                              <option value="ทั้งรอบ 16:30 น. และ 18:00 น.">
+                                ทั้งรอบ 16:30 น. และ 18:00 น.
+                              </option>
+                            </select>
+                            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#f97316]" />
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Other Contact (Optional) */}
+                      <div className={otherContactColClass}>
+                        <label
+                          htmlFor="partner-other-contact"
+                          className="mb-1.5 block text-xs font-bold text-slate-800"
+                        >
+                          เฟซบุ๊ก / ช่องทางติดต่ออื่น{" "}
+                          <span className="font-medium text-slate-400">
+                            (ไม่บังคับ)
+                          </span>
+                        </label>
+                        <input
+                          id="partner-other-contact"
+                          type="text"
+                          value={otherContact}
+                          onChange={(event) => {
+                            setOtherContact(event.target.value);
+                          }}
+                          placeholder="เฟซบุ๊ก / เพจร้าน / ช่องทางติดต่ออื่น"
+                          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
+                        />
+                      </div>
+
+                      {/* Description */}
+                      <div className="col-span-2 min-w-0">
+                        <label
+                          htmlFor="partner-description"
+                          className="mb-1.5 block text-xs font-bold text-slate-800"
+                        >
+                          รายละเอียดงาน / บริการ{" "}
+                          <span className="text-rose-500">*</span>
+                        </label>
+                        <textarea
+                          id="partner-description"
+                          rows={3}
+                          required
+                          value={description}
+                          onChange={(event) => {
+                            setDescription(event.target.value);
+                            if (submitError.length > 0) {
+                              setSubmitError("");
+                            }
+                          }}
+                          placeholder={descPlaceholder}
+                          className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Section 3: Separated Avatar, Cover, and Gallery Uploads */}
+                  <div className="space-y-4">
+                    <h2 className="text-[15.5px] font-extrabold text-slate-900">
+                      3. รูปโปรไฟล์ ปกหน้าร้าน และผลงาน
+                    </h2>
+
+                    {/* Hidden File Inputs */}
+                    <input
+                      ref={avatarInputRef}
+                      id="partner-avatar-input"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(event) => {
+                        void handleSingleImageSelected(event, "avatar");
+                      }}
+                      className="hidden"
+                    />
+                    <input
+                      ref={coverInputRef}
+                      id="partner-cover-input"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(event) => {
+                        void handleSingleImageSelected(event, "cover");
+                      }}
+                      className="hidden"
+                    />
+                    <input
+                      ref={fileInputRef}
+                      id="partner-gallery-input"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      onChange={(event) => {
+                        handleFilesSelected(event);
+                      }}
+                      className="hidden"
+                    />
+
+                    {/* Row 1: Avatar (1:1) & Cover Photo (16:9) */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {/* Avatar Slot */}
+                      <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[#faf9f6] p-3.5">
+                        <div className="flex items-center gap-3">
+                          <DefaultAvatar
+                            src={avatarPhoto}
+                            alt="ตัวอย่างรูปโปรไฟล์"
+                            className="h-[68px] w-[68px] border-2 border-dashed border-slate-300"
+                            iconClassName="h-7 w-7"
+                            tone="slate"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-extrabold text-slate-900">
+                              รูปโปรไฟล์ / โลโก้ร้าน
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-500">
+                              แสดงเป็นวงกลม (แนะนำ 1:1, ไม่เกิน 4 MB)
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              avatarInputRef.current?.click();
+                            }}
+                            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-orange-200 bg-white px-3 text-xs font-bold text-[#ea580c] transition hover:border-[#f97316] hover:bg-orange-50"
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                            {avatarPhoto && <span>เปลี่ยนรูปโปรไฟล์</span>}
+                            {!avatarPhoto && <span>อัปโหลดรูปโปรไฟล์</span>}
+                          </button>
+                          {avatarPhoto && (
                             <button
                               type="button"
                               onClick={() => {
-                                handleRemovePhoto(index);
+                                setAvatarPhoto(null);
                               }}
-                              aria-label="ลบรูปภาพ"
-                              className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/65 text-white"
+                              aria-label="ลบรูปโปรไฟล์"
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                             >
-                              <X className="h-3 w-3" />
+                              <X className="h-4 w-4" />
                             </button>
-                          </div>
-                        );
-                      })}
+                          )}
+                        </div>
+                      </div>
 
-                      {photos.length < 4 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            handleAddMorePhoto();
-                          }}
-                          className="flex h-[74px] w-[74px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-dashed border-slate-300 bg-white text-slate-600 transition hover:border-[#0d9488] hover:bg-[#ecfdf5] hover:text-[#0d9488] sm:h-[78px] sm:w-[78px]"
+                      {/* Cover Slot */}
+                      <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[#faf9f6] p-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="relative flex h-[68px] w-[112px] shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-white">
+                            {coverPhoto && (
+                              <img
+                                src={coverPhoto}
+                                alt="ตัวอย่างรูปปกหน้าร้าน"
+                                className="h-full w-full object-cover object-center"
+                              />
+                            )}
+                            {!coverPhoto && (
+                              <ImagePlus className="h-5 w-5 text-slate-400" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-extrabold text-slate-900">
+                              รูปปกหน้าร้าน
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-500">
+                              ภาพแบนเนอร์แนวนอน (แนะนำ 16:9, ไม่เกิน 4 MB)
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              coverInputRef.current?.click();
+                            }}
+                            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-white px-3 text-xs font-bold text-[#0f766e] transition hover:border-[#0d9488] hover:bg-[#ecfdf5]"
+                          >
+                            <ImagePlus className="h-3.5 w-3.5" />
+                            {coverPhoto && <span>เปลี่ยนรูปปก</span>}
+                            {!coverPhoto && <span>อัปโหลดรูปปก</span>}
+                          </button>
+                          {coverPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCoverPhoto(null);
+                              }}
+                              aria-label="ลบรูปปกหน้าร้าน"
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Row 2: Portfolio / Gallery Photos */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="partner-gallery-input"
+                          className="text-xs font-bold text-slate-800"
                         >
-                          <Plus className="h-5 w-5" />
-                          <span className="text-[10.5px] font-bold">
-                            เพิ่มรูป
+                          รูปผลงาน / สินค้าเพิ่มเติม{" "}
+                          <span className="font-medium text-slate-400">
+                            (ไม่บังคับ • สูงสุด {MAX_PHOTOS} รูป)
                           </span>
-                        </button>
+                        </label>
+                        {photos.length > 0 && (
+                          <span className="text-xs font-semibold text-slate-500">
+                            เลือกแล้ว {photos.length} / {MAX_PHOTOS} รูป
+                          </span>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          fileInputRef.current?.click();
+                        }}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          setIsDragging(true);
+                        }}
+                        onDragLeave={() => {
+                          setIsDragging(false);
+                        }}
+                        onDrop={(event) => {
+                          handleDrop(event);
+                        }}
+                        className={dropzoneClass}
+                      >
+                        <span className="inline-flex items-center gap-2 text-[14px] font-extrabold text-slate-800">
+                          <ImagePlus className="h-5 w-5 text-slate-500" />
+                          <span className="lg:hidden">
+                            แตะเพื่ออัปโหลดรูปผลงาน
+                          </span>
+                          <span className="hidden lg:inline">
+                            แตะเพื่ออัปโหลดรูปผลงาน หรือ ลากไฟล์มาที่นี่
+                          </span>
+                        </span>
+                        <span className="text-[11.5px] text-slate-500">
+                          เพิ่มรูปผลงานหน้างานหรือสินค้า (สูงสุด {MAX_PHOTOS}{" "}
+                          รูป, JPG/PNG/WebP)
+                        </span>
+                      </button>
+
+                      {photos.length > 0 && (
+                        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+                          {photos.map((photoUrl, index) => {
+                            return (
+                              <div
+                                key={`${photoUrl.slice(0, 28)}-${index}`}
+                                className="relative aspect-square overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm"
+                              >
+                                <img
+                                  src={photoUrl}
+                                  alt={`รูปผลงานที่ ${index + 1}`}
+                                  className="h-full w-full object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    handleRemovePhoto(index);
+                                  }}
+                                  aria-label="ลบรูปผลงาน"
+                                  className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/65 text-white hover:bg-black"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
                       )}
                     </div>
                   </div>
-                </div>
 
-                {/* Full-Width Submit Action */}
-                <div className="space-y-2 pt-1">
-                  <button type="submit" className={submitButtonClass}>
-                    ส่งคำขอลงทะเบียน
-                  </button>
-                  <p className="text-center text-[11.5px] font-medium text-slate-500">
-                    แอดมินจะตรวจสอบและเปิดระบบให้ภายใน 24 ชม.
-                  </p>
-                </div>
-              </form>
-            )}
+                  {/* Preview + Primary Submit Buttons + Approval Info Banner */}
+                  <div className="space-y-3 pt-1">
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPreviewOpen(true);
+                        }}
+                        className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50/70 px-4 text-[14.5px] font-extrabold text-[#ea580c] transition hover:border-[#f97316] hover:bg-orange-100/70 active:scale-[0.98] sm:w-auto sm:shrink-0"
+                      >
+                        <Eye className="h-4 w-4" />
+                        <span>ดูตัวอย่างหน้าร้าน</span>
+                      </button>
+
+                      <button
+                        type="submit"
+                        disabled={isSubmitting || !isFormComplete}
+                        className={submitButtonClass}
+                      >
+                        {isSubmitting && (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        )}
+                        {isSubmitting && <span>กำลังส่งใบสมัคร...</span>}
+                        {!isSubmitting && (
+                          <>
+                            <span>ส่งใบสมัครพาร์ทเนอร์</span>
+                            <ArrowRight className="h-4 w-4" />
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2 rounded-xl border border-teal-100 bg-[#ecfdf5]/85 px-3.5 py-2.5 text-xs font-medium text-[#0f766e]">
+                      <Info className="h-4 w-4 shrink-0 text-[#0d9488]" />
+                      <span>แอดมินจะตรวจสอบและอนุมัติภายใน 24 ชม.</span>
+                    </div>
+                  </div>
+                </form>
+              )}
+            </div>
           </section>
         </div>
       </main>
+
+      <ShopPreviewModal
+        isOpen={isPreviewOpen}
+        mode={mode}
+        name={name}
+        categoryLabel={selectedCategoryLabel}
+        subDistrictShortName={selectedAreaShortName}
+        startingPrice={parsedPrice}
+        phone={phone}
+        lineId={lineId}
+        otherContact={otherContact}
+        deliverySlot={deliverySlot}
+        description={description}
+        avatarPhoto={avatarPhoto}
+        coverPhoto={coverPhoto}
+        photos={photos}
+        isFormComplete={isFormComplete}
+        isSubmitting={isSubmitting}
+        onClose={() => {
+          setIsPreviewOpen(false);
+        }}
+        onConfirmSubmit={() => {
+          void submitApplication();
+        }}
+      />
+
+      {/* Desktop Minimal Footer */}
+      <footer className="hidden border-t border-orange-100/70 bg-white/70 py-4 text-center text-[11.5px] text-slate-500 lg:block">
+        © 2026 ใกล้บ้าน (KlaiBaan) — รวมช่างชุมชนและตลาดของกิน • อ.แว้ง จ.นราธิวาส
+      </footer>
     </div>
   );
 }

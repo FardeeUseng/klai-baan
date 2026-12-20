@@ -25,6 +25,7 @@ import { QUICK_TAGS } from "@/data/mockData";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { formatThaiTimeLabel, getQuickTagLabel } from "@/lib/format";
 import { getListingRatingMetrics } from "@/lib/ranking";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import type {
   ListingItem,
   ListingMode,
@@ -123,6 +124,7 @@ export function PartnerDetailScreen({
     addReview,
     addQuestion,
     addListingToCart,
+    openCheckout,
     recordListingCall,
     toggleBookmarkListing,
     showToast,
@@ -139,6 +141,8 @@ export function PartnerDetailScreen({
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [singleLightboxPhoto, setSingleLightboxPhoto] =
     useState<PortfolioItem | null>(null);
+
+  useBodyScrollLock(lightboxIndex !== null || singleLightboxPhoto !== null);
 
   const listing = useMemo(() => {
     return resolveListing(listings, listingId);
@@ -626,16 +630,17 @@ export function PartnerDetailScreen({
                 </a>
               </div>
               {isMarket && (
-                <Link
-                  href="/market/checkout"
+                <button
+                  type="button"
                   onClick={() => {
                     addListingToCart(listing);
+                    openCheckout();
                   }}
                   className="mt-2.5 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#f97316] px-4 text-[13.5px] font-bold text-white shadow-sm transition hover:bg-[#ea580c] lg:hidden"
                 >
                   <ShoppingCart className="h-4 w-4" />
                   <span>สั่งซื้อผ่านตลาดชุมชน</span>
-                </Link>
+                </button>
               )}
             </section>
 
@@ -1156,16 +1161,17 @@ export function PartnerDetailScreen({
                 </a>
 
                 {isMarket && (
-                  <Link
-                    href="/market/checkout"
+                  <button
+                    type="button"
                     onClick={() => {
                       addListingToCart(listing);
+                      openCheckout();
                     }}
                     className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#f97316] px-4 text-[13.5px] font-bold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98]"
                   >
                     <ShoppingCart className="h-4 w-4 shrink-0" />
                     <span>สั่งซื้อผ่านตลาดชุมชน</span>
-                  </Link>
+                  </button>
                 )}
               </div>
 
@@ -1187,7 +1193,7 @@ export function PartnerDetailScreen({
             setLightboxIndex(null);
             setSingleLightboxPhoto(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden overscroll-contain bg-black/85 p-4 backdrop-blur-xs"
         >
           <div
             onClick={(event) => {

@@ -65,6 +65,7 @@ export interface SupabaseListingRow {
   is_available: boolean;
   delivery_slot?: string | null;
   approval_status: string;
+  rejection_reason?: string | null;
   rating_avg?: number | null;
   review_count?: number | null;
   last_active_at?: string | null;
@@ -370,8 +371,14 @@ export function mapListingRowToItem(row: SupabaseListingRow): ListingItem {
     priceUnitLabel = "เหมา/รายวัน";
   }
 
+  let ownerId: string | null = null;
+  if (typeof row.owner_id === "string" && row.owner_id.trim().length > 0) {
+    ownerId = row.owner_id.trim();
+  }
+
   return {
     id: row.id,
+    ownerId,
     mode,
     categoryId,
     name: row.name,

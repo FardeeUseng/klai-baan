@@ -140,6 +140,7 @@ export interface PortfolioItem {
 
 export interface ListingItem {
   id: string;
+  ownerId?: string | null;
   mode: ListingMode;
   categoryId: CategoryId;
   name: string;
@@ -180,8 +181,40 @@ export interface EmergencyAlertState {
   updatedAtLabel: string;
 }
 
+export type PartnerApprovalStatus = "pending" | "approved" | "rejected";
+
+export interface PartnerListingRecord {
+  id: string;
+  ownerId: string | null;
+  name: string;
+  mode: ListingMode;
+  categoryId: CategoryId;
+  areaId: Exclude<SubDistrictId, "all">;
+  subDistrictShortName: string;
+  phone: string;
+  lineId: string;
+  startingPrice: number;
+  priceUnitLabel: string;
+  deliverySlot: string | null;
+  description: string;
+  rawAvatarUrl: string | null;
+  rawCoverUrl: string | null;
+  avatarUrl: string;
+  coverUrl: string;
+  galleryUrls: string[];
+  isVerified: boolean;
+  isAvailable: boolean;
+  ratingAvg: number;
+  reviewCount: number;
+  approvalStatus: PartnerApprovalStatus;
+  rejectionReason: string | null;
+  createdAt: string;
+  lastActiveAt: string;
+}
+
 export interface PendingPartner {
   id: string;
+  ownerId?: string | null;
   name: string;
   categoryId: CategoryId;
   mode: ListingMode;

@@ -11,6 +11,8 @@ import {
   Home,
   LayoutGrid,
   List,
+  LogIn,
+  LogOut,
   MapPin,
   Newspaper,
   Search,
@@ -30,6 +32,7 @@ import { BannerSlider } from "@/components/home/BannerSlider";
 import { CategoryIcon } from "@/components/home/CategoryIcon";
 import { ListingCard } from "@/components/home/ListingCard";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import { getAreaById, getCategoryById } from "@/lib/format";
 import {
   buildHomeUrl,
@@ -105,6 +108,8 @@ export function HomeScreen({
   const {
     isHydrated,
     dataSource,
+    authUser,
+    signOut,
     areas,
     communityNews,
     state,
@@ -508,9 +513,11 @@ export function HomeScreen({
       <header className="sticky top-0 z-20 bg-[#faf9f6]/95 px-4 pb-2.5 pt-3.5 backdrop-blur-md md:hidden">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ecfdf5] text-[#0d9488]">
-              <MapPin className="h-4 w-4" strokeWidth={2.5} />
-            </div>
+            <img
+              src="/images/klaibaan-logo.png"
+              alt="โลโก้ใกล้บ้าน อ.แว้ง"
+              className="h-9 w-9 shrink-0 object-contain drop-shadow-sm"
+            />
             <div className="min-w-0">
               <p className="truncate text-[14.5px] font-extrabold leading-tight text-slate-900">
                 อ.แว้ง • ใกล้บ้าน
@@ -538,27 +545,56 @@ export function HomeScreen({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <Link
-              href="/profile"
-              className="h-8 w-8 overflow-hidden rounded-full border-2 border-white bg-[#ecfdf5] shadow-sm"
-              aria-label="โปรไฟล์ชุมชน"
-            >
-              <img
-                src="/images/service-electrician.jpg"
-                alt="โปรไฟล์ผู้ใช้งาน"
-                className="h-full w-full object-cover object-top"
-              />
-            </Link>
-            <Link
-              href="/notifications"
-              className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition hover:text-[#0d9488]"
-              aria-label="การแจ้งเตือน"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadNotificationCount > 0 && (
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
-              )}
-            </Link>
+            {!authUser && (
+              <Link
+                href="/login"
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#0d9488] px-2.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#0f766e]"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>เข้าสู่ระบบ</span>
+              </Link>
+            )}
+            {authUser && (
+              <>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await signOut();
+                    if (ok) {
+                      router.push("/");
+                      router.refresh();
+                    }
+                  }}
+                  aria-label="ออกจากระบบ"
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-teal-200 bg-white px-2.5 text-[11px] font-bold text-[#0f766e] shadow-sm transition hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>ออก</span>
+                </button>
+                <Link
+                  href="/profile"
+                  className="shrink-0 rounded-full"
+                  aria-label="โปรไฟล์ชุมชน"
+                >
+                  <DefaultAvatar
+                    src={authUser.avatarUrl}
+                    alt="โปรไฟล์ผู้ใช้งาน"
+                    className="h-8 w-8 border-2 border-white shadow-sm"
+                    iconClassName="h-4 w-4"
+                  />
+                </Link>
+                <Link
+                  href="/notifications"
+                  className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition hover:text-[#0d9488]"
+                  aria-label="การแจ้งเตือน"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadNotificationCount > 0 && (
+                    <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                  )}
+                </Link>
+              </>
+            )}
           </div>
         </div>
 
@@ -1086,13 +1122,15 @@ export function HomeScreen({
                     ข่าวสารชุมชน
                   </h2>
                 </div>
-                <Link
-                  href="/notifications"
-                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0d9488] hover:underline"
-                >
-                  <span>ทั้งหมด</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Link>
+                {authUser && (
+                  <Link
+                    href="/notifications"
+                    className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0d9488] hover:underline"
+                  >
+                    <span>ทั้งหมด</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Link>
+                )}
               </div>
 
               <div className="divide-y divide-slate-100">
@@ -1103,6 +1141,23 @@ export function HomeScreen({
                 )}
                 {communityNews.map((item) => {
                   const tagClass = getNewsTagClass(item.categoryTag);
+                  if (!authUser) {
+                    return (
+                      <div key={item.id} className="block py-3 first:pt-3 last:pb-1">
+                        <span
+                          className={`inline-flex rounded-md px-2 py-0.5 text-[10.5px] font-bold ${tagClass}`}
+                        >
+                          {item.categoryTag}
+                        </span>
+                        <p className="mt-1.5 text-[13px] font-bold leading-snug text-slate-900">
+                          {item.title}
+                        </p>
+                        <p className="mt-1 line-clamp-1 text-[11px] font-medium text-slate-400">
+                          {item.content}
+                        </p>
+                      </div>
+                    );
+                  }
                   return (
                     <Link
                       key={item.id}

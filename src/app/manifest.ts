@@ -13,12 +13,17 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "th",
     icons: [
       {
-        src: "/icon",
-        sizes: "32x32",
+        src: "/images/klaibaan-icon-192.png",
+        sizes: "192x192",
         type: "image/png",
       },
       {
-        src: "/apple-icon",
+        src: "/images/klaibaan-logo.png",
+        sizes: "512x512",
+        type: "image/png",
+      },
+      {
+        src: "/apple-icon.png",
         sizes: "180x180",
         type: "image/png",
       },

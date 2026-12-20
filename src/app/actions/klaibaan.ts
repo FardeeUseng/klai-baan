@@ -2,7 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { AREAS, DEFAULT_EMERGENCY_ALERT } from "@/data/mockData";
+import {
+  mapSupabaseAuthErrorToThai,
+  sanitizeNextPath,
+} from "@/lib/auth";
+import type { AuthUserInfo } from "@/lib/auth";
 import { formatThaiTimeLabel } from "@/lib/format";
+import {
+  getCurrentAuthUser,
+  getUserRoleById,
+  requireAdminUser,
+  requireListingOwnerOrAdmin,
+} from "@/lib/supabase/auth";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import {
   isUuid,
@@ -100,6 +111,8 @@ export interface RegisterPartnerActionInput {
   priceUnitLabel: string;
   deliverySlot?: string;
   note: string;
+  avatarDataUrl?: string | null;
+  coverDataUrl?: string | null;
   photoDataUrls?: string[];
 }
 
@@ -264,12 +277,28 @@ export async function submitCommentAction(
     isOwnerReply = true;
   }
 
+  let dbClient = supabase;
+  if (isOwnerReply) {
+    const authCheck = await requireListingOwnerOrAdmin(input.listingId);
+    if (!authCheck.user) {
+      return {
+        ok: false,
+        mode: "supabase",
+        message: authCheck.errorMessage ?? "กรุณาเข้าสู่ระบบก่อนตอบกลับคำถาม",
+      };
+    }
+    const adminClient = createAdminClient();
+    if (adminClient) {
+      dbClient = adminClient;
+    }
+  }
+
   let parentId: string | null = null;
   if (input.parentId && isUuid(input.parentId)) {
     parentId = input.parentId.trim();
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await dbClient
     .from("comments")
     .insert({
       listing_id: input.listingId,
@@ -300,6 +329,37 @@ export async function submitCommentAction(
   };
 }
 
+async function uploadPartnerMediaItem(
+  supabase: NonNullable<ReturnType<typeof createAdminClient>>,
+  rawPhoto: string | null | undefined,
+  filePrefix: string
+): Promise<string | null> {
+  if (!rawPhoto || rawPhoto.trim().length === 0) {
+    return null;
+  }
+  const parsed = parseBase64DataUrl(rawPhoto);
+  if (!parsed) {
+    return rawPhoto.trim();
+  }
+  const filePath = `partners/${filePrefix}.${parsed.ext}`;
+  const uploadResult = await supabase.storage
+    .from("klaibaan-media")
+    .upload(filePath, parsed.buffer, {
+      contentType: parsed.contentType,
+      upsert: false,
+    });
+  if (uploadResult.error) {
+    return null;
+  }
+  const publicUrlResult = supabase.storage
+    .from("klaibaan-media")
+    .getPublicUrl(filePath);
+  if (publicUrlResult.data.publicUrl) {
+    return publicUrlResult.data.publicUrl;
+  }
+  return null;
+}
+
 /**
  * Upload partner photos to Supabase Storage bucket `klaibaan-media`
  * and insert a new listing with `approval_status = 'pending'`.
@@ -316,36 +376,56 @@ export async function registerPartnerAction(
     };
   }
 
+  const currentUser = await getCurrentAuthUser();
+  if (!currentUser) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "กรุณาเข้าสู่ระบบก่อนลงทะเบียนร้านค้าหรือบริการ",
+    };
+  }
+
+  if (currentUser.role !== "admin") {
+    const { data: pendingRows, error: pendingCheckError } = await supabase
+      .from("listings")
+      .select("id")
+      .eq("owner_id", currentUser.id)
+      .eq("approval_status", "pending")
+      .limit(1);
+
+    if (!pendingCheckError && Array.isArray(pendingRows) && pendingRows.length > 0) {
+      return {
+        ok: false,
+        mode: "supabase",
+        message:
+          "⏳ คุณมีร้านค้าที่กำลังรอแอดมินตรวจสอบอยู่ กรุณารอการอนุมัติร้านแรกให้เรียบร้อยก่อน จึงจะสามารถลงทะเบียนร้านเพิ่มเติมได้ครับ",
+      };
+    }
+  }
+
+  const batchTimestamp = Date.now();
+  const uploadedAvatarUrl = await uploadPartnerMediaItem(
+    supabase,
+    input.avatarDataUrl,
+    `${batchTimestamp}-avatar`
+  );
+  const uploadedCoverUrl = await uploadPartnerMediaItem(
+    supabase,
+    input.coverDataUrl,
+    `${batchTimestamp}-cover`
+  );
+
   const uploadedUrls: string[] = [];
   const sourcePhotos = input.photoDataUrls ?? [];
 
   for (let index = 0; index < sourcePhotos.length; index += 1) {
-    const rawPhoto = sourcePhotos[index];
-    const parsed = parseBase64DataUrl(rawPhoto);
-    if (!parsed) {
-      if (rawPhoto.trim().length > 0) {
-        uploadedUrls.push(rawPhoto.trim());
-      }
-      continue;
-    }
-
-    const filePath = `partners/${Date.now()}-${index}.${parsed.ext}`;
-    const uploadResult = await supabase.storage
-      .from("klaibaan-media")
-      .upload(filePath, parsed.buffer, {
-        contentType: parsed.contentType,
-        upsert: false,
-      });
-
-    if (uploadResult.error) {
-      continue;
-    }
-
-    const publicUrlResult = supabase.storage
-      .from("klaibaan-media")
-      .getPublicUrl(filePath);
-    if (publicUrlResult.data.publicUrl) {
-      uploadedUrls.push(publicUrlResult.data.publicUrl);
+    const uploadedUrl = await uploadPartnerMediaItem(
+      supabase,
+      sourcePhotos[index],
+      `${batchTimestamp}-gallery-${index}`
+    );
+    if (uploadedUrl) {
+      uploadedUrls.push(uploadedUrl);
     }
   }
 
@@ -354,14 +434,20 @@ export async function registerPartnerAction(
     input.subDistrictId
   );
 
-  let avatarUrl: string | null = null;
-  let coverImageUrl: string | null = null;
-  if (uploadedUrls.length > 0) {
+  let avatarUrl: string | null = uploadedAvatarUrl;
+  if (!avatarUrl && uploadedUrls.length > 0) {
     avatarUrl = uploadedUrls[0];
+  }
+  if (!avatarUrl && uploadedCoverUrl) {
+    avatarUrl = uploadedCoverUrl;
+  }
+
+  let coverImageUrl: string | null = uploadedCoverUrl;
+  if (!coverImageUrl && uploadedUrls.length > 0) {
     coverImageUrl = uploadedUrls[0];
   }
-  if (uploadedUrls.length > 1) {
-    coverImageUrl = uploadedUrls[1];
+  if (!coverImageUrl && avatarUrl) {
+    coverImageUrl = avatarUrl;
   }
 
   const priceLabel = `${input.priceUnitLabel} ${Math.max(0, input.startingPrice)}.-`;
@@ -369,6 +455,7 @@ export async function registerPartnerAction(
   const { data, error } = await supabase
     .from("listings")
     .insert({
+      owner_id: currentUser.id,
       name: input.name.trim(),
       mode: mapModeToSupabase(input.mode),
       category: mapCategoryIdToThaiLabel(input.categoryId),
@@ -398,11 +485,112 @@ export async function registerPartnerAction(
   }
 
   revalidatePath("/admin");
+  revalidatePath("/partner/dashboard");
+  revalidatePath("/partner/register");
   return {
     ok: true,
     mode: "supabase",
     message: "ส่งคำขอลงทะเบียนเรียบร้อยแล้ว",
     data: { id: String(data.id), photoUrls: uploadedUrls },
+  };
+}
+
+export interface UpdatePartnerListingActionInput {
+  listingId: string;
+  name: string;
+  mode: ListingMode;
+  categoryId: CategoryId;
+  subDistrictId: Exclude<SubDistrictId, "all">;
+  phone: string;
+  lineId: string;
+  startingPrice: number;
+  priceUnitLabel: string;
+  deliverySlot?: string | null;
+  description: string;
+  avatarUrl?: string | null;
+  coverUrl?: string | null;
+  galleryUrls?: string[];
+  resubmit?: boolean;
+}
+
+export async function updatePartnerListingAction(
+  input: UpdatePartnerListingActionInput
+): Promise<ActionResult> {
+  const supabase = createAdminClient();
+  if (!supabase || !isUuid(input.listingId)) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่สามารถอัปเดตข้อมูลร้านค้าได้ในขณะนี้",
+    };
+  }
+
+  const authCheck = await requireListingOwnerOrAdmin(input.listingId);
+  if (!authCheck.user) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: authCheck.errorMessage ?? "คุณไม่มีสิทธิ์แก้ไขรายการนี้",
+    };
+  }
+
+  const subDistrictUuid = await resolveSubDistrictUuid(
+    supabase,
+    input.subDistrictId
+  );
+
+  const priceLabel = `${input.priceUnitLabel} ${Math.max(0, input.startingPrice)}.-`;
+  const cleanGallery = (input.galleryUrls ?? []).filter((url) => {
+    return typeof url === "string" && url.trim().length > 0;
+  });
+
+  const updatePayload: Record<string, unknown> = {
+    name: input.name.trim(),
+    mode: mapModeToSupabase(input.mode),
+    category: mapCategoryIdToThaiLabel(input.categoryId),
+    sub_district_id: subDistrictUuid,
+    phone: input.phone.trim(),
+    line_id: input.lineId.trim(),
+    price_label: priceLabel,
+    description: input.description.trim(),
+    delivery_slot: input.deliverySlot ?? null,
+    avatar_url: input.avatarUrl ?? null,
+    cover_image_url: input.coverUrl ?? null,
+    gallery_urls: cleanGallery,
+    last_active_at: new Date().toISOString(),
+  };
+
+  if (input.resubmit) {
+    updatePayload.approval_status = "pending";
+  }
+
+  const { error } = await supabase
+    .from("listings")
+    .update(updatePayload)
+    .eq("id", input.listingId);
+
+  if (error) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "บันทึกการแก้ไขข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+    };
+  }
+
+  revalidatePath("/");
+  revalidatePath(`/service/${input.listingId}`);
+  revalidatePath("/partner/dashboard");
+  revalidatePath("/partner/register");
+  revalidatePath("/admin");
+
+  let successMessage = "บันทึกการแก้ไขข้อมูลร้านค้าเรียบร้อยแล้ว";
+  if (input.resubmit) {
+    successMessage = "ส่งข้อมูลให้แอดมินตรวจสอบใหม่อีกครั้งเรียบร้อยแล้ว";
+  }
+  return {
+    ok: true,
+    mode: "supabase",
+    message: successMessage,
   };
 }
 
@@ -425,6 +613,15 @@ export async function toggleAvailabilityAction(
       ok: true,
       mode: "fallback",
       message: "รายการจำลองยังไม่มี UUID ใน Supabase จึงอัปเดตใน localStorage",
+    };
+  }
+
+  const authCheck = await requireListingOwnerOrAdmin(input.listingId);
+  if (!authCheck.user) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: authCheck.errorMessage ?? "กรุณาเข้าสู่ระบบก่อนอัปเดตสถานะ",
     };
   }
 
@@ -542,6 +739,15 @@ export async function approvePartnerAction(
     };
   }
 
+  const authCheck = await requireAdminUser();
+  if (!authCheck.user) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: authCheck.errorMessage ?? "สิทธิ์ไม่เพียงพอ",
+    };
+  }
+
   const { error } = await supabase
     .from("listings")
     .update({
@@ -579,6 +785,15 @@ export async function toggleEmergencyAlertAction(
       ok: true,
       mode: "fallback",
       message: "ยังไม่ได้ตั้งค่า Supabase Service Role จึงบันทึกใน localStorage ชั่วคราว",
+    };
+  }
+
+  const authCheck = await requireAdminUser();
+  if (!authCheck.user) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: authCheck.errorMessage ?? "สิทธิ์ไม่เพียงพอ",
     };
   }
 
@@ -791,6 +1006,7 @@ export async function fetchLiveSupabaseStateAction(): Promise<
     const item = mapListingRowToItem(enrichedRow);
     pendingPartners.push({
       id: item.id,
+      ownerId: row.owner_id ?? null,
       name: item.name,
       categoryId: item.categoryId,
       mode: item.mode,
@@ -937,6 +1153,14 @@ export async function rejectPartnerAction(
   if (!supabase || !isUuid(listingId)) {
     return { ok: true, mode: "fallback", message: "ใช้ localStorage" };
   }
+  const authCheck = await requireAdminUser();
+  if (!authCheck.user) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: authCheck.errorMessage ?? "สิทธิ์ไม่เพียงพอ",
+    };
+  }
   const { error } = await supabase
     .from("listings")
     .update({ approval_status: "rejected" })
@@ -955,6 +1179,14 @@ export async function toggleReviewHiddenAction(
   const supabase = createAdminClient();
   if (!supabase || !isUuid(reviewId)) {
     return { ok: true, mode: "fallback", message: "ใช้ localStorage" };
+  }
+  const authCheck = await requireAdminUser();
+  if (!authCheck.user) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: authCheck.errorMessage ?? "สิทธิ์ไม่เพียงพอ",
+    };
   }
   const { error } = await supabase
     .from("reviews")
@@ -975,6 +1207,14 @@ export async function deleteReviewAction(
   if (!supabase || !isUuid(reviewId)) {
     return { ok: true, mode: "fallback", message: "ใช้ localStorage" };
   }
+  const authCheck = await requireAdminUser();
+  if (!authCheck.user) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: authCheck.errorMessage ?? "สิทธิ์ไม่เพียงพอ",
+    };
+  }
   const { error } = await supabase.from("reviews").delete().eq("id", reviewId);
   if (error) {
     return { ok: false, mode: "supabase", message: "ลบรีวิวไม่สำเร็จ" };
@@ -991,6 +1231,14 @@ export async function toggleCommentHiddenAction(
   const supabase = createAdminClient();
   if (!supabase || !isUuid(commentId)) {
     return { ok: true, mode: "fallback", message: "ใช้ localStorage" };
+  }
+  const authCheck = await requireAdminUser();
+  if (!authCheck.user) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: authCheck.errorMessage ?? "สิทธิ์ไม่เพียงพอ",
+    };
   }
   const { error } = await supabase
     .from("comments")
@@ -1010,6 +1258,14 @@ export async function deleteCommentAction(
   if (!supabase || !isUuid(commentId)) {
     return { ok: true, mode: "fallback", message: "ใช้ localStorage" };
   }
+  const authCheck = await requireAdminUser();
+  if (!authCheck.user) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: authCheck.errorMessage ?? "สิทธิ์ไม่เพียงพอ",
+    };
+  }
   const { error } = await supabase
     .from("comments")
     .delete()
@@ -1019,4 +1275,419 @@ export async function deleteCommentAction(
   }
   revalidatePath("/admin");
   return { ok: true, mode: "supabase", message: "ลบคำถามเรียบร้อยแล้ว" };
+}
+
+export interface AuthFormActionInput {
+  email: string;
+  password: string;
+  displayName?: string;
+  nextPath?: string | null;
+}
+
+export interface SignInResultData {
+  user: AuthUserInfo;
+  redirectTo: string;
+}
+
+export interface SignUpResultData {
+  user: AuthUserInfo | null;
+  needsEmailConfirm: boolean;
+  redirectTo: string | null;
+}
+
+export async function signInAction(
+  input: AuthFormActionInput
+): Promise<ActionResult<SignInResultData>> {
+  const cleanEmail = input.email.trim().toLowerCase();
+  const cleanPassword = input.password;
+
+  if (cleanEmail.length === 0 || !cleanEmail.includes("@")) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "กรุณากรอกอีเมลให้ถูกต้อง",
+    };
+  }
+  if (cleanPassword.length < 6) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร",
+    };
+  }
+
+  const supabase = await createClient();
+  if (!supabase) {
+    return {
+      ok: false,
+      mode: "fallback",
+      message: "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase Auth",
+    };
+  }
+
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: cleanEmail,
+    password: cleanPassword,
+  });
+
+  if (error || !data.user) {
+    let rawError = "Invalid login credentials";
+    if (error && error.message) {
+      rawError = error.message;
+    }
+    return {
+      ok: false,
+      mode: "supabase",
+      message: mapSupabaseAuthErrorToThai(rawError),
+    };
+  }
+
+  const adminClient = createAdminClient();
+  if (adminClient) {
+    await adminClient.from("profiles").upsert(
+      {
+        id: data.user.id,
+        email: cleanEmail,
+        role: "partner",
+      },
+      { onConflict: "id", ignoreDuplicates: true }
+    );
+  }
+
+  const role = await getUserRoleById(data.user.id);
+  let displayName: string | null = null;
+  const rawMeta = data.user.user_metadata;
+  if (
+    rawMeta &&
+    typeof rawMeta === "object" &&
+    typeof rawMeta.display_name === "string" &&
+    rawMeta.display_name.trim().length > 0
+  ) {
+    displayName = rawMeta.display_name.trim();
+  }
+
+  const authUser: AuthUserInfo = {
+    id: data.user.id,
+    email: cleanEmail,
+    role,
+    displayName,
+  };
+
+  let redirectTo = "/partner/dashboard";
+  if (role === "admin") {
+    redirectTo = "/admin";
+  }
+
+  const safeNext = sanitizeNextPath(input.nextPath);
+  if (safeNext) {
+    if (safeNext.startsWith("/admin") && role !== "admin") {
+      redirectTo = "/";
+    } else {
+      redirectTo = safeNext;
+    }
+  }
+
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "เข้าสู่ระบบเรียบร้อยแล้ว",
+    data: {
+      user: authUser,
+      redirectTo,
+    },
+  };
+}
+
+export async function signUpAction(
+  input: AuthFormActionInput
+): Promise<ActionResult<SignUpResultData>> {
+  const cleanEmail = input.email.trim().toLowerCase();
+  const cleanPassword = input.password;
+  let cleanDisplayName = "";
+  if (typeof input.displayName === "string") {
+    cleanDisplayName = input.displayName.trim();
+  }
+
+  if (cleanEmail.length === 0 || !cleanEmail.includes("@")) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "กรุณากรอกอีเมลให้ถูกต้อง",
+    };
+  }
+  if (cleanPassword.length < 6) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร",
+    };
+  }
+
+  const supabase = await createClient();
+  if (!supabase) {
+    return {
+      ok: false,
+      mode: "fallback",
+      message: "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase Auth",
+    };
+  }
+
+  let signUpPayload: {
+    email: string;
+    password: string;
+    options?: { data: { display_name: string } };
+  } = {
+    email: cleanEmail,
+    password: cleanPassword,
+  };
+  if (cleanDisplayName.length > 0) {
+    signUpPayload = {
+      email: cleanEmail,
+      password: cleanPassword,
+      options: {
+        data: {
+          display_name: cleanDisplayName,
+        },
+      },
+    };
+  }
+
+  const { data, error } = await supabase.auth.signUp(signUpPayload);
+
+  if (error) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: mapSupabaseAuthErrorToThai(error.message),
+    };
+  }
+
+  if (!data.user) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่สามารถสร้างบัญชีได้ กรุณาลองใหม่อีกครั้ง",
+    };
+  }
+
+  const adminClient = createAdminClient();
+  if (adminClient) {
+    await adminClient.from("profiles").upsert(
+      {
+        id: data.user.id,
+        email: cleanEmail,
+        role: "partner",
+      },
+      { onConflict: "id", ignoreDuplicates: true }
+    );
+  }
+
+  if (!data.session) {
+    return {
+      ok: true,
+      mode: "supabase",
+      message:
+        "สมัครบัญชีพาร์ทเนอร์เรียบร้อยแล้ว กรุณายืนยันอีเมลในกล่องข้อความก่อนเข้าสู่ระบบ",
+      data: {
+        user: null,
+        needsEmailConfirm: true,
+        redirectTo: null,
+      },
+    };
+  }
+
+  const role = await getUserRoleById(data.user.id);
+  let displayName: string | null = null;
+  const rawMeta = data.user.user_metadata;
+  if (
+    rawMeta &&
+    typeof rawMeta === "object" &&
+    typeof rawMeta.display_name === "string" &&
+    rawMeta.display_name.trim().length > 0
+  ) {
+    displayName = rawMeta.display_name.trim();
+  }
+
+  const authUser: AuthUserInfo = {
+    id: data.user.id,
+    email: cleanEmail,
+    role,
+    displayName,
+  };
+
+  let redirectTo = "/partner/register";
+  if (role === "admin") {
+    redirectTo = "/admin";
+  }
+
+  const safeNext = sanitizeNextPath(input.nextPath);
+  if (safeNext) {
+    if (safeNext.startsWith("/admin") && role !== "admin") {
+      redirectTo = "/";
+    } else {
+      redirectTo = safeNext;
+    }
+  }
+
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "สมัครบัญชีพาร์ทเนอร์และเข้าสู่ระบบเรียบร้อยแล้ว",
+    data: {
+      user: authUser,
+      needsEmailConfirm: false,
+      redirectTo,
+    },
+  };
+}
+
+export async function signOutAction(): Promise<ActionResult> {
+  const supabase = await createClient();
+  if (!supabase) {
+    return {
+      ok: true,
+      mode: "fallback",
+      message: "ออกจากระบบเรียบร้อยแล้ว",
+    };
+  }
+
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ไม่สามารถออกจากระบบได้ กรุณาลองใหม่อีกครั้ง",
+    };
+  }
+
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "ออกจากระบบเรียบร้อยแล้ว",
+  };
+}
+
+export interface UpdateUserProfileActionInput {
+  displayName: string;
+  nickname: string;
+  phone: string;
+  lineId: string;
+  avatarUrl: string | null;
+}
+
+export async function updateUserProfileAction(
+  input: UpdateUserProfileActionInput
+): Promise<ActionResult<{ user: AuthUserInfo }>> {
+  const supabase = await createClient();
+  if (!supabase) {
+    return {
+      ok: false,
+      mode: "fallback",
+      message: "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase Auth",
+    };
+  }
+
+  const currentUser = await getCurrentAuthUser();
+  if (!currentUser) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "กรุณาเข้าสู่ระบบก่อนแก้ไขข้อมูลโปรไฟล์",
+    };
+  }
+
+  const nextDisplayName = input.displayName.trim();
+  const nextNickname = input.nickname.trim();
+  const nextPhone = input.phone.trim();
+  const nextLineId = input.lineId.trim();
+  let nextAvatarUrl: string | null = null;
+  if (input.avatarUrl && input.avatarUrl.trim().length > 0) {
+    nextAvatarUrl = input.avatarUrl.trim();
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    data: {
+      display_name: nextDisplayName,
+      nickname: nextNickname,
+      phone: nextPhone,
+      line_id: nextLineId,
+      avatar_url: nextAvatarUrl,
+    },
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: mapSupabaseAuthErrorToThai(error.message),
+    };
+  }
+
+  const updatedUser: AuthUserInfo = {
+    ...currentUser,
+    displayName: nextDisplayName || null,
+    nickname: nextNickname || null,
+    phone: nextPhone || null,
+    lineId: nextLineId || null,
+    avatarUrl: nextAvatarUrl,
+  };
+
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "บันทึกข้อมูลโปรไฟล์เรียบร้อยแล้ว",
+    data: { user: updatedUser },
+  };
+}
+
+export async function updateUserPasswordAction(
+  newPassword: string
+): Promise<ActionResult> {
+  if (newPassword.length < 6) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร",
+    };
+  }
+
+  const supabase = await createClient();
+  if (!supabase) {
+    return {
+      ok: false,
+      mode: "fallback",
+      message: "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase Auth",
+    };
+  }
+
+  const currentUser = await getCurrentAuthUser();
+  if (!currentUser) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "กรุณาเข้าสู่ระบบก่อนเปลี่ยนรหัสผ่าน",
+    };
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: newPassword,
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: mapSupabaseAuthErrorToThai(error.message),
+    };
+  }
+
+  return {
+    ok: true,
+    mode: "supabase",
+    message: "เปลี่ยนรหัสผ่านเรียบร้อยแล้ว",
+  };
 }

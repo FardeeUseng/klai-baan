@@ -1,16 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Banknote,
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
-  Home,
   MapPin,
   Minus,
   Package,
@@ -19,10 +17,12 @@ import {
   ShoppingCart,
   Smartphone,
   Store,
+  X,
 } from "lucide-react";
 import { DELIVERY_SLOT_OPTIONS } from "@/data/mockData";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { getAreaById, validateThaiPhone } from "@/lib/format";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import type {
   DeliverySlotId,
   PaymentMethod,
@@ -45,7 +45,16 @@ function summarizeShortItemNames(names: string[]): string {
   return shortNames.join(", ");
 }
 
-export function MarketCheckoutScreen() {
+interface MarketCheckoutScreenProps {
+  variant?: "page" | "dialog";
+  onClose?: () => void;
+}
+
+export function MarketCheckoutScreen({
+  variant = "page",
+  onClose,
+}: MarketCheckoutScreenProps) {
+  const router = useRouter();
   const {
     areas,
     state,
@@ -54,6 +63,29 @@ export function MarketCheckoutScreen() {
     submitMarketOrder,
     showToast,
   } = useKlaiBaan();
+
+  const handleClose = useCallback(() => {
+    if (onClose) {
+      onClose();
+      return;
+    }
+    router.push("/?mode=market");
+  }, [onClose, router]);
+
+  useBodyScrollLock(true);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        handleClose();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [handleClose]);
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
@@ -317,96 +349,65 @@ export function MarketCheckoutScreen() {
     headerCartBadge = 0;
   }
 
+  let overlayClass =
+    "fixed inset-0 z-50 flex items-end justify-center overflow-hidden overscroll-contain bg-slate-900/55 backdrop-blur-[2px] md:items-center md:p-6";
+  if (variant === "page") {
+    overlayClass =
+      "fixed inset-0 z-50 flex items-end justify-center overflow-hidden overscroll-contain bg-[#faf9f6]/90 bg-[radial-gradient(circle_at_top,_rgba(249,115,22,0.08),_transparent_55%)] backdrop-blur-sm md:items-center md:p-6";
+  }
+
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-[#faf9f6]">
-      {/* Desktop & Tablet Header */}
-      <header className="sticky top-0 z-30 hidden h-[64px] border-b border-slate-200/80 bg-white md:block">
-        <div className="mx-auto flex h-full max-w-5xl items-center justify-between gap-4 px-5 lg:px-6">
-          <div className="flex min-w-0 items-center gap-4">
-            <Link href="/" className="flex shrink-0 items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0d9488] text-white shadow-sm">
-                <Home className="h-5 w-5" />
-              </span>
-              <span className="leading-tight">
-                <span className="block text-[16px] font-extrabold tracking-tight text-[#0d9488]">
-                  KlaiBaan
-                </span>
-                <span className="block text-[11px] font-medium text-slate-500">
-                  ใกล้บ้าน • ตลาดชุมชน
-                </span>
-              </span>
-            </Link>
-
-            <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-amber-200/90 bg-amber-50 px-3 text-xs font-semibold text-amber-900">
-              <MapPin className="h-3.5 w-3.5 text-[#f97316]" />
-              <span>อ.แว้ง, นราธิวาส</span>
-            </span>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-3">
-            <Link
-              href="/market/checkout"
-              aria-label="ตะกร้าสินค้า"
-              className="relative inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-700 transition hover:bg-orange-50 hover:text-[#f97316]"
-            >
-              <ShoppingCart className="h-4.5 w-4.5" />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="checkout-dialog-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          handleClose();
+        }
+      }}
+      className={overlayClass}
+    >
+      <div className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl border border-slate-200/80 bg-[#faf9f6] shadow-2xl md:max-h-[90vh] md:rounded-3xl">
+        {/* Dialog Header */}
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3.5 md:px-6 md:py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-[#f97316]">
+              <ShoppingCart className="h-5 w-5" />
               {headerCartBadge > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f97316] px-1 text-[10px] font-extrabold text-white shadow-sm">
+                <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f97316] px-1 text-[10px] font-extrabold text-white shadow-sm">
                   {headerCartBadge}
                 </span>
               )}
-            </Link>
-            <Link
-              href="/profile"
-              aria-label="โปรไฟล์สมาชิก"
-              className="h-9 w-9 overflow-hidden rounded-full border-2 border-[#ecfdf5] bg-teal-50 shadow-sm transition hover:border-[#0d9488]"
-            >
-              <img
-                src="/images/service-electrician.jpg"
-                alt="ผู้ใช้งาน"
-                className="h-full w-full object-cover object-top"
-              />
-            </Link>
+            </span>
+            <div className="min-w-0">
+              <h1
+                id="checkout-dialog-title"
+                className="truncate text-[16px] font-extrabold leading-tight text-slate-900 md:text-[18px]"
+              >
+                สั่งซื้อสินค้าตลาดชุมชน
+              </h1>
+              <p className="mt-0.5 truncate text-[12px] font-medium text-slate-500">
+                ร้าน{primaryShop.name} ({primaryShop.areaShortName}) • ส่งฟรีใน อ.แว้ง
+              </p>
+            </div>
           </div>
-        </div>
-      </header>
 
-      {/* Mobile Back Header */}
-      <header className="sticky top-0 z-30 flex w-full items-center gap-2 border-b border-slate-100 bg-white px-3 py-3 md:hidden">
-        <Link
-          href="/?mode=market"
-          aria-label="กลับตลาดชุมชน"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="min-w-0 flex-1 truncate text-[16px] font-extrabold text-slate-900">
-          สั่งซื้อสินค้า
-        </h1>
-      </header>
-
-      {/* Main Content */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-3 md:px-6 md:pt-5 lg:pb-12">
-        {/* Desktop Breadcrumb */}
-        <nav
-          aria-label="breadcrumb"
-          className="mb-4 hidden items-center gap-1.5 text-xs font-medium text-slate-500 md:flex"
-        >
-          <Link href="/?mode=market" className="hover:text-[#0d9488]">
-            ตลาดชุมชน
-          </Link>
-          <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-          <Link
-            href={`/market/${primaryShop.listingId}`}
-            className="hover:text-[#0d9488]"
+          <button
+            type="button"
+            onClick={() => {
+              handleClose();
+            }}
+            aria-label="ปิดหน้าต่างสั่งซื้อ"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 hover:text-slate-900"
           >
-            {primaryShop.name}
-          </Link>
-          <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-          <span className="font-bold text-slate-800">สั่งซื้อสินค้า</span>
-        </nav>
+            <X className="h-5 w-5" />
+          </button>
+        </header>
 
-        {/* Order Confirmation State */}
+        {/* Scrollable Dialog Body */}
+        <div className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 py-4 [-webkit-overflow-scrolling:touch] md:px-6 md:py-5">
+          {/* Order Confirmation State */}
         {confirmedOrder && (
           <section className="mx-auto max-w-xl rounded-3xl border border-emerald-100 bg-white p-6 text-center shadow-sm md:p-8">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#ecfdf5] text-[#0d9488]">
@@ -472,17 +473,25 @@ export function MarketCheckoutScreen() {
             <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
               <Link
                 href="/admin"
+                onClick={() => {
+                  if (onClose) {
+                    onClose();
+                  }
+                }}
                 className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0d9488] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f766e]"
               >
                 <ShieldCheck className="h-4 w-4" />
                 <span>ดูสรุปรอบส่ง (แอดมิน)</span>
               </Link>
-              <Link
-                href="/"
+              <button
+                type="button"
+                onClick={() => {
+                  handleClose();
+                }}
                 className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
               >
-                กลับหน้าแรก
-              </Link>
+                ปิดหน้าต่าง
+              </button>
             </div>
           </section>
         )}
@@ -510,12 +519,15 @@ export function MarketCheckoutScreen() {
                 <Package className="h-4 w-4" />
                 <span>โหลดรายการตัวอย่าง</span>
               </button>
-              <Link
-                href="/?mode=market"
+              <button
+                type="button"
+                onClick={() => {
+                  handleClose();
+                }}
                 className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
               >
                 กลับตลาดชุมชน
-              </Link>
+              </button>
             </div>
           </section>
         )}
@@ -976,7 +988,7 @@ export function MarketCheckoutScreen() {
             </div>
 
             {/* Right Column (col-span-4): Sticky Order Summary (Desktop lg+) */}
-            <aside className="hidden lg:sticky lg:top-[84px] lg:col-span-4 lg:block">
+            <aside className="hidden lg:sticky lg:top-0 lg:col-span-4 lg:block">
               <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
                 <h2 className="text-[16px] font-extrabold text-slate-900">
                   สรุปคำสั่งซื้อ
@@ -1049,30 +1061,31 @@ export function MarketCheckoutScreen() {
             </section>
           </form>
         )}
-      </main>
-
-      {/* Mobile Sticky Bottom Checkout Bar (< md) */}
-      {!confirmedOrder && cartItems.length > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] md:hidden">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className="text-[13px] font-semibold text-slate-600">
-                ยอดรวม:{" "}
-              </span>
-              <span className="text-[17px] font-extrabold text-slate-900">
-                {formattedSubtotal}.-
-              </span>
-            </div>
-            <button
-              type="submit"
-              form="market-checkout-form"
-              className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#f97316] px-5 text-[14px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98]"
-            >
-              ยืนยันสั่งซื้อ
-            </button>
-          </div>
         </div>
-      )}
+
+        {/* Mobile Sticky Bottom Checkout Bar (< md) */}
+        {!confirmedOrder && cartItems.length > 0 && (
+          <div className="shrink-0 border-t border-slate-200 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] md:hidden">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-[13px] font-semibold text-slate-600">
+                  ยอดรวม:{" "}
+                </span>
+                <span className="text-[17px] font-extrabold text-slate-900">
+                  {formattedSubtotal}.-
+                </span>
+              </div>
+              <button
+                type="submit"
+                form="market-checkout-form"
+                className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#f97316] px-5 text-[14px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98]"
+              >
+                ยืนยันสั่งซื้อ
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

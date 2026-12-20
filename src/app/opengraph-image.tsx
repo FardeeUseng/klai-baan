@@ -1,4 +1,8 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { ImageResponse } from "next/og";
+
+export const runtime = "nodejs";
 
 export const alt = "ใกล้บ้าน (KlaiBaan) | รวมช่างชุมชนและตลาดของกินใกล้คุณ";
 
@@ -51,9 +55,20 @@ async function fetchPromptFont(weight: 400 | 700): Promise<LoadedFont | null> {
   }
 }
 
+async function loadBrandLogoDataUrl(): Promise<string | null> {
+  try {
+    const logoPath = path.join(process.cwd(), "public/images/klaibaan-logo.png");
+    const buffer = await readFile(logoPath);
+    return `data:image/png;base64,${buffer.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 export default async function OpenGraphImage() {
   const regularFont = await fetchPromptFont(400);
   const boldFont = await fetchPromptFont(700);
+  const logoDataUrl = await loadBrandLogoDataUrl();
   const fonts: LoadedFont[] = [];
   if (regularFont) {
     fonts.push(regularFont);
@@ -113,30 +128,46 @@ export default async function OpenGraphImage() {
                 gap: "18px",
               }}
             >
-              <div
-                style={{
-                  width: "68px",
-                  height: "68px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: "20px",
-                  background: "linear-gradient(135deg, #0d9488 0%, #0f766e 100%)",
-                }}
-              >
-                <svg
-                  width="38"
-                  height="38"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
+              {logoDataUrl && (
+                <img
+                  src={logoDataUrl}
+                  alt="โลโก้ใกล้บ้าน อ.แว้ง"
+                  width={84}
+                  height={84}
+                  style={{
+                    width: "84px",
+                    height: "84px",
+                    borderRadius: "20px",
+                    objectFit: "contain",
+                  }}
+                />
+              )}
+              {!logoDataUrl && (
+                <div
+                  style={{
+                    width: "68px",
+                    height: "68px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: "20px",
+                    background: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)",
+                  }}
                 >
-                  <path
-                    d="M3 10.5L12 3L21 10.5V20C21 20.55 20.55 21 20 21H15V14.5H9V21H4C3.45 21 3 20.55 3 20V10.5Z"
-                    fill="#ffffff"
-                  />
-                </svg>
-              </div>
+                  <svg
+                    width="38"
+                    height="38"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M3 10.5L12 3L21 10.5V20C21 20.55 20.55 21 20 21H15V14.5H9V21H4C3.45 21 3 20.55 3 20V10.5Z"
+                      fill="#ffffff"
+                    />
+                  </svg>
+                </div>
+              )}
               <div
                 style={{
                   display: "flex",

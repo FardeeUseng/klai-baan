@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bell, Home, Store, User, Wrench } from "lucide-react";
+import { Bell, Home, LogIn, Store, User, Wrench } from "lucide-react";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { buildHomeUrl, parseFeedModeParam } from "@/lib/queryParams";
 import type { FeedMode } from "@/types/klaibaan";
@@ -11,7 +11,7 @@ export function BottomNav() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { setActiveMode, setSelectedCategory, unreadNotificationCount } =
+  const { authUser, setActiveMode, setSelectedCategory, unreadNotificationCount } =
     useKlaiBaan();
 
   if (
@@ -68,12 +68,17 @@ export function BottomNav() {
     marketLabelClass = "text-[#f97316]";
   }
 
+  let gridColsClass = "grid grid-cols-4 px-1 pb-2 pt-1.5";
+  if (authUser) {
+    gridColsClass = "grid grid-cols-5 px-1 pb-2 pt-1.5";
+  }
+
   return (
     <nav
       aria-label="เมนูหลัก"
       className="sticky bottom-0 z-30 border-t border-slate-200/80 bg-white/95 backdrop-blur-md"
     >
-      <div className="grid grid-cols-5 px-1 pb-2 pt-1.5">
+      <div className={gridColsClass}>
         <button
           type="button"
           onClick={() => {
@@ -122,40 +127,54 @@ export function BottomNav() {
           <span>หาช่าง</span>
         </button>
 
-        <Link
-          href="/notifications"
-          className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] transition ${getTabClass(isNotifActive)}`}
-        >
-          {isNotifActive && (
-            <span className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#0d9488]" />
-          )}
-          <span className="relative inline-flex">
-            <Bell
-              className="h-5 w-5"
-              strokeWidth={getStrokeWidth(isNotifActive)}
-            />
-            {unreadNotificationCount > 0 && (
-              <span className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-                {unreadNotificationCount}
-              </span>
-            )}
-          </span>
-          <span>แจ้งเตือน</span>
-        </Link>
+        {!authUser && (
+          <Link
+            href="/login"
+            className="relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-semibold text-[#0d9488] transition hover:text-[#0f766e]"
+          >
+            <LogIn className="h-5 w-5" strokeWidth={2.1} />
+            <span>เข้าสู่ระบบ</span>
+          </Link>
+        )}
 
-        <Link
-          href="/profile"
-          className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] transition ${getTabClass(isProfileActive)}`}
-        >
-          {isProfileActive && (
-            <span className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#0d9488]" />
-          )}
-          <User
-            className="h-5 w-5"
-            strokeWidth={getStrokeWidth(isProfileActive)}
-          />
-          <span>โปรไฟล์</span>
-        </Link>
+        {authUser && (
+          <>
+            <Link
+              href="/notifications"
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] transition ${getTabClass(isNotifActive)}`}
+            >
+              {isNotifActive && (
+                <span className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#0d9488]" />
+              )}
+              <span className="relative inline-flex">
+                <Bell
+                  className="h-5 w-5"
+                  strokeWidth={getStrokeWidth(isNotifActive)}
+                />
+                {unreadNotificationCount > 0 && (
+                  <span className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                    {unreadNotificationCount}
+                  </span>
+                )}
+              </span>
+              <span>แจ้งเตือน</span>
+            </Link>
+
+            <Link
+              href="/profile"
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] transition ${getTabClass(isProfileActive)}`}
+            >
+              {isProfileActive && (
+                <span className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#0d9488]" />
+              )}
+              <User
+                className="h-5 w-5"
+                strokeWidth={getStrokeWidth(isProfileActive)}
+              />
+              <span>โปรไฟล์</span>
+            </Link>
+          </>
+        )}
       </div>
     </nav>
   );

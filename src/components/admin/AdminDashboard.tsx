@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -11,6 +12,7 @@ import {
   Eye,
   EyeOff,
   LayoutDashboard,
+  LogOut,
   Megaphone,
   MessageSquareWarning,
   Package,
@@ -26,13 +28,16 @@ import {
 } from "lucide-react";
 import { BASE_ONLINE_PROVIDERS_OFFSET } from "@/data/mockData";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import { Sparkline } from "@/components/ui/Sparkline";
+import { getRoleDisplayLabel } from "@/lib/auth";
 import {
   buildBatchDeliveryCopyText,
   formatThaiTimeLabel,
   getAreaById,
   getCategoryById,
 } from "@/lib/format";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import type {
   AlertSeverity,
   BatchDeliveryGroup,
@@ -54,8 +59,11 @@ const ALERT_PRESETS = [
 ];
 
 export function AdminDashboard() {
+  const router = useRouter();
   const {
     dataSource,
+    authUser,
+    signOut,
     state,
     listings,
     reviews,
@@ -89,6 +97,8 @@ export function AdminDashboard() {
   const [moderationTab, setModerationTab] = useState<"reviews" | "qa">(
     "reviews"
   );
+
+  useBodyScrollLock(Boolean(inspectPartner || activeBatchModal));
 
   useEffect(() => {
     setAlertDraft(state.emergencyAlert.message);
@@ -294,9 +304,11 @@ export function AdminDashboard() {
         className="hidden w-[256px] shrink-0 flex-col border-r border-teal-900/20 bg-teal-800 text-white lg:sticky lg:top-0 lg:flex lg:h-screen"
       >
         <div className="flex items-center gap-3 border-b border-teal-700/80 px-5 py-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/20 text-emerald-200 ring-1 ring-emerald-300/30">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
+          <img
+            src="/images/klaibaan-logo.png"
+            alt="โลโก้ใกล้บ้าน อ.แว้ง"
+            className="h-10 w-10 shrink-0 object-contain drop-shadow-sm"
+          />
           <div className="min-w-0">
             <p className="truncate text-[15px] font-extrabold leading-tight">
               ระบบจัดการแอดมิน
@@ -343,20 +355,55 @@ export function AdminDashboard() {
 
         <div className="space-y-2 border-t border-teal-700/80 p-4">
           <div className="flex items-center gap-2.5 rounded-xl bg-teal-900/40 p-2.5">
-            <img
-              src="/images/service-electrician.jpg"
+            <DefaultAvatar
+              src={authUser?.avatarUrl}
               alt="แอดมินชุมชน"
-              className="h-9 w-9 rounded-full border-2 border-emerald-300/60 object-cover object-top"
+              className="h-9 w-9 border-2 border-emerald-300/60"
+              iconClassName="h-4 w-4"
             />
             <div className="min-w-0">
               <p className="truncate text-xs font-bold text-white">
-                แอดมินชุมชน
+                {(() => {
+                  if (
+                    authUser &&
+                    authUser.displayName &&
+                    authUser.displayName.trim().length > 0
+                  ) {
+                    return authUser.displayName.trim();
+                  }
+                  if (authUser && authUser.email.length > 0) {
+                    return authUser.email;
+                  }
+                  return "แอดมินชุมชน";
+                })()}
               </p>
               <p className="truncate text-[10.5px] text-emerald-200">
-                • ประจำ อ.แว้ง จ.นราธิวาส
+                • {(() => {
+                  if (authUser) {
+                    return getRoleDisplayLabel(authUser.role);
+                  }
+                  return "ผู้ดูแลระบบ";
+                })()} ประจำ อ.แว้ง
               </p>
             </div>
           </div>
+
+          {authUser && (
+            <button
+              type="button"
+              onClick={async () => {
+                const ok = await signOut();
+                if (ok) {
+                  router.push("/login");
+                  router.refresh();
+                }
+              }}
+              className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-rose-500/20 px-3 text-xs font-bold text-rose-100 ring-1 ring-rose-300/30 transition hover:bg-rose-500/35"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>ออกจากระบบ</span>
+            </button>
+          )}
 
           <Link
             href="/"
@@ -400,13 +447,12 @@ export function AdminDashboard() {
               </div>
             </div>
 
-            <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border-2 border-white/80">
-              <img
-                src="/images/service-electrician.jpg"
-                alt="แอดมินชุมชน"
-                className="h-full w-full object-cover object-top"
-              />
-            </div>
+            <DefaultAvatar
+              src={authUser?.avatarUrl}
+              alt="แอดมินชุมชน"
+              className="h-8 w-8 border-2 border-white/80"
+              iconClassName="h-4 w-4"
+            />
           </div>
 
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pb-2.5">
@@ -1065,9 +1111,9 @@ export function AdminDashboard() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden overscroll-contain bg-black/60 p-4"
         >
-          <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+          <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <h3 className="text-sm font-extrabold text-slate-900">
                 ตรวจสอบข้อมูลผู้สมัครใหม่
@@ -1084,7 +1130,7 @@ export function AdminDashboard() {
               </button>
             </div>
 
-            <div className="space-y-3 p-4 text-xs">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-xs [-webkit-overflow-scrolling:touch]">
               <div className="flex items-center gap-3">
                 <img
                   src={inspectPartner.avatarUrl}
@@ -1192,7 +1238,7 @@ export function AdminDashboard() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden overscroll-contain bg-black/60 p-4"
         >
           <div className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
@@ -1218,7 +1264,7 @@ export function AdminDashboard() {
               </button>
             </div>
 
-            <div className="grid flex-1 grid-cols-1 gap-2 overflow-y-auto p-4 sm:grid-cols-2">
+            <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto overscroll-contain p-4 [-webkit-overflow-scrolling:touch] sm:grid-cols-2">
               {activeBatchModal.orders.map((order, index) => {
                 let paymentBadgeClass =
                   "shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800";

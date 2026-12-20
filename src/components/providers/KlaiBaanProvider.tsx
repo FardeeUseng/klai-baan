@@ -16,6 +16,7 @@ import {
   fetchLiveSupabaseStateAction,
   registerPartnerAction,
   rejectPartnerAction,
+  signOutAction,
   submitCommentAction,
   submitReviewAction,
   toggleAvailabilityAction,
@@ -25,6 +26,7 @@ import {
 } from "@/app/actions/klaibaan";
 import type { LiveSupabaseSnapshot } from "@/app/actions/klaibaan";
 import { AREAS, INITIAL_CART_ITEMS } from "@/data/mockData";
+import type { AuthUserInfo } from "@/lib/auth";
 import type { CommunityAnnouncementItem } from "@/lib/supabase/types";
 import {
   formatCurrentClockLabel,
@@ -88,6 +90,8 @@ interface SubmitPartnerInput {
   startingPrice: number;
   priceUnitLabel: string;
   deliverySlot?: string;
+  avatarUrl?: string | null;
+  coverUrl?: string | null;
   samplePhotos?: string[];
   note: string;
 }
@@ -103,9 +107,143 @@ interface SubmitMarketOrderInput {
   note: string;
 }
 
+function dataUrlToFile(dataUrl: string, fileNameBase: string): File | null {
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) {
+    return null;
+  }
+  const mimeType = match[1];
+  const base64Payload = match[2];
+  let binary = "";
+  try {
+    binary = window.atob(base64Payload);
+  } catch {
+    return null;
+  }
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  let ext = "jpg";
+  if (mimeType === "image/png") {
+    ext = "png";
+  } else if (mimeType === "image/webp") {
+    ext = "webp";
+  }
+  return new File([bytes], `${fileNameBase}.${ext}`, { type: mimeType });
+}
+
+async function uploadMediaIfDataUrl(
+  rawUrl: string | null | undefined,
+  slot: "avatar" | "cover" | "gallery",
+  fileNameBase: string
+): Promise<{ ok: boolean; url: string | null; message: string }> {
+  if (!rawUrl || rawUrl.trim().length === 0) {
+    return { ok: true, url: null, message: "" };
+  }
+  const trimmed = rawUrl.trim();
+  if (!trimmed.startsWith("data:")) {
+    return { ok: true, url: trimmed, message: "" };
+  }
+  const file = dataUrlToFile(trimmed, fileNameBase);
+  if (!file) {
+    return {
+      ok: false,
+      url: null,
+      message: "ไม่สามารถแปลงไฟล์รูปภาพเพื่ออัปโหลดได้",
+    };
+  }
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("slot", slot);
+
+  let response: Response;
+  try {
+    response = await fetch("/api/uploads/partner-media", {
+      method: "POST",
+      body: formData,
+    });
+  } catch {
+    return {
+      ok: false,
+      url: null,
+      message: "เชื่อมต่อระบบอัปโหลดรูปภาพไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+    };
+  }
+
+  let payload: { ok?: boolean; mode?: string; url?: string | null; message?: string } = {};
+  try {
+    payload = (await response.json()) as {
+      ok?: boolean;
+      mode?: string;
+      url?: string | null;
+      message?: string;
+    };
+  } catch {
+    return {
+      ok: false,
+      url: null,
+      message: "อัปโหลดรูปภาพไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+    };
+  }
+
+  if (!response.ok || !payload.ok) {
+    let errText = "อัปโหลดรูปภาพไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
+    if (typeof payload.message === "string" && payload.message.length > 0) {
+      errText = payload.message;
+    }
+    return { ok: false, url: null, message: errText };
+  }
+
+  if (payload.mode === "fallback" || !payload.url) {
+    return { ok: true, url: trimmed, message: "" };
+  }
+  return { ok: true, url: payload.url, message: "" };
+}
+
+export type ToastVariant = "success" | "warning" | "error";
+
+function inferToastVariant(message: string): ToastVariant {
+  const errorPatterns = [
+    "เกิดข้อผิดพลาด",
+    "ไม่สามารถ",
+    "ไม่สำเร็จ",
+    "สิทธิ์ไม่เพียงพอ",
+  ];
+  for (const pattern of errorPatterns) {
+    if (message.includes(pattern)) {
+      return "error";
+    }
+  }
+
+  const warningPatterns = [
+    "กรุณา",
+    "รองรับเฉพาะ",
+    "สูงสุด",
+    "ไม่ถูกต้อง",
+    "ติดต่อแอดมิน",
+    "ไม่พบ",
+    "อย่างน้อย",
+    "ต้องมี",
+    "ไม่ตรงกัน",
+    "โปรด",
+    "เกิน",
+  ];
+  for (const pattern of warningPatterns) {
+    if (message.includes(pattern)) {
+      return "warning";
+    }
+  }
+
+  return "success";
+}
+
 interface KlaiBaanContextValue {
   isHydrated: boolean;
   dataSource: "supabase" | "local";
+  authUser: AuthUserInfo | null;
+  setAuthUser: (user: AuthUserInfo | null) => void;
+  signOut: () => Promise<boolean>;
   areas: AreaOption[];
   communityNews: CommunityAnnouncementItem[];
   refreshFromSupabase: () => Promise<void>;
@@ -121,8 +259,12 @@ interface KlaiBaanContextValue {
   selectedCategory: CategoryId | null;
   onlyAvailable: boolean;
   toastMessage: string | null;
+  toastVariant: ToastVariant;
   clearToast: () => void;
-  showToast: (message: string) => void;
+  showToast: (message: string, variant?: ToastVariant) => void;
+  isCheckoutOpen: boolean;
+  openCheckout: () => void;
+  closeCheckout: () => void;
   setSearchQuery: (query: string) => void;
   setSelectedCategory: (categoryId: CategoryId | null) => void;
   setOnlyAvailable: (enabled: boolean) => void;
@@ -144,7 +286,9 @@ interface KlaiBaanContextValue {
   updateEmergencyAlert: (message: string, severity: AlertSeverity) => void;
   approvePartner: (partnerId: string) => void;
   rejectPartner: (partnerId: string) => void;
-  submitPartnerApplication: (input: SubmitPartnerInput) => void;
+  submitPartnerApplication: (
+    input: SubmitPartnerInput
+  ) => Promise<{ ok: boolean; message: string }>;
   toggleBannerActive: (bannerId: string) => void;
   updateBannerWeight: (bannerId: string, weight: number) => void;
   toggleReviewHidden: (reviewId: string) => void;
@@ -256,9 +400,11 @@ function remapCartItemsToLiveMarket(
 export function KlaiBaanProvider({
   children,
   initialSupabaseSnapshot = null,
+  initialAuthUser = null,
 }: {
   children: React.ReactNode;
   initialSupabaseSnapshot?: LiveSupabaseSnapshot | null;
+  initialAuthUser?: AuthUserInfo | null;
 }) {
   const [state, setState] = useState<PersistedAppState>(() => {
     const initial = createDefaultPersistedState();
@@ -284,7 +430,22 @@ export function KlaiBaanProvider({
     return "local";
   });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastVariant, setToastVariant] = useState<ToastVariant>("success");
+  const [authUser, setAuthUser] = useState<AuthUserInfo | null>(initialAuthUser);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    setAuthUser(initialAuthUser);
+  }, [initialAuthUser]);
+
+  const openCheckout = useCallback(() => {
+    setIsCheckoutOpen(true);
+  }, []);
+
+  const closeCheckout = useCallback(() => {
+    setIsCheckoutOpen(false);
+  }, []);
 
   let activeEmergency = state.emergencyAlert;
   if (liveSnapshot) {
@@ -355,9 +516,30 @@ export function KlaiBaanProvider({
     };
   }, [toastMessage]);
 
-  const showToast = useCallback((message: string) => {
+  const showToast = useCallback((message: string, variant?: ToastVariant) => {
+    let resolvedVariant: ToastVariant = inferToastVariant(message);
+    if (variant) {
+      resolvedVariant = variant;
+    }
+    setToastVariant(resolvedVariant);
     setToastMessage(message);
   }, []);
+
+  const signOut = useCallback(async (): Promise<boolean> => {
+    try {
+      const result = await signOutAction();
+      if (!result.ok) {
+        showToast(result.message, "error");
+        return false;
+      }
+      setAuthUser(null);
+      showToast("ออกจากระบบเรียบร้อยแล้ว", "success");
+      return true;
+    } catch {
+      showToast("ไม่สามารถออกจากระบบได้ กรุณาลองใหม่อีกครั้ง", "error");
+      return false;
+    }
+  }, [showToast]);
 
   const clearToast = useCallback(() => {
     setToastMessage(null);
@@ -849,7 +1031,9 @@ export function KlaiBaanProvider({
   );
 
   const submitPartnerApplication = useCallback(
-    (input: SubmitPartnerInput) => {
+    async (
+      input: SubmitPartnerInput
+    ): Promise<{ ok: boolean; message: string }> => {
       const category = getCategoryById(input.categoryId);
       const images = getDefaultImagesForCategory(input.categoryId);
       let avatarUrl = images.avatarUrl;
@@ -861,6 +1045,12 @@ export function KlaiBaanProvider({
         } else {
           coverUrl = input.samplePhotos[0];
         }
+      }
+      if (input.avatarUrl && input.avatarUrl.trim().length > 0) {
+        avatarUrl = input.avatarUrl.trim();
+      }
+      if (input.coverUrl && input.coverUrl.trim().length > 0) {
+        coverUrl = input.coverUrl.trim();
       }
 
       let resolvedPriceUnit = input.priceUnitLabel.trim();
@@ -876,14 +1066,20 @@ export function KlaiBaanProvider({
         resolvedNote = `${resolvedNote} (รอบจัดส่ง: ${input.deliverySlot.trim()})`;
       }
 
+      let ownerId: string | null = null;
+      if (authUser) {
+        ownerId = authUser.id;
+      }
+
       const newPartner: PendingPartner = {
         id: `pending-user-${Date.now()}`,
+        ownerId,
         name: input.name.trim(),
         categoryId: input.categoryId,
         mode: category.mode,
         areaId: input.areaId,
         phone: input.phone.trim(),
-        lineId: input.lineId.trim() || "@banraohub",
+        lineId: input.lineId.trim() || "@klaibaan",
         startingPrice: Math.max(0, input.startingPrice),
         priceUnitLabel: resolvedPriceUnit,
         deliverySlot: input.deliverySlot,
@@ -901,26 +1097,119 @@ export function KlaiBaanProvider({
           pendingPartners: [newPartner, ...prev.pendingPartners],
         };
       });
-      void registerPartnerAction({
-        name: input.name.trim(),
-        mode: category.mode,
-        categoryId: input.categoryId,
-        subDistrictId: input.areaId,
-        phone: input.phone.trim(),
-        lineId: input.lineId.trim(),
-        startingPrice: Math.max(0, input.startingPrice),
-        priceUnitLabel: resolvedPriceUnit,
-        deliverySlot: input.deliverySlot,
-        note: resolvedNote,
-        photoDataUrls: input.samplePhotos,
-      }).then((res) => {
-        if (res.mode === "supabase") {
-          void refreshFromSupabase();
+
+      let res: { ok: boolean; mode: "supabase" | "fallback"; message: string };
+      try {
+        const avatarUpload = await uploadMediaIfDataUrl(
+          input.avatarUrl,
+          "avatar",
+          "partner-avatar"
+        );
+        if (!avatarUpload.ok) {
+          setState((prev) => {
+            return {
+              ...prev,
+              pendingPartners: prev.pendingPartners.filter((item) => {
+                return item.id !== newPartner.id;
+              }),
+            };
+          });
+          showToast(avatarUpload.message, "error");
+          return { ok: false, message: avatarUpload.message };
         }
-      });
+
+        const coverUpload = await uploadMediaIfDataUrl(
+          input.coverUrl,
+          "cover",
+          "partner-cover"
+        );
+        if (!coverUpload.ok) {
+          setState((prev) => {
+            return {
+              ...prev,
+              pendingPartners: prev.pendingPartners.filter((item) => {
+                return item.id !== newPartner.id;
+              }),
+            };
+          });
+          showToast(coverUpload.message, "error");
+          return { ok: false, message: coverUpload.message };
+        }
+
+        const uploadedGalleryUrls: string[] = [];
+        const rawGallery = input.samplePhotos ?? [];
+        for (let index = 0; index < rawGallery.length; index += 1) {
+          const itemUpload = await uploadMediaIfDataUrl(
+            rawGallery[index],
+            "gallery",
+            `partner-gallery-${index}`
+          );
+          if (!itemUpload.ok) {
+            setState((prev) => {
+              return {
+                ...prev,
+                pendingPartners: prev.pendingPartners.filter((item) => {
+                  return item.id !== newPartner.id;
+                }),
+              };
+            });
+            showToast(itemUpload.message, "error");
+            return { ok: false, message: itemUpload.message };
+          }
+          if (itemUpload.url) {
+            uploadedGalleryUrls.push(itemUpload.url);
+          }
+        }
+
+        res = await registerPartnerAction({
+          name: input.name.trim(),
+          mode: category.mode,
+          categoryId: input.categoryId,
+          subDistrictId: input.areaId,
+          phone: input.phone.trim(),
+          lineId: input.lineId.trim(),
+          startingPrice: Math.max(0, input.startingPrice),
+          priceUnitLabel: resolvedPriceUnit,
+          deliverySlot: input.deliverySlot,
+          note: resolvedNote,
+          avatarDataUrl: avatarUpload.url,
+          coverDataUrl: coverUpload.url,
+          photoDataUrls: uploadedGalleryUrls,
+        });
+      } catch {
+        setState((prev) => {
+          return {
+            ...prev,
+            pendingPartners: prev.pendingPartners.filter((item) => {
+              return item.id !== newPartner.id;
+            }),
+          };
+        });
+        const errMsg = "เกิดข้อผิดพลาดในการส่งคำขอ กรุณาลองใหม่อีกครั้ง";
+        showToast(errMsg, "error");
+        return { ok: false, message: errMsg };
+      }
+
+      if (!res.ok) {
+        setState((prev) => {
+          return {
+            ...prev,
+            pendingPartners: prev.pendingPartners.filter((item) => {
+              return item.id !== newPartner.id;
+            }),
+          };
+        });
+        showToast(res.message, "error");
+        return { ok: false, message: res.message };
+      }
+
+      if (res.mode === "supabase") {
+        void refreshFromSupabase();
+      }
       showToast("ส่งคำขอสมัครเรียบร้อย รอแอดมินอนุมัติครับ");
+      return { ok: true, message: res.message };
     },
-    [refreshFromSupabase, showToast]
+    [authUser, refreshFromSupabase, showToast]
   );
 
   const toggleBannerActive = useCallback(
@@ -1422,6 +1711,9 @@ export function KlaiBaanProvider({
     return {
       isHydrated,
       dataSource,
+      authUser,
+      setAuthUser,
+      signOut,
       areas,
       communityNews,
       refreshFromSupabase,
@@ -1437,8 +1729,12 @@ export function KlaiBaanProvider({
       selectedCategory,
       onlyAvailable,
       toastMessage,
+      toastVariant,
       clearToast,
       showToast,
+      isCheckoutOpen,
+      openCheckout,
+      closeCheckout,
       setSearchQuery,
       setSelectedCategory,
       setOnlyAvailable,
@@ -1476,6 +1772,8 @@ export function KlaiBaanProvider({
   }, [
     isHydrated,
     dataSource,
+    authUser,
+    signOut,
     areas,
     communityNews,
     refreshFromSupabase,
@@ -1491,8 +1789,12 @@ export function KlaiBaanProvider({
     selectedCategory,
     onlyAvailable,
     toastMessage,
+    toastVariant,
     clearToast,
     showToast,
+    isCheckoutOpen,
+    openCheckout,
+    closeCheckout,
     clearFeedFilters,
     setSelectedArea,
     setActiveMode,

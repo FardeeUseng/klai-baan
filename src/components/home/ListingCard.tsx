@@ -51,7 +51,7 @@ export function ListingCard({
     matchReason,
   } = ranked;
 
-  const { addListingToCart } = useKlaiBaan();
+  const { addListingToCart, openCheckout } = useKlaiBaan();
   const area = getAreaById(listing.areaId);
   const isMarket = listing.mode === "market";
   let detailHref = `/service/${listing.id}`;
@@ -173,17 +173,18 @@ export function ListingCard({
 
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             {isMarket && (
-              <Link
-                href="/market/checkout"
+              <button
+                type="button"
                 onClick={() => {
                   onCardClick();
                   addListingToCart(listing);
+                  openCheckout();
                 }}
                 className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#f97316] px-3 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98]"
               >
                 <ShoppingCart className="h-4 w-4" />
                 <span>สั่งซื้อ</span>
-              </Link>
+              </button>
             )}
             {!isMarket && (
               <a
@@ -292,17 +293,18 @@ export function ListingCard({
 
           <div className="mt-2 grid grid-cols-2 gap-1.5">
             {isMarket && (
-              <Link
-                href="/market/checkout"
+              <button
+                type="button"
                 onClick={() => {
                   onCardClick();
                   addListingToCart(listing);
+                  openCheckout();
                 }}
                 className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-xl bg-[#f97316] px-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98]"
               >
                 <ShoppingCart className="h-3.5 w-3.5" />
                 <span>สั่งซื้อ</span>
-              </Link>
+              </button>
             )}
             {!isMarket && (
               <a
