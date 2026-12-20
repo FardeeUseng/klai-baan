@@ -6,8 +6,8 @@ import {
 } from "@/data/mockData";
 import type { PersistedAppState } from "@/types/klaibaan";
 
-export const STORAGE_KEY = "klaibaan_mvp_state_v4";
-export const CURRENT_SCHEMA_VERSION = 4;
+export const STORAGE_KEY = "klaibaan_mvp_state_v5";
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export function createDefaultPersistedState(): PersistedAppState {
   return {

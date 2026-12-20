@@ -4,11 +4,12 @@ export type FeedMode = "all" | ListingMode;
 
 export type SubDistrictId =
   | "all"
-  | "banrai"
-  | "nongna"
-  | "huaihaeng"
-  | "khokkwai"
-  | "wanghin";
+  | "waeng"
+  | "kayukla"
+  | "kholo"
+  | "lojut"
+  | "maedong"
+  | "erawan";
 
 export type CategoryId =
   | "electrician"

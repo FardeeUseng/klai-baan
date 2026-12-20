@@ -48,8 +48,8 @@ type AdminSectionId =
   | "moderation";
 
 const ALERT_PRESETS = [
-  "แจ้งเตือน: น้ำท่วมสะพานคลองสอง รถเล็กเลี่ยงเส้นทาง (อัปเดต 14:20)",
-  "แจ้งเตือน: การไฟฟ้าดับไฟซ่อมบำรุง ต.บ้านไร่ เวลา 09:00-12:00 น.",
+  "แจ้งเตือน: น้ำท่วมถนนสายแว้ง-โละจูด ริมแม่น้ำสุไหงโก-ลก รถเล็กเลี่ยงเส้นทาง (อัปเดต 14:20)",
+  "แจ้งเตือน: การไฟฟ้าดับไฟซ่อมบำรุง ต.แว้ง เวลา 09:00-12:00 น.",
   "แจ้งเตือน: พายุฝนลมแรง โปรดเก็บป้ายโฆษณาและระวังต้นไม้หักโค่น",
 ];
 
@@ -302,7 +302,7 @@ export function AdminDashboard() {
               ระบบจัดการแอดมิน
             </p>
             <p className="truncate text-[11px] font-medium text-teal-200">
-              ใกล้บ้าน (KlaiBaan) • อ.บ้านไร่
+              ใกล้บ้าน (KlaiBaan) • อ.แว้ง
             </p>
           </div>
         </div>
@@ -353,7 +353,7 @@ export function AdminDashboard() {
                 แอดมินชุมชน
               </p>
               <p className="truncate text-[10.5px] text-emerald-200">
-                • ประจำ อ.บ้านไร่
+                • ประจำ อ.แว้ง จ.นราธิวาส
               </p>
             </div>
           </div>
@@ -396,7 +396,7 @@ export function AdminDashboard() {
                 <h1 className="truncate text-[15px] font-extrabold leading-tight">
                   ระบบจัดการแอดมิน — ใกล้บ้าน
                 </h1>
-                <p className="text-[10.5px] text-teal-100">อ.บ้านไร่ (Admin Dashboard)</p>
+                <p className="text-[10.5px] text-teal-100">อ.แว้ง จ.นราธิวาส (Admin Dashboard)</p>
               </div>
             </div>
 

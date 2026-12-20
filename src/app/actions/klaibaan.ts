@@ -685,13 +685,16 @@ export async function getAdminBatchDeliverySummaryAction(): Promise<
 }
 
 function getRiderForLiveArea(areaId: Exclude<SubDistrictId, "all">): string {
-  if (areaId === "banrai") {
-    return "พี่อ้น (วินชุมชนสาย 1)";
+  if (areaId === "waeng") {
+    return "บังรอซี (วินชุมชนสายตลาดแว้ง)";
   }
-  if (areaId === "nongna") {
-    return "น้องเจมส์ (ทีมส่งชุมชนสาย 2)";
+  if (areaId === "lojut") {
+    return "น้องอาฟัน (สายบูเก๊ะตา-โละจูด)";
   }
-  return "พี่โต้ง (สายห้วยแห้ง-วังหิน)";
+  if (areaId === "kayukla" || areaId === "kholo") {
+    return "บังอิสมาแอ (สายกายูคละ-ฆอเลาะ)";
+  }
+  return "พี่มูซา (สายแม่ดง-เอราวัณ)";
 }
 
 /**
@@ -869,7 +872,7 @@ export async function fetchLiveSupabaseStateAction(): Promise<
   const groupMap = new Map<string, BatchDeliveryGroup>();
   for (const order of orderRows) {
     const areaOption = areaByUuid.get(order.sub_district_id);
-    let areaId: Exclude<SubDistrictId, "all"> = "banrai";
+    let areaId: Exclude<SubDistrictId, "all"> = "waeng";
     if (areaOption && areaOption.id !== "all") {
       areaId = areaOption.id;
     }

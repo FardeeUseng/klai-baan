@@ -146,13 +146,16 @@ export function getAllQuestions(state: PersistedAppState): QuestionItem[] {
 }
 
 function getRiderForArea(areaId: Exclude<SubDistrictId, "all">): string {
-  if (areaId === "banrai") {
-    return "พี่อ้น (วินชุมชนสาย 1)";
+  if (areaId === "waeng") {
+    return "บังรอซี (วินชุมชนสายตลาดแว้ง)";
   }
-  if (areaId === "nongna") {
-    return "น้องเจมส์ (ทีมส่งชุมชนสาย 2)";
+  if (areaId === "lojut") {
+    return "น้องอาฟัน (สายบูเก๊ะตา-โละจูด)";
   }
-  return "พี่โต้ง (สายห้วยแห้ง-วังหิน)";
+  if (areaId === "kayukla" || areaId === "kholo") {
+    return "บังอิสมาแอ (สายกายูคละ-ฆอเลาะ)";
+  }
+  return "พี่มูซา (สายแม่ดง-เอราวัณ)";
 }
 
 function getSlotLabelForId(slotId: DeliverySlotId): string {
@@ -437,8 +440,8 @@ export async function getAnnouncements(): Promise<
       id: "news-1",
       type: "market",
       categoryTag: "ตลาดนัด",
-      title: "ตลาดนัด อบต. พรุ่งนี้ 07:00 น.",
-      content: "พบกับสินค้าเกษตรอินทรีย์และของกินพื้นบ้านหน้าลาน อบต.บ้านไร่",
+      title: "ตลาดคนเดินแว้ง พรุ่งนี้ 16:00 น.",
+      content: "รวมของกินฮาลาล ผลไม้สดจากสวนบูเก๊ะตา และผ้าบาติกบ้านแว้งครบครัน",
       isActive: true,
       severity: "amber",
       createdAt: "2 ชม. ที่แล้ว",
@@ -447,8 +450,8 @@ export async function getAnnouncements(): Promise<
       id: "news-2",
       type: "news",
       categoryTag: "ประกาศ",
-      title: "หน่วยแพทย์เคลื่อนที่ ต.บ้านไร่",
-      content: "ตรวจสุขภาพประจำปีฟรี ณ ศาลาประชาคม ต.บ้านไร่",
+      title: "หน่วยแพทย์เคลื่อนที่ ต.แว้ง",
+      content: "ตรวจสุขภาพประจำปีฟรี ณ หน้าที่ว่าการอำเภอแว้ง",
       isActive: true,
       severity: "amber",
       createdAt: "วันนี้ 10:00 น.",
@@ -457,8 +460,8 @@ export async function getAnnouncements(): Promise<
       id: "news-3",
       type: "event",
       categoryTag: "กิจกรรม",
-      title: "ฉีดวัคซีนสัตว์เลี้ยงฟรี ณ ศาลาหมู่บ้าน",
-      content: "นำสุนัขและแมวมารับบริการฉีดวัคซีนป้องกันโรคพิษสุนัขบ้า",
+      title: "อบรมแปรรูปสมุนไพรและชาดาหลา ต.โละจูด",
+      content: "เชิญสมาชิกกลุ่มแม่บ้านร่วมเรียนรู้การบรรจุภัณฑ์ ณ ศาลาชุมชนบ้านบาลา",
       isActive: true,
       severity: "amber",
       createdAt: "เมื่อวาน",

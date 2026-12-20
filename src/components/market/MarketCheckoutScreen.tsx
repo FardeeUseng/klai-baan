@@ -20,7 +20,7 @@ import {
   Smartphone,
   Store,
 } from "lucide-react";
-import { AREAS, DELIVERY_SLOT_OPTIONS } from "@/data/mockData";
+import { DELIVERY_SLOT_OPTIONS } from "@/data/mockData";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { getAreaById, validateThaiPhone } from "@/lib/format";
 import type {
@@ -29,12 +29,6 @@ import type {
   SubDistrictId,
   SubmittedMarketOrder,
 } from "@/types/klaibaan";
-
-const CHECKOUT_AREA_IDS: Array<Exclude<SubDistrictId, "all">> = [
-  "banrai",
-  "nongna",
-  "huaihaeng",
-];
 
 function summarizeShortItemNames(names: string[]): string {
   const shortNames = names.map((fullName) => {
@@ -53,6 +47,7 @@ function summarizeShortItemNames(names: string[]): string {
 
 export function MarketCheckoutScreen() {
   const {
+    areas,
     state,
     updateCartItemQty,
     restoreDefaultCart,
@@ -70,7 +65,7 @@ export function MarketCheckoutScreen() {
   const [phone, setPhone] = useState("");
   const [phoneError, setPhoneError] = useState("");
   const [phoneTouched, setPhoneTouched] = useState(false);
-  const [areaId, setAreaId] = useState<Exclude<SubDistrictId, "all">>("banrai");
+  const [areaId, setAreaId] = useState<Exclude<SubDistrictId, "all">>("waeng");
   const [houseAddress, setHouseAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cod");
   const [nameError, setNameError] = useState("");
@@ -82,13 +77,10 @@ export function MarketCheckoutScreen() {
   const cartItems = state.cartItems;
 
   const checkoutAreas = useMemo(() => {
-    return AREAS.filter((area) => {
-      if (area.id === "all") {
-        return false;
-      }
-      return CHECKOUT_AREA_IDS.includes(area.id);
+    return areas.filter((area) => {
+      return area.id !== "all";
     });
-  }, []);
+  }, [areas]);
 
   const totalQuantity = useMemo(() => {
     let total = 0;
@@ -110,8 +102,8 @@ export function MarketCheckoutScreen() {
     if (cartItems.length === 0) {
       return {
         listingId: "market-pa-somanuk",
-        name: "ป้าสมนึก แกงถุง & ขนมไทย",
-        areaShortName: "ต.บ้านไร่",
+        name: "กะซะห์ แกงถุงปักษ์ใต้ & ขนมไทย",
+        areaShortName: "ต.แว้ง",
       };
     }
     const first = cartItems[0];
@@ -347,7 +339,7 @@ export function MarketCheckoutScreen() {
 
             <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-amber-200/90 bg-amber-50 px-3 text-xs font-semibold text-amber-900">
               <MapPin className="h-3.5 w-3.5 text-[#f97316]" />
-              <span>อ.บ้านไร่, อุทัยธานี</span>
+              <span>อ.แว้ง, นราธิวาส</span>
             </span>
           </div>
 
@@ -909,7 +901,7 @@ export function MarketCheckoutScreen() {
                       onChange={(event) => {
                         handleAddressChange(event.target.value);
                       }}
-                      placeholder="45/2 หมู่ 3 ข้างวัดบ้านไร่ (ซอยต้นโพธิ์)"
+                      placeholder="45/2 หมู่ 1 ข้างตลาดเช้าแว้ง (ซอยมัสยิดกลาง)"
                       aria-invalid={addressError.length > 0}
                       className={addressInputClass}
                     />
@@ -975,7 +967,7 @@ export function MarketCheckoutScreen() {
                         พร้อมเพย์ชุมชนใกล้บ้าน: 081-234-5678
                       </p>
                       <p className="mt-0.5 text-slate-600">
-                        ชื่อบัญชี: กองทุนตลาดชุมชนบ้านไร่ (ยอดโอน {formattedSubtotal} บาท) — สามารถแจ้งสลิปผ่าน LINE หลังยืนยันออเดอร์ได้ครับ
+                        ชื่อบัญชี: กองทุนตลาดชุมชนแว้ง (ยอดโอน {formattedSubtotal} บาท) — สามารถแจ้งสลิปผ่าน LINE หลังยืนยันออเดอร์ได้ครับ
                       </p>
                     </div>
                   )}

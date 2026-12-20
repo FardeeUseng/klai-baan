@@ -224,14 +224,65 @@ function getDefaultImagesForCategory(categoryId: CategoryId): {
   }
 }
 
-export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
+function remapCartItemsToLiveMarket(
+  cartItems: CartItem[],
+  snapshot: LiveSupabaseSnapshot | null
+): { items: CartItem[]; changed: boolean } {
+  if (!snapshot) {
+    return { items: cartItems, changed: false };
+  }
+  const liveMarketShop = snapshot.listings.find((item) => {
+    return item.mode === "market";
+  });
+  if (!liveMarketShop) {
+    return { items: cartItems, changed: false };
+  }
+  let changed = false;
+  const items = cartItems.map((cartItem) => {
+    if (cartItem.listingId === "market-pa-somanuk") {
+      changed = true;
+      return {
+        ...cartItem,
+        listingId: liveMarketShop.id,
+        shopName: liveMarketShop.name,
+        shopAreaId: liveMarketShop.areaId,
+      };
+    }
+    return cartItem;
+  });
+  return { items, changed };
+}
+
+export function KlaiBaanProvider({
+  children,
+  initialSupabaseSnapshot = null,
+}: {
+  children: React.ReactNode;
+  initialSupabaseSnapshot?: LiveSupabaseSnapshot | null;
+}) {
   const [state, setState] = useState<PersistedAppState>(() => {
-    return createDefaultPersistedState();
+    const initial = createDefaultPersistedState();
+    const mapped = remapCartItemsToLiveMarket(
+      initial.cartItems,
+      initialSupabaseSnapshot
+    );
+    if (!mapped.changed) {
+      return initial;
+    }
+    return {
+      ...initial,
+      cartItems: mapped.items,
+    };
   });
   const [isHydrated, setIsHydrated] = useState(false);
   const [liveSnapshot, setLiveSnapshot] =
-    useState<LiveSupabaseSnapshot | null>(null);
-  const [dataSource, setDataSource] = useState<"supabase" | "local">("local");
+    useState<LiveSupabaseSnapshot | null>(initialSupabaseSnapshot);
+  const [dataSource, setDataSource] = useState<"supabase" | "local">(() => {
+    if (initialSupabaseSnapshot) {
+      return "supabase";
+    }
+    return "local";
+  });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -250,33 +301,16 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
       setLiveSnapshot(snapshot);
       setDataSource("supabase");
 
-      const liveMarketShop = snapshot.listings.find((item) => {
-        return item.mode === "market";
+      setState((prev) => {
+        const mapped = remapCartItemsToLiveMarket(prev.cartItems, snapshot);
+        if (!mapped.changed) {
+          return prev;
+        }
+        return {
+          ...prev,
+          cartItems: mapped.items,
+        };
       });
-      if (liveMarketShop) {
-        setState((prev) => {
-          let changed = false;
-          const nextCart = prev.cartItems.map((cartItem) => {
-            if (cartItem.listingId === "market-pa-somanuk") {
-              changed = true;
-              return {
-                ...cartItem,
-                listingId: liveMarketShop.id,
-                shopName: liveMarketShop.name,
-                shopAreaId: liveMarketShop.areaId,
-              };
-            }
-            return cartItem;
-          });
-          if (!changed) {
-            return prev;
-          }
-          return {
-            ...prev,
-            cartItems: nextCart,
-          };
-        });
-      }
     } catch {
       // Keep local fallback state on transient network failure
     }
@@ -284,10 +318,23 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const loaded = loadPersistedState();
-    setState(loaded);
+    const mapped = remapCartItemsToLiveMarket(
+      loaded.cartItems,
+      initialSupabaseSnapshot
+    );
+    if (mapped.changed) {
+      setState({
+        ...loaded,
+        cartItems: mapped.items,
+      });
+    } else {
+      setState(loaded);
+    }
     setIsHydrated(true);
-    void refreshFromSupabase();
-  }, [refreshFromSupabase]);
+    if (!initialSupabaseSnapshot) {
+      void refreshFromSupabase();
+    }
+  }, [initialSupabaseSnapshot, refreshFromSupabase]);
 
   useEffect(() => {
     if (!isHydrated) {
@@ -1276,8 +1323,8 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
         id: "news-1",
         type: "market",
         categoryTag: "ตลาดนัด",
-        title: "ตลาดนัด อบต. พรุ่งนี้ 07:00 น.",
-        content: "พบกับสินค้าเกษตรอินทรีย์และของกินพื้นบ้านหน้าลาน อบต.บ้านไร่",
+        title: "ตลาดคนเดินแว้ง พรุ่งนี้ 16:00 น.",
+        content: "รวมของกินฮาลาล ผลไม้สดจากสวนบูเก๊ะตา และผ้าบาติกบ้านแว้งครบครัน",
         isActive: true,
         severity: "amber",
         createdAt: "2 ชม. ที่แล้ว",
@@ -1286,8 +1333,8 @@ export function KlaiBaanProvider({ children }: { children: React.ReactNode }) {
         id: "news-2",
         type: "news",
         categoryTag: "ประกาศ",
-        title: "หน่วยแพทย์เคลื่อนที่ ต.บ้านไร่",
-        content: "ตรวจสุขภาพประจำปีฟรี ณ ศาลาประชาคม ต.บ้านไร่",
+        title: "หน่วยแพทย์เคลื่อนที่ ต.แว้ง",
+        content: "ตรวจสุขภาพประจำปีฟรี ณ หน้าที่ว่าการอำเภอแว้ง",
         isActive: true,
         severity: "amber",
         createdAt: "วันนี้ 10:00 น.",

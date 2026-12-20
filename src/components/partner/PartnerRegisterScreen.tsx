@@ -17,7 +17,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { AREAS, CATEGORIES } from "@/data/mockData";
+import { CATEGORIES } from "@/data/mockData";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { validateThaiPhone } from "@/lib/format";
 import type { CategoryId, ListingMode, SubDistrictId } from "@/types/klaibaan";
@@ -37,14 +37,14 @@ const MARKET_SAMPLE_PHOTOS = [
 const WELCOME_IMAGE_URL = "/images/service-electrician.jpg";
 
 export function PartnerRegisterScreen() {
-  const { submitPartnerApplication, showToast } = useKlaiBaan();
+  const { areas, submitPartnerApplication, showToast } = useKlaiBaan();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
 
   const [mode, setMode] = useState<ListingMode>("service");
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState<CategoryId>("electrician");
-  const [areaId, setAreaId] = useState<Exclude<SubDistrictId, "all">>("banrai");
+  const [areaId, setAreaId] = useState<Exclude<SubDistrictId, "all">>("waeng");
   const [phone, setPhone] = useState("");
   const [phoneError, setPhoneError] = useState("");
   const [phoneTouched, setPhoneTouched] = useState(false);
@@ -66,10 +66,10 @@ export function PartnerRegisterScreen() {
   }, [mode]);
 
   const serviceAreas = useMemo(() => {
-    return AREAS.filter((area) => {
+    return areas.filter((area) => {
       return area.id !== "all";
     });
-  }, []);
+  }, [areas]);
 
   function handleSelectMode(nextMode: ListingMode) {
     setMode(nextMode);
@@ -601,7 +601,7 @@ export function PartnerRegisterScreen() {
                       onChange={(event) => {
                         setName(event.target.value);
                       }}
-                      placeholder="ช่างเดชา ซ่อมไฟ & เดินสาย"
+                      placeholder="ช่างอับดุล ซ่อมไฟ & เดินสาย"
                       className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15"
                     />
                   </div>

@@ -61,7 +61,7 @@ const EXTRA_SAMPLE_PHOTOS = [
   },
   {
     url: "/images/service-electrician.jpg",
-    caption: "ตรวจเช็กตู้ควบคุมไฟฟ้าประจำบ้าน ต.บ้านไร่",
+    caption: "ตรวจเช็กตู้ควบคุมไฟฟ้าประจำบ้าน ต.แว้ง",
   },
   {
     url: "/images/portfolio-panel.jpg",
@@ -72,29 +72,29 @@ const EXTRA_SAMPLE_PHOTOS = [
 const MOCK_CALL_HISTORY = [
   {
     id: "call-1",
-    callerName: "คุณวิชัย ม.3",
-    area: "ต.บ้านไร่",
+    callerName: "คุณซุลกีฟลี ม.3",
+    area: "ต.แว้ง",
     timeLabel: "14:15 น.",
     duration: "3 นาที 12 วิ",
   },
   {
     id: "call-2",
-    callerName: "ป้าประไพ",
-    area: "ต.หนองนา",
+    callerName: "กะห์มาเรียม",
+    area: "ต.โละจูด",
     timeLabel: "11:42 น.",
     duration: "4 นาที 05 วิ",
   },
   {
     id: "call-3",
-    callerName: "ร้านชำเจ๊แดง",
-    area: "ต.บ้านไร่",
+    callerName: "ร้านชำบังดอลอ",
+    area: "ต.แว้ง",
     timeLabel: "10:08 น.",
     duration: "2 นาที 48 วิ",
   },
   {
     id: "call-4",
-    callerName: "คุณณัฐพล",
-    area: "ต.ห้วยแห้ง",
+    callerName: "คุณฟารีดะห์",
+    area: "ต.แม่ดง",
     timeLabel: "09:20 น.",
     duration: "3 นาที 50 วิ",
   },
@@ -152,11 +152,11 @@ export function PartnerDashboardScreen() {
     if (found) {
       return found;
     }
-    const decha = listings.find((item) => {
-      return item.name.includes("ช่างเดชา");
+    const primary = listings.find((item) => {
+      return item.name.includes("ช่างอับดุล");
     });
-    if (decha) {
-      return decha;
+    if (primary) {
+      return primary;
     }
     const firstService = listings.find((item) => {
       return item.mode === "service";
@@ -486,7 +486,7 @@ export function PartnerDashboardScreen() {
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="h-3 w-3 text-[#0d9488]" />
-                  <span>อ.บ้านไร่ • {area.shortName}</span>
+                  <span>อ.แว้ง • {area.shortName}</span>
                 </span>
               </p>
             </div>

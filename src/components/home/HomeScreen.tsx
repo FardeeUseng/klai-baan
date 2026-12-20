@@ -67,13 +67,13 @@ function getDeliveryStatusMeta(groupId: string): {
   label: string;
   className: string;
 } {
-  if (groupId === "batch-1630-banrai") {
+  if (groupId === "batch-1630-waeng") {
     return {
       label: "กำลังส่ง",
       className: "bg-amber-100 text-amber-700",
     };
   }
-  if (groupId === "batch-1630-nongna") {
+  if (groupId === "batch-1630-lojut") {
     return {
       label: "แพ็กแล้ว",
       className: "bg-[#ecfdf5] text-[#059669]",
@@ -486,7 +486,7 @@ export function HomeScreen({
             </div>
             <div className="min-w-0">
               <p className="truncate text-[14.5px] font-extrabold leading-tight text-slate-900">
-                อ.บ้านไร่ • ใกล้บ้าน
+                อ.แว้ง • ใกล้บ้าน
               </p>
               <label className="relative inline-flex cursor-pointer items-center gap-0.5 text-xs font-medium text-[#0d9488]">
                 <span className="sr-only">เลือกตำบล/พื้นที่</span>

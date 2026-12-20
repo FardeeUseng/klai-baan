@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Bell, ChevronDown, Home, MapPin, Search } from "lucide-react";
-import { AREAS } from "@/data/mockData";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import {
   buildHomeUrl,
@@ -21,6 +20,7 @@ export function TopNavbar() {
   const searchParams = useSearchParams();
   const {
     state,
+    areas,
     unreadNotificationCount,
     setSelectedArea,
     setActiveMode,
@@ -134,7 +134,7 @@ export function TopNavbar() {
               }}
               className="cursor-pointer appearance-none bg-transparent pr-4 text-xs font-semibold text-slate-800 focus:outline-none"
             >
-              {AREAS.map((area) => {
+              {areas.map((area) => {
                 return (
                   <option key={area.id} value={area.id}>
                     {area.name}

@@ -181,37 +181,43 @@ export function mapThaiCategoryToId(rawCategory: string): CategoryId {
 export function mapSubDistrictNameToId(
   rawName: string
 ): Exclude<SubDistrictId, "all"> {
-  if (rawName.includes("หนองนา")) {
-    return "nongna";
+  if (rawName.includes("กายูคละ")) {
+    return "kayukla";
   }
-  if (rawName.includes("ห้วยแห้ง")) {
-    return "huaihaeng";
+  if (rawName.includes("ฆอเลาะ")) {
+    return "kholo";
   }
-  if (rawName.includes("คอกควาย")) {
-    return "khokkwai";
+  if (rawName.includes("โละจูด")) {
+    return "lojut";
   }
-  if (rawName.includes("วังหิน")) {
-    return "wanghin";
+  if (rawName.includes("แม่ดง")) {
+    return "maedong";
   }
-  return "banrai";
+  if (rawName.includes("เอราวัณ")) {
+    return "erawan";
+  }
+  return "waeng";
 }
 
 export function mapSubDistrictIdToThaiName(
   areaId: Exclude<SubDistrictId, "all">
 ): string {
-  if (areaId === "nongna") {
-    return "ต.หนองนา";
+  if (areaId === "kayukla") {
+    return "ต.กายูคละ";
   }
-  if (areaId === "huaihaeng") {
-    return "ต.ห้วยแห้ง";
+  if (areaId === "kholo") {
+    return "ต.ฆอเลาะ";
   }
-  if (areaId === "khokkwai") {
-    return "ต.คอกควาย";
+  if (areaId === "lojut") {
+    return "ต.โละจูด";
   }
-  if (areaId === "wanghin") {
-    return "ต.วังหิน";
+  if (areaId === "maedong") {
+    return "ต.แม่ดง";
   }
-  return "ต.บ้านไร่";
+  if (areaId === "erawan") {
+    return "ต.เอราวัณ";
+  }
+  return "ต.แว้ง";
 }
 
 function parseStartingPrice(priceLabel: string): number {
@@ -263,7 +269,7 @@ export function mapSubDistrictRowToArea(row: SupabaseSubDistrictRow): AreaOption
   const areaId = mapSubDistrictNameToId(row.name);
   return {
     id: areaId,
-    name: `${row.name}, ${row.district_name}`,
+    name: `${row.district_name} • ${row.name}`,
     shortName: row.name,
     district: `${row.district_name} (${row.delivery_zone})`,
   };
@@ -273,7 +279,7 @@ export function mapListingRowToItem(row: SupabaseListingRow): ListingItem {
   const mode = mapModeFromSupabase(row.mode);
   const categoryId = mapThaiCategoryToId(row.category);
 
-  let subDistrictLabel = "ต.บ้านไร่";
+  let subDistrictLabel = "ต.แว้ง";
   if (row.sub_district_name && row.sub_district_name.trim().length > 0) {
     subDistrictLabel = row.sub_district_name.trim();
   }

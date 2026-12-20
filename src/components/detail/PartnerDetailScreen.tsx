@@ -38,10 +38,12 @@ interface PartnerDetailScreenProps {
 }
 
 const SLUG_ALIASES: Record<string, { id: string; nameHint: string }> = {
-  "decha-electrician": { id: "service-decha-electric", nameHint: "ช่างเดชา" },
-  decha: { id: "service-decha-electric", nameHint: "ช่างเดชา" },
-  "pa-somanuk": { id: "market-pa-somanuk", nameHint: "ป้าสมนึก" },
-  "pa-maew": { id: "market-pa-maew-produce", nameHint: "ป้าแมว" },
+  "abdul-electrician": { id: "service-decha-electric", nameHint: "ช่างอับดุล" },
+  "decha-electrician": { id: "service-decha-electric", nameHint: "ช่างอับดุล" },
+  decha: { id: "service-decha-electric", nameHint: "ช่างอับดุล" },
+  "kasah-food": { id: "market-pa-somanuk", nameHint: "กะซะห์" },
+  "pa-somanuk": { id: "market-pa-somanuk", nameHint: "กะซะห์" },
+  "pa-maew": { id: "market-pa-maew-produce", nameHint: "มะห์รอม" },
 };
 
 function resolveListing(
@@ -286,7 +288,7 @@ export function PartnerDetailScreen({
   }
 
   if (listing.id === "service-decha-electric") {
-    serviceAreasDisplay = "ต.บ้านไร่, ต.หนองนา, ต.ห้วยแห้ง";
+    serviceAreasDisplay = "ต.แว้ง, ต.โละจูด, ต.แม่ดง, ต.กายูคละ, ต.ฆอเลาะ, ต.เอราวัณ";
   }
 
   let statusPillLabel = "ว่างพร้อมรับงานวันนี้";
@@ -884,7 +886,7 @@ export function PartnerDetailScreen({
                         onChange={(event) => {
                           setReviewAuthor(event.target.value);
                         }}
-                        placeholder="ชื่อของคุณ (เช่น คุณสมชาย ต.บ้านไร่)"
+                        placeholder="ชื่อของคุณ (เช่น คุณซุลกีฟลี ต.แว้ง)"
                         className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0d9488] focus:outline-none"
                       />
 
@@ -1015,7 +1017,7 @@ export function PartnerDetailScreen({
                       onChange={(event) => {
                         setQuestionAuthor(event.target.value);
                       }}
-                      placeholder="ชื่อของคุณ (เช่น คุณสมชาย ต.บ้านไร่)"
+                      placeholder="ชื่อของคุณ (เช่น คุณซุลกีฟลี ต.แว้ง)"
                       className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0d9488] focus:outline-none"
                     />
                     <div className="flex flex-col gap-2 sm:flex-row">

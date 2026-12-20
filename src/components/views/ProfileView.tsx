@@ -10,13 +10,14 @@ import {
   Sparkles,
   UserPlus,
 } from "lucide-react";
-import { AREAS, CATEGORIES } from "@/data/mockData";
+import { CATEGORIES } from "@/data/mockData";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { getAreaById, getCategoryById, validateThaiPhone } from "@/lib/format";
 import type { CategoryId, SubDistrictId } from "@/types/klaibaan";
 
 export function ProfileView() {
   const {
+    areas,
     state,
     setSelectedArea,
     resetCategoryPreferences,
@@ -27,7 +28,7 @@ export function ProfileView() {
   const [showRegisterForm, setShowRegisterForm] = useState(false);
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState<CategoryId>("electrician");
-  const [areaId, setAreaId] = useState<Exclude<SubDistrictId, "all">>("banrai");
+  const [areaId, setAreaId] = useState<Exclude<SubDistrictId, "all">>("waeng");
   const [phone, setPhone] = useState("");
   const [phoneError, setPhoneError] = useState("");
   const [phoneTouched, setPhoneTouched] = useState(false);
@@ -132,7 +133,7 @@ export function ProfileView() {
           </div>
           <div>
             <h1 className="text-[17px] font-extrabold text-slate-900 md:text-xl">
-              สมาชิกชุมชนบ้านไร่ • ใกล้บ้าน
+              สมาชิกชุมชนแว้ง • ใกล้บ้าน
             </h1>
             <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-teal-700 md:text-sm">
               <MapPin className="h-3.5 w-3.5" />
@@ -155,7 +156,7 @@ export function ProfileView() {
               }}
               className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-900 focus:border-teal-500 focus:bg-white focus:outline-none"
             >
-              {AREAS.map((area) => {
+              {areas.map((area) => {
                 return (
                   <option key={area.id} value={area.id}>
                     {area.name}
@@ -349,7 +350,7 @@ export function ProfileView() {
                   }}
                   className="h-10 rounded-xl border border-slate-200 bg-white px-2.5 focus:border-teal-500 focus:outline-none"
                 >
-                  {AREAS.filter((area) => {
+                  {areas.filter((area) => {
                     return area.id !== "all";
                   }).map((area) => {
                     return (

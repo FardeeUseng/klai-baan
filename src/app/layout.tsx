@@ -1,12 +1,36 @@
 import type { Metadata, Viewport } from "next";
+import { fetchLiveSupabaseStateAction } from "@/app/actions/klaibaan";
+import type { LiveSupabaseSnapshot } from "@/app/actions/klaibaan";
 import { AppShell } from "@/components/layout/AppShell";
 import { KlaiBaanProvider } from "@/components/providers/KlaiBaanProvider";
+import { getSiteUrl } from "@/lib/site";
 import "./globals.css";
 
+export const dynamic = "force-dynamic";
+
+const DEFAULT_TITLE = "ใกล้บ้าน (KlaiBaan) | รวมช่างชุมชนและตลาดของกินใกล้คุณ";
+const DEFAULT_DESCRIPTION =
+  "แพลตฟอร์มรวมช่างฝีมือ บริการชุมชน และตลาดอาหารพื้นบ้าน สั่งง่าย รวมรอบส่ง ตรวจสอบสถานะว่างได้แบบเรียลไทม์";
+
 export const metadata: Metadata = {
-  title: "ใกล้บ้าน (KlaiBaan) — หาช่าง ซื้อของ ชุมชนใกล้บ้านคุณ",
-  description:
-    "แอปพลิเคชันบริการช่าง แรงงาน และตลาดชุมชนประจำอำเภอบ้านไร่ จ.อุทัยธานี หาช่างใกล้บ้าน สั่งของสดตลาดชุมชน และจัดการระบบแอดมิน",
+  metadataBase: new URL(getSiteUrl()),
+  title: {
+    default: DEFAULT_TITLE,
+    template: "%s | ใกล้บ้าน",
+  },
+  description: DEFAULT_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    locale: "th_TH",
+    siteName: "ใกล้บ้าน (KlaiBaan)",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+  },
 };
 
 export const viewport: Viewport = {
@@ -15,11 +39,21 @@ export const viewport: Viewport = {
   themeColor: "#0d9488",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  let initialSupabaseSnapshot: LiveSupabaseSnapshot | null = null;
+  try {
+    const result = await fetchLiveSupabaseStateAction();
+    if (result.ok && result.mode === "supabase" && result.data) {
+      initialSupabaseSnapshot = result.data;
+    }
+  } catch {
+    initialSupabaseSnapshot = null;
+  }
+
   return (
     <html lang="th">
       <head>
@@ -35,7 +69,7 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased">
-        <KlaiBaanProvider>
+        <KlaiBaanProvider initialSupabaseSnapshot={initialSupabaseSnapshot}>
           <AppShell>{children}</AppShell>
         </KlaiBaanProvider>
       </body>
