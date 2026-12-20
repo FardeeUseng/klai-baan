@@ -38,7 +38,7 @@ import {
   parseFeedModeParam,
   parseOnlyAvailableParam,
 } from "@/lib/queryParams";
-import { rankListings } from "@/lib/ranking";
+import { matchListingSearch, rankListings } from "@/lib/ranking";
 import type {
   CategoryId,
   FeedMode,
@@ -268,16 +268,6 @@ export function HomeScreen({
     return map;
   }, [listings]);
 
-  const areaCounts = useMemo(() => {
-    const map: Partial<Record<SubDistrictId, number>> = {
-      all: listings.length,
-    };
-    for (const item of listings) {
-      map[item.areaId] = (map[item.areaId] ?? 0) + 1;
-    }
-    return map;
-  }, [listings]);
-
   const modeListings = useMemo(() => {
     return listings.filter((listing) => {
       if (activeMode === "all") {
@@ -289,6 +279,31 @@ export function HomeScreen({
       return listing.mode === activeMode;
     });
   }, [listings, activeMode, searchQuery, selectedCategory]);
+
+  const areaCounts = useMemo(() => {
+    const map: Partial<Record<SubDistrictId, number>> = {};
+    let totalMatching = 0;
+
+    for (const item of modeListings) {
+      if (selectedCategory !== null && item.categoryId !== selectedCategory) {
+        continue;
+      }
+      if (onlyAvailable && !item.isAvailable) {
+        continue;
+      }
+      if (searchQuery.trim().length > 0) {
+        const searchResult = matchListingSearch(item, searchQuery);
+        if (!searchResult.matched) {
+          continue;
+        }
+      }
+      totalMatching += 1;
+      map[item.areaId] = (map[item.areaId] ?? 0) + 1;
+    }
+
+    map.all = totalMatching;
+    return map;
+  }, [modeListings, selectedCategory, onlyAvailable, searchQuery]);
 
   const rankedListings = useMemo(() => {
     let reviewList = reviews;
@@ -422,6 +437,9 @@ export function HomeScreen({
   if (selectedCategory !== null) {
     sectionHeadingText = `หมวดหมู่: ${getCategoryById(selectedCategory).label}`;
   }
+  if (selectedArea !== "all") {
+    sectionHeadingText = `${sectionHeadingText} • ${currentArea.shortName}`;
+  }
 
   let mobileFilterBtnClass =
     "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0d9488] shadow-sm transition hover:border-teal-300";
@@ -460,6 +478,15 @@ export function HomeScreen({
   let mobileSectionHeading = `แนะนำใกล้ ${currentArea.shortName}`;
   if (selectedCategory !== null) {
     mobileSectionHeading = `หมวด: ${getCategoryById(selectedCategory).label}`;
+  }
+
+  let emptyStateTitle = "ไม่พบรายการที่ตรงกับเงื่อนไขการค้นหา";
+  let emptyStateSubtitle =
+    "ลองเปลี่ยนคำค้น เช่น “แอร์ไม่เย็น”, “ไฟดับ”, หรือ “แกงถุง”";
+  if (selectedArea !== "all" && searchQuery.trim().length === 0) {
+    emptyStateTitle = `ยังไม่มีรายการใน${currentArea.shortName}`;
+    emptyStateSubtitle =
+      "ลองเลือกดูทุกตำบล หรือล้างตัวกรองเพื่อดูช่างและร้านค้าใกล้เคียง";
   }
 
   let gridToggleClass = "rounded-md p-1.5 text-slate-500 hover:text-slate-900";
@@ -980,10 +1007,10 @@ export function HomeScreen({
               {rankedListings.length === 0 && (
                 <div className="kb-card rounded-2xl px-4 py-10 text-center">
                   <p className="text-sm font-bold text-slate-800">
-                    ไม่พบรายการที่ตรงกับคำค้นหา
+                    {emptyStateTitle}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    ลองเปลี่ยนคำค้น เช่น &ldquo;แอร์ไม่เย็น&rdquo;, &ldquo;ไฟดับ&rdquo;, หรือ &ldquo;แกงถุง&rdquo;
+                    {emptyStateSubtitle}
                   </p>
                   <button
                     type="button"
@@ -992,7 +1019,7 @@ export function HomeScreen({
                     }}
                     className="mt-3 inline-flex min-h-[38px] items-center justify-center rounded-xl bg-[#0d9488] px-4 text-xs font-bold text-white"
                   >
-                    ล้างการค้นหาทั้งหมด
+                    ล้างตัวกรองทั้งหมด
                   </button>
                 </div>
               )}

@@ -225,6 +225,10 @@ export function rankListings(params: {
   const ranked: RankedListing[] = [];
 
   for (const listing of listings) {
+    if (selectedArea !== "all" && listing.areaId !== selectedArea) {
+      continue;
+    }
+
     if (selectedCategory !== null && listing.categoryId !== selectedCategory) {
       continue;
     }

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { HomeScreen } from "@/components/home/HomeScreen";
+import { HomeFeedSkeleton } from "@/components/ui/PageSkeletons";
 import {
   getSingleQueryValue,
   parseAreaParam,
@@ -24,7 +25,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const initialQuery = getSingleQueryValue(resolved.q) ?? "";
 
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#faf9f6]" />}>
+    <Suspense fallback={<HomeFeedSkeleton />}>
       <HomeScreen
         initialMode={initialMode}
         initialArea={initialArea}
