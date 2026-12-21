@@ -47,7 +47,7 @@ type FieldErrorMap = Partial<
 >;
 
 function extractFieldErrors(
-  issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }>
+  issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }>,
 ): FieldErrorMap {
   const errors: FieldErrorMap = {};
   for (const issue of issues) {
@@ -69,7 +69,7 @@ function extractFieldErrors(
 
 function buildAuthRouteWithNext(
   basePath: "/login" | "/register",
-  nextParam: string | null
+  nextParam: string | null,
 ): string {
   if (nextParam) {
     return `${basePath}?next=${encodeURIComponent(nextParam)}`;
@@ -117,7 +117,7 @@ export function LoginScreen({ initialMode = "login" }: LoginScreenProps) {
   function handleForgotPasswordClick() {
     setErrorMessage("");
     setInfoMessage(
-      "สำหรับเวอร์ชันทดลองใช้งาน (MVP) หากลืมรหัสผ่านกรุณาติดต่อแอดมินชุมชน อ.แว้ง เพื่อช่วยรีเซ็ตรหัสผ่านครับ"
+      "สำหรับเวอร์ชันทดลองใช้งาน (MVP) หากลืมรหัสผ่านกรุณาติดต่อแอดมินชุมชน อ.แว้ง เพื่อช่วยรีเซ็ตรหัสผ่านครับ",
     );
     showToast("กรุณาติดต่อแอดมินชุมชนเพื่อรีเซ็ตรหัสผ่าน");
   }
@@ -220,8 +220,7 @@ export function LoginScreen({ initialMode = "login" }: LoginScreenProps) {
   let welcomeSubtitle =
     "เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน เพื่อจองคิวช่าง สั่งซื้อสินค้า และติดตามสถานะคำสั่งซื้อใน อ.แว้ง จ.นราธิวาส ได้แบบเรียลไทม์";
   let cardHeading = "เข้าสู่ระบบ";
-  let cardSubtitle =
-    "ใช้อีเมลและรหัสผ่านของคุณเพื่อเข้าสู่ระบบใกล้บ้าน";
+  let cardSubtitle = "ใช้อีเมลและรหัสผ่านของคุณเพื่อเข้าสู่ระบบใกล้บ้าน";
   let submitButtonLabel = "เข้าสู่ระบบ";
   let passwordAutoComplete = "current-password";
   let passwordPlaceholder = "กรอกรหัสผ่านของคุณ";
@@ -231,8 +230,7 @@ export function LoginScreen({ initialMode = "login" }: LoginScreenProps) {
     welcomeSubtitle =
       "สมัครสมาชิกฟรีวันนี้ เพื่อจองคิวบริการ สั่งอาหารและสินค้าชุมชน ติดตามออเดอร์แบบเรียลไทม์ หรือลงทะเบียนเปิดร้านพาร์ทเนอร์";
     cardHeading = "สมัครสมาชิกใหม่";
-    cardSubtitle =
-      "กรอกข้อมูลด้านล่างเพื่อสร้างบัญชีผู้ใช้งานใกล้บ้าน";
+    cardSubtitle = "กรอกข้อมูลด้านล่างเพื่อสร้างบัญชีผู้ใช้งานใกล้บ้าน";
     submitButtonLabel = "สมัครสมาชิกใหม่";
     passwordAutoComplete = "new-password";
     passwordPlaceholder = "อย่างน้อย 6 ตัวอักษร";
@@ -407,7 +405,8 @@ export function LoginScreen({ initialMode = "login" }: LoginScreenProps) {
                     ติดตามสถานะคำสั่งซื้อเรียลไทม์
                   </p>
                   <p className="text-[13px] text-slate-500">
-                    ดูความคืบหน้าตั้งแต่รับออเดอร์จนส่งถึงหน้าบ้าน พร้อมแนบสลิปปลอดภัย
+                    ดูความคืบหน้าตั้งแต่รับออเดอร์จนส่งถึงหน้าบ้าน
+                    พร้อมแนบสลิปปลอดภัย
                   </p>
                 </div>
               </li>
@@ -755,7 +754,8 @@ export function LoginScreen({ initialMode = "login" }: LoginScreenProps) {
 
                   {isRegister && (
                     <p className="text-center text-[11px] text-slate-500">
-                      การสมัครสมาชิกถือว่าคุณยอมรับข้อตกลงการใช้งานชุมชนใกล้บ้าน อ.แว้ง
+                      การสมัครสมาชิกถือว่าคุณยอมรับข้อตกลงการใช้งานชุมชนใกล้บ้าน
+                      อ.แว้ง
                     </p>
                   )}
                 </form>
@@ -779,7 +779,10 @@ export function LoginScreen({ initialMode = "login" }: LoginScreenProps) {
                   <div className="mt-4 flex items-start gap-2 rounded-2xl border border-teal-100 bg-[#ecfdf5]/80 px-3.5 py-2.5 text-[11.5px] font-medium text-[#0f766e]">
                     <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#0d9488]" />
                     <span>
-                      เมื่อสมัครสมาชิกเรียบร้อย ระบบจะเข้าสู่ระบบและพากลับไปหน้าที่ต้องการโดยอัตโนมัติ (หากระบบส่งอีเมลยืนยัน กรุณาคลิกลิงก์ในกล่องข้อความก่อนเข้าสู่ระบบ)
+                      เมื่อสมัครสมาชิกเรียบร้อย
+                      ระบบจะเข้าสู่ระบบและพากลับไปหน้าที่ต้องการโดยอัตโนมัติ
+                      (หากระบบส่งอีเมลยืนยัน
+                      กรุณาคลิกลิงก์ในกล่องข้อความก่อนเข้าสู่ระบบ)
                     </span>
                   </div>
                 )}
@@ -834,7 +837,8 @@ export function LoginScreen({ initialMode = "login" }: LoginScreenProps) {
 
       {/* Desktop Minimal Footer */}
       <footer className="hidden border-t border-orange-100/70 bg-white/70 py-4 text-center text-[11.5px] text-slate-500 lg:block">
-        © 2026 ใกล้บ้าน (KlaiBaan) — รวมช่างชุมชนและตลาดของกิน • อ.แว้ง จ.นราธิวาส
+        © 2026 ใกล้บ้าน (KlaiBaan) — รวมช่างชุมชนและตลาดของกิน • อ.แว้ง
+        จ.นราธิวาส
       </footer>
 
       <LoadingOverlay

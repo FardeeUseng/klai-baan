@@ -82,10 +82,11 @@ export function ConfirmModal({
     return null;
   }
 
+  let hexGlowWrapClass = "drop-shadow-[0_0_20px_rgba(244,63,94,0.48)]";
   let hexOuterClass =
-    "flex h-20 w-20 items-center justify-center bg-rose-400/30 shadow-[0_0_32px_rgba(244,63,94,0.45)] backdrop-blur-xs";
+    "flex h-20 w-20 items-center justify-center bg-gradient-to-br from-rose-300/75 via-rose-500/45 to-rose-400/70";
   let hexInnerClass =
-    "flex h-[66px] w-[66px] items-center justify-center bg-[#181f1e]/95 text-rose-400";
+    "flex h-[68px] w-[68px] items-center justify-center bg-[#181f1e] text-rose-400";
   let confirmBtnClass =
     "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 px-4 text-sm font-extrabold text-white shadow-[0_8px_22px_rgba(244,63,94,0.32)] transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60";
   let eyebrowText = "ยืนยันการดำเนินการ";
@@ -93,20 +94,22 @@ export function ConfirmModal({
   let bannerAccent: WaengBannerAccent = "rose";
 
   if (variant === "warning") {
+    hexGlowWrapClass = "drop-shadow-[0_0_20px_rgba(251,146,60,0.48)]";
     hexOuterClass =
-      "flex h-20 w-20 items-center justify-center bg-amber-400/35 shadow-[0_0_32px_rgba(251,146,60,0.45)] backdrop-blur-xs";
+      "flex h-20 w-20 items-center justify-center bg-gradient-to-br from-amber-300/80 via-orange-500/45 to-amber-400/70";
     hexInnerClass =
-      "flex h-[66px] w-[66px] items-center justify-center bg-[#181f1e]/95 text-amber-300";
+      "flex h-[68px] w-[68px] items-center justify-center bg-[#181f1e] text-amber-300";
     confirmBtnClass =
       "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-4 text-sm font-extrabold text-white shadow-[0_8px_22px_rgba(249,115,22,0.34)] transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60";
     eyebrowText = "โปรดตรวจสอบก่อนยืนยัน";
     eyebrowClass = "text-[10.5px] font-bold tracking-wider text-amber-300/90";
     bannerAccent = "amber";
   } else if (variant === "primary") {
+    hexGlowWrapClass = "drop-shadow-[0_0_20px_rgba(52,211,153,0.52)]";
     hexOuterClass =
-      "flex h-20 w-20 items-center justify-center bg-emerald-400/35 shadow-[0_0_34px_rgba(52,211,153,0.48)] backdrop-blur-xs";
+      "flex h-20 w-20 items-center justify-center bg-gradient-to-br from-emerald-300/80 via-emerald-500/45 to-teal-400/75";
     hexInnerClass =
-      "flex h-[66px] w-[66px] items-center justify-center bg-[#122420]/95 text-emerald-300";
+      "flex h-[68px] w-[68px] items-center justify-center bg-[#122420] text-emerald-300";
     confirmBtnClass =
       "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 text-sm font-extrabold text-white shadow-[0_8px_22px_rgba(16,185,129,0.34)] transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60";
     eyebrowText = "ใกล้บ้าน • อ.แว้ง";
@@ -167,20 +170,22 @@ export function ConfirmModal({
           <WaengCulturalBanner accent={bannerAccent} />
 
           <div className="relative z-10 flex h-full w-full items-center justify-center">
-            <div style={HEX_CLIP_STYLE} className={hexOuterClass}>
-              <div style={HEX_CLIP_STYLE} className={hexInnerClass}>
-                {variant === "danger" && title.includes("ออก") && (
-                  <HexLogoutGraphic className="h-11 w-11" />
-                )}
-                {variant === "danger" && !title.includes("ออก") && (
-                  <HexWarningGraphic className="h-10 w-10" tone="rose" />
-                )}
-                {variant === "warning" && (
-                  <HexWarningGraphic className="h-10 w-10" tone="amber" />
-                )}
-                {variant === "primary" && (
-                  <HexShieldGraphic className="h-11 w-11" />
-                )}
+            <div className={hexGlowWrapClass}>
+              <div style={HEX_CLIP_STYLE} className={hexOuterClass}>
+                <div style={HEX_CLIP_STYLE} className={hexInnerClass}>
+                  {variant === "danger" && title.includes("ออก") && (
+                    <HexLogoutGraphic className="h-11 w-11" />
+                  )}
+                  {variant === "danger" && !title.includes("ออก") && (
+                    <HexWarningGraphic className="h-10 w-10" tone="rose" />
+                  )}
+                  {variant === "warning" && (
+                    <HexWarningGraphic className="h-10 w-10" tone="amber" />
+                  )}
+                  {variant === "primary" && (
+                    <HexShieldGraphic className="h-11 w-11" />
+                  )}
+                </div>
               </div>
             </div>
           </div>

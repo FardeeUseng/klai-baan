@@ -56,17 +56,19 @@ export function LoadingOverlay({
           <WaengCulturalBanner accent="emerald" />
 
           <div className="relative z-10 flex h-full w-full items-center justify-center">
-            <div className="relative flex h-24 w-24 items-center justify-center">
-              <div className="absolute inset-0 animate-spin rounded-full border-[3px] border-emerald-900/70 border-r-[#f97316] border-t-emerald-300 shadow-[0_0_28px_rgba(52,211,153,0.4)]" />
-              <div
-                style={HEX_CLIP_STYLE}
-                className="flex h-[78px] w-[78px] items-center justify-center bg-emerald-400/35 shadow-[0_0_32px_rgba(52,211,153,0.5)] backdrop-blur-xs"
-              >
+            <div className="relative flex h-[108px] w-[108px] items-center justify-center">
+              <div className="absolute inset-0 animate-spin rounded-full border-[3px] border-emerald-900/60 border-r-[#f97316] border-t-emerald-300 shadow-[0_0_28px_rgba(52,211,153,0.38)]" />
+              <div className="relative z-10 drop-shadow-[0_0_18px_rgba(52,211,153,0.52)]">
                 <div
                   style={HEX_CLIP_STYLE}
-                  className="flex h-[66px] w-[66px] items-center justify-center bg-[#0f241f]/95"
+                  className="flex h-[76px] w-[76px] items-center justify-center bg-gradient-to-br from-emerald-300/80 via-emerald-500/45 to-teal-400/75"
                 >
-                  <HornbillLogoGraphic className="h-12 w-12 animate-pulse" />
+                  <div
+                    style={HEX_CLIP_STYLE}
+                    className="flex h-[66px] w-[66px] items-center justify-center bg-[#0f241f]"
+                  >
+                    <HornbillLogoGraphic className="h-12 w-12 animate-pulse" />
+                  </div>
                 </div>
               </div>
             </div>

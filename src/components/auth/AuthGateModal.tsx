@@ -122,15 +122,17 @@ export function AuthGateModal({
           <WaengCulturalBanner accent="emerald" />
 
           <div className="relative z-10 flex h-full w-full items-center justify-center">
-            <div
-              style={HEX_CLIP_STYLE}
-              className="flex h-[84px] w-[84px] items-center justify-center bg-emerald-400/35 shadow-[0_0_38px_rgba(52,211,153,0.55)] backdrop-blur-xs"
-            >
+            <div className="drop-shadow-[0_0_22px_rgba(52,211,153,0.55)]">
               <div
                 style={HEX_CLIP_STYLE}
-                className="flex h-[70px] w-[70px] items-center justify-center bg-[#0f241f]/95"
+                className="flex h-[84px] w-[84px] items-center justify-center bg-gradient-to-br from-emerald-300/80 via-emerald-500/45 to-teal-400/75"
               >
-                <HexLockGraphic className="h-11 w-11" />
+                <div
+                  style={HEX_CLIP_STYLE}
+                  className="flex h-[70px] w-[70px] items-center justify-center bg-[#0f241f]"
+                >
+                  <HexLockGraphic className="h-11 w-11" />
+                </div>
               </div>
             </div>
           </div>
