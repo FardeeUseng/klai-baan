@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { getAreaById, getQuickTagLabel } from "@/lib/format";
-import { getServiceShopPath } from "@/lib/username";
+import { getShopPath } from "@/lib/username";
 import type { QuickTagId, RankedListing } from "@/types/klaibaan";
 
 interface ListingCardProps {
@@ -58,13 +58,12 @@ export function ListingCard({
   const { addListingToCart, openCheckout } = useKlaiBaan();
   const area = getAreaById(listing.areaId);
   const isMarket = listing.mode === "market";
-  let detailHref = getServiceShopPath(listing);
+  const detailHref = getShopPath(listing);
   let modeLabel = "บริการช่าง";
   let modeBadgeClass =
     "bg-[#0d9488]/90 text-white backdrop-blur-md";
   let priceTextClass = "text-[#0f766e]";
   if (isMarket) {
-    detailHref = `/market/${listing.id}`;
     modeLabel = "ตลาดชุมชน";
     modeBadgeClass = "bg-[#f97316]/90 text-white backdrop-blur-md";
     priceTextClass = "text-[#ea580c]";

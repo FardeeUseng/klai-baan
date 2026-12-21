@@ -531,6 +531,7 @@ export async function registerPartnerAction(
   revalidatePath("/partner/dashboard");
   revalidatePath("/partner/register");
   revalidatePath(`/service/${savedUsername}`);
+  revalidatePath(`/market/${savedUsername}`);
   revalidatePath("/sitemap.xml");
   return {
     ok: true,
@@ -690,11 +691,14 @@ export async function updatePartnerListingAction(
 
   revalidatePath("/");
   revalidatePath(`/service/${input.listingId}`);
+  revalidatePath(`/market/${input.listingId}`);
   if (previousUsername) {
     revalidatePath(`/service/${previousUsername}`);
+    revalidatePath(`/market/${previousUsername}`);
   }
   if (nextUsername) {
     revalidatePath(`/service/${nextUsername}`);
+    revalidatePath(`/market/${nextUsername}`);
   }
   revalidatePath("/sitemap.xml");
   revalidatePath("/partner/dashboard");

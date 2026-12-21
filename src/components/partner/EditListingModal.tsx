@@ -543,7 +543,7 @@ export function EditListingModal({
               </label>
               <div className="flex h-10 w-full items-center overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-[#f97316]">
                 <span className="flex h-full shrink-0 items-center border-r border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-500">
-                  klaibaan.com/service/
+                  klaibaan.com/{listing.mode}/
                 </span>
                 <input
                   id="edit-listing-username"

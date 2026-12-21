@@ -36,7 +36,7 @@ import {
 } from "@/lib/format";
 import { getListingRatingMetrics } from "@/lib/ranking";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
-import { getServiceShopPath } from "@/lib/username";
+import { getShopPath } from "@/lib/username";
 import type {
   ListingItem,
   ListingMode,
@@ -419,7 +419,7 @@ export function PartnerDetailScreen({
     }
     let shareUrl = window.location.href;
     if (listing) {
-      shareUrl = `${window.location.origin}${getServiceShopPath(listing)}`;
+      shareUrl = `${window.location.origin}${getShopPath(listing)}`;
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard

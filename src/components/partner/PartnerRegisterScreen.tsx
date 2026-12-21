@@ -867,7 +867,7 @@ export function PartnerRegisterScreen() {
                         </label>
                         <div className="flex h-11 w-full items-center overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-[#f97316] focus-within:ring-2 focus-within:ring-orange-500/15">
                           <span className="flex h-full shrink-0 items-center border-r border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-500">
-                            klaibaan.com/service/
+                            klaibaan.com/{mode}/
                           </span>
                           <input
                             id="partner-username"

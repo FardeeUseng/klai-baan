@@ -54,8 +54,13 @@ export async function middleware(request: NextRequest) {
   const user = data.user;
   const pathname = request.nextUrl.pathname;
 
-  if (pathname.startsWith("/service/")) {
-    const segment = pathname.slice("/service/".length).split("/")[0] ?? "";
+  if (pathname.startsWith("/service/") || pathname.startsWith("/market/")) {
+    let routePrefix = "service";
+    if (pathname.startsWith("/market/")) {
+      routePrefix = "market";
+    }
+    const prefixWithSlash = `/${routePrefix}/`;
+    const segment = pathname.slice(prefixWithSlash.length).split("/")[0] ?? "";
     if (isUuid(segment)) {
       const { data: legacyListing, error: legacyError } = await supabase
         .from("listings")
@@ -71,7 +76,7 @@ export async function middleware(request: NextRequest) {
         legacyListing.username.trim().length > 0
       ) {
         const redirectUrl = request.nextUrl.clone();
-        redirectUrl.pathname = `/service/${legacyListing.username.trim()}`;
+        redirectUrl.pathname = `${prefixWithSlash}${legacyListing.username.trim()}`;
         return NextResponse.redirect(redirectUrl, 308);
       }
     }

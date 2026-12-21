@@ -47,7 +47,7 @@ import {
   getCategoryById,
 } from "@/lib/format";
 import { isValidImageFile, uploadPartnerImageFile } from "@/lib/uploadMedia";
-import { getServiceShopPath } from "@/lib/username";
+import { getShopPath } from "@/lib/username";
 import type { PartnerListingRecord } from "@/types/klaibaan";
 
 const MAX_GALLERY = 5;
@@ -120,7 +120,7 @@ export function PartnerDashboardScreen({
     if (typeof window === "undefined") {
       return;
     }
-    const shareUrl = `${window.location.origin}${getServiceShopPath(listing)}`;
+    const shareUrl = `${window.location.origin}${getShopPath(listing)}`;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard
         .writeText(shareUrl)
@@ -1125,7 +1125,7 @@ export function PartnerDashboardScreen({
                     {!isShopLinkCopied && <span>คัดลอกลิงก์ร้าน</span>}
                   </button>
                   <Link
-                    href={getServiceShopPath(activeListing)}
+                    href={getShopPath(activeListing)}
                     className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-xs font-extrabold text-[#0f766e] shadow-sm transition hover:bg-emerald-50 sm:text-[13px]"
                   >
                     <ExternalLink className="h-4 w-4" />

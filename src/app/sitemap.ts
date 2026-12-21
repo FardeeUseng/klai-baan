@@ -30,8 +30,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (!Number.isNaN(parsedDate.getTime())) {
       lastModified = parsedDate;
     }
+    let routePrefix = "service";
+    if (item.mode === "market") {
+      routePrefix = "market";
+    }
     entries.push({
-      url: `${siteUrl}/service/${item.username}`,
+      url: `${siteUrl}/${routePrefix}/${item.username}`,
       lastModified,
       changeFrequency: "daily",
       priority: 0.9,

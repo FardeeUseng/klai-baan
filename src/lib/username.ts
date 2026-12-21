@@ -1,3 +1,5 @@
+import type { ListingMode } from "@/types/klaibaan";
+
 export const RESERVED_SHOP_USERNAMES: readonly string[] = [
   "new",
   "edit",
@@ -6,6 +8,7 @@ export const RESERVED_SHOP_USERNAMES: readonly string[] = [
   "register",
   "api",
   "dashboard",
+  "checkout",
 ];
 
 const RESERVED_SHOP_USERNAME_SET: ReadonlySet<string> = new Set(
@@ -106,4 +109,22 @@ export function getServiceShopPath(listing: {
     return `/service/${listing.username.trim()}`;
   }
   return `/service/${listing.id}`;
+}
+
+export function getShopPath(listing: {
+  id: string;
+  username?: string | null;
+  mode: ListingMode;
+}): string {
+  let slug = listing.id;
+  if (
+    typeof listing.username === "string" &&
+    listing.username.trim().length > 0
+  ) {
+    slug = listing.username.trim();
+  }
+  if (listing.mode === "market") {
+    return `/market/${slug}`;
+  }
+  return `/service/${slug}`;
 }

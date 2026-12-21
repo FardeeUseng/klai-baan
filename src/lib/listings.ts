@@ -12,6 +12,7 @@ import type { ListingMode } from "@/types/klaibaan";
 export {
   RESERVED_SHOP_USERNAMES,
   getServiceShopPath,
+  getShopPath,
   normalizeShopUsername,
   normalizeShopUsernameInput,
   validateShopUsername,
@@ -41,6 +42,7 @@ export interface PublicShopListing {
 export interface SitemapListingEntry {
   id: string;
   username: string;
+  mode: ListingMode;
   updatedAt: string;
 }
 
@@ -280,6 +282,7 @@ export async function getApprovedListingsForSitemap(): Promise<
       return {
         id: item.id,
         username,
+        mode: item.mode,
         updatedAt: item.updatedAt,
       };
     });
@@ -288,7 +291,7 @@ export async function getApprovedListingsForSitemap(): Promise<
   try {
     const { data, error } = await supabase
       .from("listings")
-      .select("id, username, last_active_at, created_at")
+      .select("id, username, mode, last_active_at, created_at")
       .eq("approval_status", "approved")
       .order("last_active_at", { ascending: false });
 
@@ -319,6 +322,7 @@ export async function getApprovedListingsForSitemap(): Promise<
       entries.push({
         id: String(row.id),
         username: row.username.trim(),
+        mode: mapModeFromSupabase(String(row.mode)),
         updatedAt,
       });
     }
