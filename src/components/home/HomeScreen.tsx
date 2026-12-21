@@ -1,54 +1,53 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+
 import {
-  AlertTriangle,
-  Check,
-  ChevronDown,
-  ChevronRight,
+  X,
   Home,
-  LayoutGrid,
   List,
   LogIn,
-  Newspaper,
-  Search,
-  Settings,
-  ShoppingCart,
-  SlidersHorizontal,
-  Sparkles,
   Store,
   Truck,
+  Check,
+  Clock,
   Wrench,
-  X,
+  Search,
+  Settings,
+  Sparkles,
+  Newspaper,
+  LayoutGrid,
+  ChevronDown,
+  ChevronRight,
+  ShoppingCart,
+  AlertTriangle,
+  SlidersHorizontal,
 } from "lucide-react";
-import {
-  BASE_ONLINE_PROVIDERS_OFFSET,
-  CATEGORIES,
-} from "@/data/mockData";
+
+import type { CategoryId, FeedMode, SubDistrictId } from "@/types/klaibaan";
+
+import { HornbillIcon } from "@/components/ui/HornbillIcon";
+import { ListingCard } from "@/components/home/ListingCard";
 import { BannerSlider } from "@/components/home/BannerSlider";
 import { CategoryIcon } from "@/components/home/CategoryIcon";
-import { ListingCard } from "@/components/home/ListingCard";
-import { NotificationDropdown } from "@/components/layout/NotificationDropdown";
-import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
-import { HornbillIcon } from "@/components/ui/HornbillIcon";
+import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
-import { getAreaById, getCategoryById } from "@/lib/format";
+import { NotificationDropdown } from "@/components/layout/NotificationDropdown";
+
+import { CATEGORIES, BASE_ONLINE_PROVIDERS_OFFSET } from "@/data/mockData";
+
 import {
   buildHomeUrl,
   parseAreaListParam,
-  parseCategoryListParam,
   parseFeedModeParam,
+  parseCategoryListParam,
   parseOnlyAvailableParam,
 } from "@/lib/queryParams";
+import { getAreaById, getCategoryById } from "@/lib/format";
 import { matchListingSearch, rankListings } from "@/lib/ranking";
-import type {
-  CategoryId,
-  FeedMode,
-  SubDistrictId,
-} from "@/types/klaibaan";
 
 const QUICK_SEARCH_SUGGESTIONS = [
   "แอร์ไม่เย็น",
@@ -62,9 +61,11 @@ function getNewsTagClass(categoryTag: string): string {
   if (categoryTag.includes("ตลาด")) {
     return "bg-emerald-50 text-emerald-700";
   }
+
   if (categoryTag.includes("ประกาศ")) {
     return "bg-amber-50 text-amber-700";
   }
+
   return "bg-teal-50 text-teal-700";
 }
 
@@ -78,12 +79,14 @@ function getDeliveryStatusMeta(groupId: string): {
       className: "bg-amber-100 text-amber-700",
     };
   }
+
   if (groupId === "batch-1630-lojut") {
     return {
       label: "แพ็กแล้ว",
       className: "bg-[#ecfdf5] text-[#059669]",
     };
   }
+
   return {
     label: "เปิดรับ",
     className: "bg-sky-100 text-sky-700",
@@ -145,7 +148,12 @@ export function HomeScreen({
   } = useKlaiBaan();
 
   const [showMobileFilters, setShowMobileFilters] = useState(false);
-  const [desktopViewMode, setDesktopViewMode] = useState<"grid" | "list">("grid");
+  const [dismissedEmergencyMessage, setDismissedEmergencyMessage] = useState<
+    string | null
+  >(null);
+  const [desktopViewMode, setDesktopViewMode] = useState<"grid" | "list">(
+    "grid",
+  );
   const [referenceNowMs, setReferenceNowMs] = useState(() => {
     return Date.parse("2026-12-20T09:55:00.000Z");
   });
@@ -191,11 +199,11 @@ export function HomeScreen({
         return parseAreaListParam(rawArea);
       }
       return initialAreas;
-    }
+    },
   );
 
   const [searchQuery, setSearchQuery] = useState<string>(
-    rawQuery ?? initialQuery
+    rawQuery ?? initialQuery,
   );
 
   const filterRef = useRef({
@@ -212,7 +220,7 @@ export function HomeScreen({
       categories: selectedCategories,
       onlyAvailable,
       query: searchQuery,
-    })
+    }),
   );
   const didHydrateAreaRef = useRef(false);
 
@@ -271,7 +279,12 @@ export function HomeScreen({
       };
       setSelectedAreasState(nextAreas);
     }
-  }, [isHydrated, rawArea, initialAreas.length, state.preferences.selectedArea]);
+  }, [
+    isHydrated,
+    rawArea,
+    initialAreas.length,
+    state.preferences.selectedArea,
+  ]);
 
   let areaSelectValue = "all";
   if (selectedAreas.length === 1) {
@@ -300,7 +313,7 @@ export function HomeScreen({
       onlyAvailable: boolean;
       query: string;
     }>,
-    replaceHistory: boolean = false
+    replaceHistory: boolean = false,
   ) {
     const prev = filterRef.current;
     let nextMode = prev.mode;
@@ -416,7 +429,7 @@ export function HomeScreen({
         onlyAvailable: false,
         query: "",
       },
-      false
+      false,
     );
   }
 
@@ -593,28 +606,60 @@ export function HomeScreen({
     commitHomeFilters({ mode: targetMode, categories: nextCategories });
   }
 
-  function getAllPillClass(): string {
-    const isActive = activeMode === "all";
-    if (isActive) {
-      return "inline-flex h-[42px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#1e293b] to-[#0f172a] px-3 text-[13px] font-bold text-white shadow-[0_6px_16px_rgba(15,23,42,0.20)] transition active:scale-[0.98] sm:flex-none sm:px-5 md:h-[44px] md:text-[13.5px]";
-    }
-    return "inline-flex h-[42px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 active:scale-[0.98] sm:flex-none sm:px-5 md:h-[44px] md:text-[13.5px]";
-  }
+  function getModeTabStyles(mode: FeedMode): {
+    button: string;
+    iconTile: string;
+    title: string;
+    subtitle: string;
+    liveDot: string;
+  } {
+    const isActive = activeMode === mode;
+    const base =
+      "group relative flex min-w-0 items-center justify-center gap-2 overflow-hidden rounded-xl px-2 py-1.5 text-left transition-all duration-200 active:scale-[0.98] sm:justify-start sm:gap-2.5 sm:px-3 sm:py-2";
+    const tileBase =
+      "relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-all duration-200 sm:h-10 sm:w-10 sm:rounded-xl";
 
-  function getServicePillClass(): string {
-    const isActive = activeMode === "service";
     if (isActive) {
-      return "inline-flex h-[42px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0d9488] to-[#0f766e] px-3 text-[13px] font-bold text-white shadow-[0_6px_16px_rgba(13,148,136,0.26)] transition hover:brightness-105 active:scale-[0.98] md:h-[44px] md:gap-2 md:text-[13.5px]";
+      let activeSurface =
+        "bg-gradient-to-br from-slate-700 via-slate-800 to-slate-950 shadow-[0_10px_22px_-8px_rgba(15,23,42,0.55)]";
+      if (mode === "service") {
+        activeSurface =
+          "bg-gradient-to-br from-[#14b8a6] via-[#0d9488] to-[#0f766e] shadow-[0_10px_22px_-8px_rgba(13,148,136,0.65)]";
+      } else if (mode === "market") {
+        activeSurface =
+          "bg-gradient-to-br from-[#fb923c] via-[#f97316] to-[#ea580c] shadow-[0_10px_22px_-8px_rgba(234,88,12,0.65)]";
+      }
+      return {
+        button: `${base} ${activeSurface}`,
+        iconTile: `${tileBase} bg-white/20 text-white ring-1 ring-inset ring-white/35 backdrop-blur-sm`,
+        title: "truncate text-[13px] font-extrabold text-white md:text-[14px]",
+        subtitle:
+          "hidden truncate text-[11px] font-semibold text-white/85 sm:flex sm:items-center sm:gap-1",
+        liveDot: "bg-emerald-200",
+      };
     }
-    return "inline-flex h-[42px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-slate-600 transition hover:bg-emerald-50/70 hover:text-[#0f766e] active:scale-[0.98] md:h-[44px] md:gap-2 md:text-[13.5px]";
-  }
 
-  function getMarketPillClass(): string {
-    const isActive = activeMode === "market";
-    if (isActive) {
-      return "inline-flex h-[42px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-3 text-[13px] font-bold text-white shadow-[0_6px_16px_rgba(249,115,22,0.26)] transition hover:brightness-105 active:scale-[0.98] md:h-[44px] md:gap-2 md:text-[13.5px]";
+    let tileTint =
+      "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200/80";
+    let hoverTint = "hover:bg-slate-50";
+    if (mode === "service") {
+      tileTint =
+        "bg-gradient-to-br from-emerald-50 to-teal-100 text-[#0d9488] ring-1 ring-inset ring-teal-200/70";
+      hoverTint = "hover:bg-emerald-50/60";
+    } else if (mode === "market") {
+      tileTint =
+        "bg-gradient-to-br from-orange-50 to-amber-100 text-[#ea580c] ring-1 ring-inset ring-orange-200/70";
+      hoverTint = "hover:bg-orange-50/60";
     }
-    return "inline-flex h-[42px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-slate-600 transition hover:bg-orange-50/70 hover:text-[#ea580c] active:scale-[0.98] md:h-[44px] md:gap-2 md:text-[13.5px]";
+    return {
+      button: `${base} ${hoverTint}`,
+      iconTile: `${tileBase} ${tileTint} group-hover:scale-105`,
+      title:
+        "truncate text-[13px] font-bold text-slate-700 transition group-hover:text-slate-900 md:text-[14px]",
+      subtitle:
+        "hidden truncate text-[11px] font-medium text-slate-500 sm:flex sm:items-center sm:gap-1",
+      liveDot: "bg-emerald-500",
+    };
   }
 
   const visibleCategories = useMemo(() => {
@@ -634,13 +679,49 @@ export function HomeScreen({
     categoryGridClass = "grid grid-cols-3 gap-2 md:max-w-[520px] md:gap-3";
   }
 
-  let emergencyBannerClass =
-    "border-amber-300 bg-amber-100/95 text-amber-950";
-  let emergencyIconClass = "text-amber-600";
+  let emergencyTheme = {
+    container:
+      "border-amber-200/90 bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100/70 text-amber-950 shadow-[0_8px_24px_-12px_rgba(217,119,6,0.45)]",
+    accentBar: "bg-gradient-to-b from-amber-400 to-orange-500",
+    iconTile:
+      "bg-gradient-to-br from-amber-400 to-orange-500 shadow-[0_6px_14px_-4px_rgba(234,88,12,0.6)]",
+    iconHalo: "bg-amber-400/50",
+    eyebrow: "text-orange-700",
+    chip: "border-orange-300/80 bg-white/70 text-orange-700",
+    chipDot: "bg-orange-500",
+    chipLabel: "เฝ้าระวัง",
+    meta: "text-amber-800/80",
+    closeBtn: "text-amber-700/70 hover:bg-amber-200/60 hover:text-amber-900",
+    glow: "bg-orange-300/40",
+  };
   if (state.emergencyAlert.severity === "red") {
-    emergencyBannerClass = "border-rose-300 bg-rose-100 text-rose-950";
-    emergencyIconClass = "text-rose-600";
+    emergencyTheme = {
+      container:
+        "border-rose-200/90 bg-gradient-to-br from-rose-50 via-red-50 to-rose-100/70 text-rose-950 shadow-[0_8px_24px_-12px_rgba(225,29,72,0.5)]",
+      accentBar: "bg-gradient-to-b from-rose-500 to-red-600",
+      iconTile:
+        "bg-gradient-to-br from-rose-500 to-red-600 shadow-[0_6px_14px_-4px_rgba(220,38,38,0.6)]",
+      iconHalo: "bg-rose-500/50",
+      eyebrow: "text-red-700",
+      chip: "border-red-300/80 bg-white/70 text-red-700",
+      chipDot: "bg-red-600",
+      chipLabel: "อันตราย",
+      meta: "text-rose-800/80",
+      closeBtn: "text-rose-700/70 hover:bg-rose-200/60 hover:text-rose-900",
+      glow: "bg-red-300/40",
+    };
   }
+
+  // Strip redundant "แจ้งเตือน(ฉุกเฉิน):" prefix and "(อัปเดต xx:xx น.)" suffix,
+  // since the banner header already shows the label and update time.
+  const emergencyDisplayMessage =
+    state.emergencyAlert.message
+      .replace(/^\s*แจ้งเตือน(ฉุกเฉิน)?\s*[:：]\s*/, "")
+      .replace(/\s*\(\s*อัปเดต[^)]*\)\s*$/, "")
+      .trim() || state.emergencyAlert.message;
+  const isEmergencyVisible =
+    state.emergencyAlert.isEnabled &&
+    dismissedEmergencyMessage !== state.emergencyAlert.message;
 
   const hasActiveFilter =
     searchQuery.trim().length > 0 ||
@@ -742,12 +823,9 @@ export function HomeScreen({
       "inline-block h-5 w-5 translate-x-4 rounded-full bg-white shadow transition";
   }
 
-  let serviceCountBadgeClass =
-    "rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600";
-  if (activeMode === "service") {
-    serviceCountBadgeClass =
-      "rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold text-white";
-  }
+  const allTabStyles = getModeTabStyles("all");
+  const serviceTabStyles = getModeTabStyles("service");
+  const marketTabStyles = getModeTabStyles("market");
 
   let mobileSectionHeading = `แนะนำใกล้ ${areasSummaryLabel}`;
   if (selectedCategories.length === 1) {
@@ -784,256 +862,259 @@ export function HomeScreen({
       <header className="sticky top-0 z-20 border-b border-teal-100/70 bg-[#faf9f6]/92 backdrop-blur-xl md:hidden">
         <div className="h-[2.5px] w-full bg-gradient-to-r from-[#0f766e] via-[#10b981] via-55% to-[#f97316]" />
         <div className="px-4 pb-2.5 pt-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#0d2420] shadow-sm ring-1 ring-emerald-400/35">
-              <HornbillLogoGraphic className="h-8 w-8" />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-[14.5px] font-extrabold leading-tight text-slate-900">
-                อ.แว้ง • ใกล้บ้าน
-              </p>
-              <label className="relative inline-flex cursor-pointer items-center gap-0.5 text-xs font-medium text-[#0d9488]">
-                <span className="sr-only">เลือกตำบล/พื้นที่</span>
-                <select
-                  value={areaSelectValue}
-                  onChange={(event) => {
-                    handleAreaSelect(event.target.value);
-                  }}
-                  className="appearance-none bg-transparent pr-4 text-[11.5px] font-semibold text-[#0d9488] focus:outline-none"
-                >
-                  {hasMultiAreas && (
-                    <option value="__multi__">
-                      เลือก {selectedAreas.length} ตำบล
-                    </option>
-                  )}
-                  {areas.map((area) => {
-                    return (
-                      <option key={area.id} value={area.id}>
-                        {area.shortName}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#0d2420] shadow-sm ring-1 ring-emerald-400/35">
+                <HornbillLogoGraphic className="h-8 w-8" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-[14.5px] font-extrabold leading-tight text-slate-900">
+                  อ.แว้ง • ใกล้บ้าน
+                </p>
+                <label className="relative inline-flex cursor-pointer items-center gap-0.5 text-xs font-medium text-[#0d9488]">
+                  <span className="sr-only">เลือกตำบล/พื้นที่</span>
+                  <select
+                    value={areaSelectValue}
+                    onChange={(event) => {
+                      handleAreaSelect(event.target.value);
+                    }}
+                    className="appearance-none bg-transparent pr-4 text-[11.5px] font-semibold text-[#0d9488] focus:outline-none"
+                  >
+                    {hasMultiAreas && (
+                      <option value="__multi__">
+                        เลือก {selectedAreas.length} ตำบล
                       </option>
-                    );
-                  })}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-0 h-3.5 w-3.5 text-[#0d9488]" />
-              </label>
+                    )}
+                    {areas.map((area) => {
+                      return (
+                        <option key={area.id} value={area.id}>
+                          {area.shortName}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-0 h-3.5 w-3.5 text-[#0d9488]" />
+                </label>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              {!authUser && (
+                <Link
+                  href="/login"
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#0d9488] px-2.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#0f766e]"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>เข้าสู่ระบบ</span>
+                </Link>
+              )}
+              {authUser && (
+                <>
+                  {mobileRoleChipLabel.length > 0 && (
+                    <span className={mobileRoleChipClass}>
+                      {mobileRoleChipLabel}
+                    </span>
+                  )}
+                  <Link
+                    href="/profile"
+                    className="group inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-slate-200/90 bg-white py-0.5 pl-0.5 pr-1.5 shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition active:scale-95"
+                    aria-label="โปรไฟล์ชุมชน"
+                  >
+                    <DefaultAvatar
+                      src={authUser.avatarUrl}
+                      alt="โปรไฟล์ผู้ใช้งาน"
+                      className={mobileAvatarRingClass}
+                      iconClassName="h-4 w-4"
+                    />
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  </Link>
+                  <NotificationDropdown variant="mobile" />
+                </>
+              )}
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            {!authUser && (
-              <Link
-                href="/login"
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#0d9488] px-2.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#0f766e]"
-              >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>เข้าสู่ระบบ</span>
-              </Link>
-            )}
-            {authUser && (
-              <>
-                {mobileRoleChipLabel.length > 0 && (
-                  <span className={mobileRoleChipClass}>
-                    {mobileRoleChipLabel}
-                  </span>
-                )}
-                <Link
-                  href="/profile"
-                  className="shrink-0 rounded-full"
-                  aria-label="โปรไฟล์ชุมชน"
-                >
-                  <DefaultAvatar
-                    src={authUser.avatarUrl}
-                    alt="โปรไฟล์ผู้ใช้งาน"
-                    className={mobileAvatarRingClass}
-                    iconClassName="h-4 w-4"
-                  />
-                </Link>
-                <NotificationDropdown variant="mobile" />
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Mobile Search Bar */}
-        <div className="mt-2.5 flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(event) => {
-                handleSearchChange(event.target.value);
-              }}
-              placeholder="ค้นหาช่าง ร้านค้า หรือสินค้าชุมชน..."
-              aria-label="ค้นหาช่าง ร้านค้า หรือสินค้าชุมชน"
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-[13.5px] text-slate-900 placeholder:text-slate-400 shadow-sm transition focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15"
-            />
-            {searchQuery.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  handleSearchChange("");
+          {/* Mobile Search Bar */}
+          <div className="mt-2.5 flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => {
+                  handleSearchChange(event.target.value);
                 }}
-                aria-label="ล้างคำค้นหา"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setShowMobileFilters((prev) => {
-                return !prev;
-              });
-            }}
-            aria-label="ตัวกรองเพิ่มเติม"
-            className={mobileFilterBtnClass}
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            {activeFilterCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#f97316] px-1 text-[9.5px] font-extrabold text-white ring-2 ring-white">
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {showMobileFilters && (
-          <div className="mt-2.5 max-h-[65vh] space-y-3 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3.5 shadow-md">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  handleAvailabilityToggle(!onlyAvailable);
-                }}
-                className={mobileAvailBtnClass}
-              >
-                {mobileAvailLabel}
-              </button>
-
-              {hasActiveFilter && (
+                placeholder="ค้นหาช่าง ร้านค้า หรือสินค้าชุมชน..."
+                aria-label="ค้นหาช่าง ร้านค้า หรือสินค้าชุมชน"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-[13.5px] text-slate-900 placeholder:text-slate-400 shadow-sm transition focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15"
+              />
+              {searchQuery.length > 0 && (
                 <button
                   type="button"
                   onClick={() => {
-                    clearFeedFilters();
+                    handleSearchChange("");
                   }}
-                  className="text-xs font-bold text-rose-600 hover:underline"
+                  aria-label="ล้างคำค้นหา"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 >
-                  ล้างทั้งหมด
+                  <X className="h-4 w-4" />
                 </button>
               )}
             </div>
 
-            {/* Mobile Multi-select Areas */}
-            <div className="border-t border-slate-100 pt-2.5">
-              <div className="mb-1.5 flex items-center justify-between">
-                <p className="text-[11.5px] font-bold text-slate-800">
-                  ตำบล (เลือกได้หลายอัน)
-                </p>
-                {selectedAreas.length > 0 && (
-                  <span className="rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[10px] font-bold text-[#0f766e]">
-                    เลือก {selectedAreas.length}
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {areas.map((area) => {
-                  let isAreaActive = false;
-                  if (area.id === "all") {
-                    isAreaActive = selectedAreas.length === 0;
-                  } else {
-                    isAreaActive = selectedAreas.includes(area.id);
-                  }
-                  let chipClass =
-                    "inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700";
-                  if (isAreaActive) {
-                    chipClass =
-                      "inline-flex items-center gap-1 rounded-full bg-[#0d9488] px-2.5 py-1 text-[11px] font-bold text-white";
-                  }
-                  return (
-                    <button
-                      key={area.id}
-                      type="button"
-                      onClick={() => {
-                        handleAreaToggle(area.id);
-                      }}
-                      className={chipClass}
-                    >
-                      {isAreaActive && area.id !== "all" && (
-                        <Check className="h-3 w-3" />
-                      )}
-                      <span>{area.shortName}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Mobile Multi-select Categories */}
-            <div className="border-t border-slate-100 pt-2.5">
-              <div className="mb-1.5 flex items-center justify-between">
-                <p className="text-[11.5px] font-bold text-slate-800">
-                  หมวดหมู่ (เลือกได้หลายอัน)
-                </p>
-                {selectedCategories.length > 0 && (
-                  <span className="rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[10px] font-bold text-[#0f766e]">
-                    เลือก {selectedCategories.length}
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {CATEGORIES.map((category) => {
-                  const isCatActive = selectedCategories.includes(category.id);
-                  let chipClass =
-                    "inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700";
-                  if (isCatActive) {
-                    chipClass =
-                      "inline-flex items-center gap-1 rounded-full border border-[#0d9488] bg-[#ecfdf5] px-2.5 py-1 text-[11px] font-bold text-[#0f766e]";
-                  }
-                  return (
-                    <button
-                      key={category.id}
-                      type="button"
-                      onClick={() => {
-                        handleCategoryToggle(category.id);
-                      }}
-                      className={chipClass}
-                    >
-                      {isCatActive && <Check className="h-3 w-3" />}
-                      <span>{category.shortLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="border-t border-slate-100 pt-2.5">
-              <p className="mb-1.5 text-[11px] font-medium text-slate-500">
-                คำค้นแนะนำ:
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {QUICK_SEARCH_SUGGESTIONS.map((term) => {
-                  return (
-                    <button
-                      key={term}
-                      type="button"
-                      onClick={() => {
-                        handleSearchChange(term);
-                      }}
-                      className="rounded-full bg-[#ecfdf5] px-2.5 py-1 text-[11px] font-semibold text-[#0d9488] transition hover:bg-emerald-100"
-                    >
-                      {term}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowMobileFilters((prev) => {
+                  return !prev;
+                });
+              }}
+              aria-label="ตัวกรองเพิ่มเติม"
+              className={mobileFilterBtnClass}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              {activeFilterCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#f97316] px-1 text-[9.5px] font-extrabold text-white ring-2 ring-white">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
           </div>
-        )}
+
+          {showMobileFilters && (
+            <div className="mt-2.5 max-h-[65vh] space-y-3 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3.5 shadow-md">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleAvailabilityToggle(!onlyAvailable);
+                  }}
+                  className={mobileAvailBtnClass}
+                >
+                  {mobileAvailLabel}
+                </button>
+
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearFeedFilters();
+                    }}
+                    className="text-xs font-bold text-rose-600 hover:underline"
+                  >
+                    ล้างทั้งหมด
+                  </button>
+                )}
+              </div>
+
+              {/* Mobile Multi-select Areas */}
+              <div className="border-t border-slate-100 pt-2.5">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <p className="text-[11.5px] font-bold text-slate-800">
+                    ตำบล (เลือกได้หลายอัน)
+                  </p>
+                  {selectedAreas.length > 0 && (
+                    <span className="rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[10px] font-bold text-[#0f766e]">
+                      เลือก {selectedAreas.length}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {areas.map((area) => {
+                    let isAreaActive = false;
+                    if (area.id === "all") {
+                      isAreaActive = selectedAreas.length === 0;
+                    } else {
+                      isAreaActive = selectedAreas.includes(area.id);
+                    }
+                    let chipClass =
+                      "inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700";
+                    if (isAreaActive) {
+                      chipClass =
+                        "inline-flex items-center gap-1 rounded-full bg-[#0d9488] px-2.5 py-1 text-[11px] font-bold text-white";
+                    }
+                    return (
+                      <button
+                        key={area.id}
+                        type="button"
+                        onClick={() => {
+                          handleAreaToggle(area.id);
+                        }}
+                        className={chipClass}
+                      >
+                        {isAreaActive && area.id !== "all" && (
+                          <Check className="h-3 w-3" />
+                        )}
+                        <span>{area.shortName}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Mobile Multi-select Categories */}
+              <div className="border-t border-slate-100 pt-2.5">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <p className="text-[11.5px] font-bold text-slate-800">
+                    หมวดหมู่ (เลือกได้หลายอัน)
+                  </p>
+                  {selectedCategories.length > 0 && (
+                    <span className="rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[10px] font-bold text-[#0f766e]">
+                      เลือก {selectedCategories.length}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {CATEGORIES.map((category) => {
+                    const isCatActive = selectedCategories.includes(
+                      category.id,
+                    );
+                    let chipClass =
+                      "inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700";
+                    if (isCatActive) {
+                      chipClass =
+                        "inline-flex items-center gap-1 rounded-full border border-[#0d9488] bg-[#ecfdf5] px-2.5 py-1 text-[11px] font-bold text-[#0f766e]";
+                    }
+                    return (
+                      <button
+                        key={category.id}
+                        type="button"
+                        onClick={() => {
+                          handleCategoryToggle(category.id);
+                        }}
+                        className={chipClass}
+                      >
+                        {isCatActive && <Check className="h-3 w-3" />}
+                        <span>{category.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100 pt-2.5">
+                <p className="mb-1.5 text-[11px] font-medium text-slate-500">
+                  คำค้นแนะนำ:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_SEARCH_SUGGESTIONS.map((term) => {
+                    return (
+                      <button
+                        key={term}
+                        type="button"
+                        onClick={() => {
+                          handleSearchChange(term);
+                        }}
+                        className="rounded-full bg-[#ecfdf5] px-2.5 py-1 text-[11px] font-semibold text-[#0d9488] transition hover:bg-emerald-100"
+                      >
+                        {term}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </header>
 
@@ -1250,17 +1331,88 @@ export function HomeScreen({
           {/* Center Main Content Column */}
           <div className="min-w-0 flex-1 space-y-3.5 md:space-y-4">
             {/* Conditional Emergency Alert Banner */}
-            {state.emergencyAlert.isEnabled && (
+            {isEmergencyVisible && (
               <div
                 role="alert"
-                className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 shadow-sm ${emergencyBannerClass}`}
+                aria-live="assertive"
+                className={`relative overflow-hidden rounded-2xl border pl-4 pr-3 py-3 md:pl-5 md:pr-4 md:py-3.5 ${emergencyTheme.container}`}
               >
-                <AlertTriangle
-                  className={`mt-0.5 h-4 w-4 shrink-0 ${emergencyIconClass}`}
+                {/* Left accent bar */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-y-0 left-0 w-1.5 ${emergencyTheme.accentBar}`}
                 />
-                <p className="text-[12px] font-semibold leading-snug md:text-[13px]">
-                  {state.emergencyAlert.message}
-                </p>
+                {/* Decorative glow + water waves */}
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full blur-2xl ${emergencyTheme.glow}`}
+                />
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 400 40"
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-6 w-full opacity-[0.12]"
+                >
+                  <path
+                    d="M0 20 Q 25 8 50 20 T 100 20 T 150 20 T 200 20 T 250 20 T 300 20 T 350 20 T 400 20 V40 H0 Z"
+                    fill="currentColor"
+                  />
+                </svg>
+
+                <div className="relative flex items-start gap-3">
+                  {/* Icon tile with pulsing halo */}
+                  <div className="relative mt-0.5 shrink-0">
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-0 animate-ping rounded-xl ${emergencyTheme.iconHalo}`}
+                    />
+                    <span
+                      className={`relative flex h-10 w-10 items-center justify-center rounded-xl text-white md:h-11 md:w-11 ${emergencyTheme.iconTile}`}
+                    >
+                      <AlertTriangle className="h-5 w-5" strokeWidth={2.4} />
+                    </span>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span
+                        className={`text-[11px] font-extrabold tracking-wide md:text-[12px] ${emergencyTheme.eyebrow}`}
+                      >
+                        ประกาศฉุกเฉิน
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-[1px] text-[10px] font-bold backdrop-blur-sm ${emergencyTheme.chip}`}
+                      >
+                        <span
+                          className={`inline-flex h-1.5 w-1.5 rounded-full ${emergencyTheme.chipDot}`}
+                        />
+                        {emergencyTheme.chipLabel}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 text-[10.5px] font-medium md:text-[11px] ${emergencyTheme.meta}`}
+                      >
+                        <Clock className="h-3 w-3" />
+                        อัปเดต {state.emergencyAlert.updatedAtLabel}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[13px] font-semibold leading-relaxed md:text-[14px]">
+                      {emergencyDisplayMessage}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label="ซ่อนประกาศ"
+                    onClick={() => {
+                      setDismissedEmergencyMessage(
+                        state.emergencyAlert.message,
+                      );
+                    }}
+                    className={`-mr-1 -mt-1 shrink-0 rounded-lg p-1.5 transition-colors ${emergencyTheme.closeBtn}`}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             )}
 
@@ -1276,7 +1428,7 @@ export function HomeScreen({
             <section
               role="tablist"
               aria-label="สลับโหมดการแสดงผล"
-              className="flex items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] md:gap-2"
+              className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-[0_6px_20px_-8px_rgba(15,23,42,0.12)] md:gap-1.5"
             >
               <button
                 type="button"
@@ -1285,10 +1437,20 @@ export function HomeScreen({
                 onClick={() => {
                   handleModePillClick("all");
                 }}
-                className={getAllPillClass()}
+                className={allTabStyles.button}
               >
-                <Home className="h-4 w-4 shrink-0" />
-                <span>ทั้งหมด</span>
+                <span className={allTabStyles.iconTile}>
+                  <LayoutGrid
+                    className="h-4 w-4 sm:h-[18px] sm:w-[18px]"
+                    strokeWidth={2.3}
+                  />
+                </span>
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <span className={allTabStyles.title}>ทั้งหมด</span>
+                  <span className={allTabStyles.subtitle}>
+                    ช่าง + ตลาดชุมชน
+                  </span>
+                </span>
               </button>
 
               <button
@@ -1298,14 +1460,26 @@ export function HomeScreen({
                 onClick={() => {
                   handleModePillClick("service");
                 }}
-                className={getServicePillClass()}
+                className={serviceTabStyles.button}
               >
-                <Wrench className="h-4 w-4 shrink-0" />
-                <span className="truncate sm:hidden">หาช่าง</span>
-                <span className="hidden items-center gap-2 truncate sm:inline-flex">
-                  <span>หาช่าง & แรงงาน</span>
-                  <span className={serviceCountBadgeClass}>
-                    ว่าง {onlineProvidersCount} คน
+                <span className={serviceTabStyles.iconTile}>
+                  <Wrench
+                    className="h-4 w-4 sm:h-[18px] sm:w-[18px]"
+                    strokeWidth={2.3}
+                  />
+                </span>
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <span className={serviceTabStyles.title}>
+                    <span className="sm:hidden">หาช่าง</span>
+                    <span className="hidden sm:inline">หาช่าง & แรงงาน</span>
+                  </span>
+                  <span className={serviceTabStyles.subtitle}>
+                    <span
+                      className={`inline-block h-1.5 w-1.5 shrink-0 animate-pulse rounded-full ${serviceTabStyles.liveDot}`}
+                    />
+                    <span className="truncate">
+                      ว่างตอนนี้ {onlineProvidersCount} คน
+                    </span>
                   </span>
                 </span>
               </button>
@@ -1317,12 +1491,23 @@ export function HomeScreen({
                 onClick={() => {
                   handleModePillClick("market");
                 }}
-                className={getMarketPillClass()}
+                className={marketTabStyles.button}
               >
-                <ShoppingCart className="h-4 w-4 shrink-0" />
-                <span className="truncate sm:hidden">ตลาด</span>
-                <span className="hidden truncate sm:inline">
-                  ตลาดชุมชน • รอบส่งเย็น 16:30
+                <span className={marketTabStyles.iconTile}>
+                  <ShoppingCart
+                    className="h-4 w-4 sm:h-[18px] sm:w-[18px]"
+                    strokeWidth={2.3}
+                  />
+                </span>
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <span className={marketTabStyles.title}>
+                    <span className="sm:hidden">ตลาด</span>
+                    <span className="hidden sm:inline">ตลาดชุมชน</span>
+                  </span>
+                  <span className={marketTabStyles.subtitle}>
+                    <Truck className="h-3 w-3 shrink-0" />
+                    <span className="truncate">รอบส่งเย็น 16:30</span>
+                  </span>
                 </span>
               </button>
             </section>
@@ -1361,10 +1546,7 @@ export function HomeScreen({
             </div>
 
             {/* Category Quick Grid (Mobile & Tablet only — Desktop uses left sidebar to avoid duplicate category filters) */}
-            <section
-              aria-label="หมวดหมู่บริการและตลาด"
-              className="lg:hidden"
-            >
+            <section aria-label="หมวดหมู่บริการและตลาด" className="lg:hidden">
               <div className={categoryGridClass}>
                 {visibleCategories.map((category) => {
                   const isSelected = selectedCategories.includes(category.id);
@@ -1424,7 +1606,9 @@ export function HomeScreen({
                   {activeMode === "all" && <Home className="h-4 w-4" />}
                 </span>
                 <h2 className="flex min-w-0 items-center gap-2 truncate text-[14px] font-extrabold text-slate-900 md:text-[16.5px]">
-                  <span className="truncate md:hidden">{mobileSectionHeading}</span>
+                  <span className="truncate md:hidden">
+                    {mobileSectionHeading}
+                  </span>
                   <span className="hidden truncate md:inline">
                     {sectionHeadingText}
                   </span>
@@ -1644,7 +1828,10 @@ export function HomeScreen({
                   const tagClass = getNewsTagClass(item.categoryTag);
                   if (!authUser) {
                     return (
-                      <div key={item.id} className="block py-3 first:pt-3 last:pb-1">
+                      <div
+                        key={item.id}
+                        className="block py-3 first:pt-3 last:pb-1"
+                      >
                         <span
                           className={`inline-flex rounded-md px-2 py-0.5 text-[10.5px] font-bold ${tagClass}`}
                         >

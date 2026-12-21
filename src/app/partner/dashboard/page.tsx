@@ -1,7 +1,9 @@
+import type { PartnerListingRecord } from "@/types/klaibaan";
+
 import { PartnerDashboardScreen } from "@/components/partner/PartnerDashboardScreen";
+
 import { getCurrentAuthUser } from "@/lib/supabase/auth";
 import { getPartnerListingsForUser } from "@/lib/supabase/partner";
-import type { PartnerListingRecord } from "@/types/klaibaan";
 
 export const dynamic = "force-dynamic";
 

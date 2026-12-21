@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { weightedRandomRotateBanners } from "@/lib/ranking";
+
 import type { BannerItem, CategoryId } from "@/types/klaibaan";
+
+import { weightedRandomRotateBanners } from "@/lib/ranking";
 
 interface BannerSliderProps {
   banners: BannerItem[];

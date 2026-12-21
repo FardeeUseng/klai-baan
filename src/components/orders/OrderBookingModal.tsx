@@ -1,34 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+
 import {
-  AlertCircle,
-  Banknote,
-  CalendarClock,
-  CheckCircle2,
-  ChevronDown,
-  Loader2,
-  MapPin,
-  ShoppingBag,
-  Smartphone,
-  Wrench,
   X,
+  Wrench,
+  MapPin,
+  Loader2,
+  Banknote,
+  Smartphone,
+  ChevronDown,
+  ShoppingBag,
+  AlertCircle,
+  CheckCircle2,
+  CalendarClock,
 } from "lucide-react";
-import { createOrderAction } from "@/app/actions/orders";
-import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
-import { LoadingOverlay } from "@/components/ui/LoadingOverlay";
-import { getAreaById, validateThaiPhone } from "@/lib/format";
-import {
-  clearOrderDraft,
-  loadOrderDraft,
-  saveOrderDraft,
-} from "@/lib/orders";
-import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
-import { getShopPath } from "@/lib/username";
+
 import type { ListingItem } from "@/types/klaibaan";
 import { OrderType, PaymentMethod } from "@/types/order";
+
+import { createOrderAction } from "@/app/actions/orders";
+
+import { LoadingOverlay } from "@/components/ui/LoadingOverlay";
+import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+
+import { getShopPath } from "@/lib/username";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
+import { getAreaById, validateThaiPhone } from "@/lib/format";
+import { loadOrderDraft, saveOrderDraft, clearOrderDraft } from "@/lib/orders";
 
 interface OrderBookingModalProps {
   isOpen: boolean;
@@ -57,14 +58,16 @@ export function OrderBookingModal({
 
   const [isMounted, setIsMounted] = useState(false);
   const [itemsSummary, setItemsSummary] = useState("");
-  const [scheduledAt, setScheduledAt] = useState("วันนี้ (นัดหมายเวลาอีกครั้ง)");
+  const [scheduledAt, setScheduledAt] = useState(
+    "วันนี้ (นัดหมายเวลาอีกครั้ง)",
+  );
   const [serviceAddress, setServiceAddress] = useState("");
   const [subDistrict, setSubDistrict] = useState(defaultAreaShort);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [totalAmount, setTotalAmount] = useState(String(listing.startingPrice));
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
-    PaymentMethod.Cash
+    PaymentMethod.Cash,
   );
   const [note, setNote] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -163,7 +166,8 @@ export function OrderBookingModal({
 
   let modalTitle = "จองคิวบริการออนไลน์";
   let itemsLabel = "รายละเอียดงานที่ต้องการให้ช่างช่วย *";
-  let itemsPlaceholder = "เช่น แอร์ห้องนอนไม่เย็น มีน้ำหยด ต้องการล้างแอร์ 1 เครื่อง";
+  let itemsPlaceholder =
+    "เช่น แอร์ห้องนอนไม่เย็น มีน้ำหยด ต้องการล้างแอร์ 1 เครื่อง";
   let submitLabel = "ยืนยันจองคิวและติดตามสถานะ";
   let accentBgClass = "from-[#0f766e] to-[#0d9488]";
   let isMarket = false;
@@ -224,7 +228,10 @@ export function OrderBookingModal({
         paymentMethod,
       });
       const returnPath = `${getShopPath(listing)}?openOrder=1`;
-      showToast("กรุณาเข้าสู่ระบบเพื่อยืนยันคำสั่งซื้อ (เก็บข้อมูลที่กรอกไว้ให้แล้วครับ)", "warning");
+      showToast(
+        "กรุณาเข้าสู่ระบบเพื่อยืนยันคำสั่งซื้อ (เก็บข้อมูลที่กรอกไว้ให้แล้วครับ)",
+        "warning",
+      );
       onClose();
       router.push(`/login?next=${encodeURIComponent(returnPath)}`);
       return;
@@ -274,7 +281,10 @@ export function OrderBookingModal({
       }
 
       clearOrderDraft(listing.id);
-      showToast(`สร้างคำสั่งซื้อ ${result.data.orderCode} เรียบร้อยแล้ว`, "success");
+      showToast(
+        `สร้างคำสั่งซื้อ ${result.data.orderCode} เรียบร้อยแล้ว`,
+        "success",
+      );
       onClose();
       router.push(`/orders/${result.data.orderCode}`);
     } catch {
@@ -356,20 +366,26 @@ export function OrderBookingModal({
           {restoredDraftNotice && (
             <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-[#ecfdf5] px-3 py-2 text-xs font-semibold text-[#0f766e]">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>กู้คืนข้อมูลคำสั่งซื้อที่คุณกรอกไว้ก่อนเข้าสู่ระบบแล้วครับ</span>
+              <span>
+                กู้คืนข้อมูลคำสั่งซื้อที่คุณกรอกไว้ก่อนเข้าสู่ระบบแล้วครับ
+              </span>
             </div>
           )}
 
           {!restoredDraftNotice && prefilledFromProfile && authUser && (
             <div className="flex items-center gap-2 rounded-xl border border-teal-200/80 bg-[#ecfdf5] px-3 py-2 text-[11.5px] font-medium text-[#0f766e]">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0d9488]" />
-              <span>ดึงข้อมูลติดต่อจากโปรไฟล์ของคุณให้อัตโนมัติแล้ว (แก้ไขเฉพาะออเดอร์นี้ได้)</span>
+              <span>
+                ดึงข้อมูลติดต่อจากโปรไฟล์ของคุณให้อัตโนมัติแล้ว
+                (แก้ไขเฉพาะออเดอร์นี้ได้)
+              </span>
             </div>
           )}
 
           {!authUser && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] font-medium text-amber-900">
-              กรุณาเข้าสู่ระบบก่อนยืนยันคำสั่งซื้อ เพื่อติดตามสถานะแบบเรียลไทม์ครับ
+              กรุณาเข้าสู่ระบบก่อนยืนยันคำสั่งซื้อ
+              เพื่อติดตามสถานะแบบเรียลไทม์ครับ
             </div>
           )}
 
@@ -599,6 +615,6 @@ export function OrderBookingModal({
         subMessage="ระบบกำลังบันทึกข้อมูลและเปิดหน้าติดตามสถานะ"
       />
     </div>,
-    document.body
+    document.body,
   );
 }

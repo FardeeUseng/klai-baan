@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
+
 import { PartnerRegisterScreen } from "@/components/partner/PartnerRegisterScreen";
+
 import { getCurrentAuthUser } from "@/lib/supabase/auth";
 import { hasPendingListingForUser } from "@/lib/supabase/partner";
 

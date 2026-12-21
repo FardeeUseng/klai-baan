@@ -1,7 +1,8 @@
+import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
+
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { cookies } from "next/headers";
 
 function normalizeSupabaseUrl(rawUrl: string): string {
   try {
@@ -43,7 +44,7 @@ export async function createClient(): Promise<SupabaseClient | null> {
   }
 
   const url = normalizeSupabaseUrl(
-    process.env.NEXT_PUBLIC_SUPABASE_URL as string
+    process.env.NEXT_PUBLIC_SUPABASE_URL as string,
   );
   const anonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string).trim();
   const cookieStore = await cookies();
@@ -72,9 +73,11 @@ export function createAdminClient(): SupabaseClient | null {
   }
 
   const url = normalizeSupabaseUrl(
-    process.env.NEXT_PUBLIC_SUPABASE_URL as string
+    process.env.NEXT_PUBLIC_SUPABASE_URL as string,
   );
-  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY as string).trim();
+  const serviceRoleKey = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY as string
+  ).trim();
 
   return createSupabaseJsClient(url, serviceRoleKey, {
     auth: {

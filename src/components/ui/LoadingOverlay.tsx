@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useEffect, useState } from "react";
+
+import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
 import { WaengBackdropFlanks } from "@/components/ui/WaengBackdropFlanks";
 import { WaengCulturalBanner } from "@/components/ui/WaengCulturalBanner";
-import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
 
 interface LoadingOverlayProps {
   isOpen: boolean;
@@ -87,6 +88,6 @@ export function LoadingOverlay({
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

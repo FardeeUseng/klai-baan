@@ -1,6 +1,7 @@
 "use client";
 
 import { ImageIcon, Leaf } from "lucide-react";
+
 import { FlyingHornbillSilhouette } from "@/components/ui/HornbillIcon";
 
 interface ShopCoverPlaceholderProps {

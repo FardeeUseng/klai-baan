@@ -1,7 +1,7 @@
 import {
-  DEFAULT_EMERGENCY_ALERT,
   INITIAL_BANNERS,
   INITIAL_CART_ITEMS,
+  DEFAULT_EMERGENCY_ALERT,
   INITIAL_PENDING_PARTNERS,
 } from "@/data/mockData";
 import type { PersistedAppState } from "@/types/klaibaan";
@@ -66,12 +66,18 @@ export function loadPersistedState(): PersistedAppState {
     }
 
     let selectedCategory = fallback.preferences.selectedCategory;
-    if (parsed.preferences && parsed.preferences.selectedCategory !== undefined) {
+    if (
+      parsed.preferences &&
+      parsed.preferences.selectedCategory !== undefined
+    ) {
       selectedCategory = parsed.preferences.selectedCategory;
     }
 
     let onlyAvailable = fallback.preferences.onlyAvailable;
-    if (parsed.preferences && typeof parsed.preferences.onlyAvailable === "boolean") {
+    if (
+      parsed.preferences &&
+      typeof parsed.preferences.onlyAvailable === "boolean"
+    ) {
       onlyAvailable = parsed.preferences.onlyAvailable;
     }
 
@@ -86,7 +92,10 @@ export function loadPersistedState(): PersistedAppState {
     }
 
     let listingOverrides = fallback.listingOverrides;
-    if (parsed.listingOverrides && typeof parsed.listingOverrides === "object") {
+    if (
+      parsed.listingOverrides &&
+      typeof parsed.listingOverrides === "object"
+    ) {
       listingOverrides = parsed.listingOverrides;
     }
 

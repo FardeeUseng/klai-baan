@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
+
 import type { NextRequest } from "next/server";
+
 import { isUuid } from "@/lib/supabase/types";
 
 function normalizeSupabaseUrl(rawUrl: string): string {

@@ -1,5 +1,3 @@
-import type { AuthUserInfo } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/server";
 import {
   mapListingRowToItem,
   mapSubDistrictRowToArea,
@@ -9,10 +7,13 @@ import type {
   SupabaseSubDistrictRow,
 } from "@/lib/supabase/types";
 import type {
+  SubDistrictId,
   PartnerApprovalStatus,
   PartnerListingRecord,
-  SubDistrictId,
 } from "@/types/klaibaan";
+import type { AuthUserInfo } from "@/lib/auth";
+
+import { createAdminClient } from "@/lib/supabase/server";
 
 function normalizeApprovalStatus(raw: string): PartnerApprovalStatus {
   if (raw === "approved") {
@@ -25,7 +26,7 @@ function normalizeApprovalStatus(raw: string): PartnerApprovalStatus {
 }
 
 export async function hasPendingListingForUser(
-  userId: string
+  userId: string,
 ): Promise<boolean> {
   const supabase = createAdminClient();
   if (!supabase) {
@@ -46,7 +47,7 @@ export async function hasPendingListingForUser(
 }
 
 export async function getPartnerListingsForUser(
-  user: AuthUserInfo
+  user: AuthUserInfo,
 ): Promise<PartnerListingRecord[]> {
   const supabase = createAdminClient();
   if (!supabase) {
@@ -107,7 +108,10 @@ export async function getPartnerListingsForUser(
 
     const mapped = mapListingRowToItem(enrichedRow);
     let rawAvatarUrl: string | null = null;
-    if (typeof row.avatar_url === "string" && row.avatar_url.trim().length > 0) {
+    if (
+      typeof row.avatar_url === "string" &&
+      row.avatar_url.trim().length > 0
+    ) {
       rawAvatarUrl = row.avatar_url.trim();
     }
     let rawCoverUrl: string | null = null;
@@ -165,7 +169,8 @@ export async function getPartnerListingsForUser(
       approvalStatus: normalizeApprovalStatus(row.approval_status),
       rejectionReason,
       createdAt: row.created_at ?? new Date().toISOString(),
-      lastActiveAt: row.last_active_at ?? row.created_at ?? new Date().toISOString(),
+      lastActiveAt:
+        row.last_active_at ?? row.created_at ?? new Date().toISOString(),
     });
   }
 

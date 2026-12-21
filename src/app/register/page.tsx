@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+
 import { LoginScreen } from "@/components/auth/LoginScreen";
 import { SimplePageSkeleton } from "@/components/ui/PageSkeletons";
 

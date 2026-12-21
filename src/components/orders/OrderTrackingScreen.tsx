@@ -1,53 +1,58 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+
 import {
-  AlertCircle,
-  ArrowLeft,
-  Banknote,
-  CalendarClock,
   Check,
-  CheckCircle2,
   Clock,
-  ExternalLink,
-  ImagePlus,
-  Loader2,
-  MapPin,
-  MessageCircle,
   Phone,
   Radio,
-  Receipt,
-  ShieldCheck,
-  Smartphone,
+  MapPin,
   XCircle,
+  Receipt,
+  Loader2,
+  Banknote,
+  ImagePlus,
+  ArrowLeft,
+  Smartphone,
+  ShieldCheck,
+  AlertCircle,
+  CheckCircle2,
+  ExternalLink,
+  MessageCircle,
+  CalendarClock,
 } from "lucide-react";
+
+import type {
+  OrderRecord,
+  OrderListingSummary,
+  OrderStatusLogRecord,
+} from "@/types/order";
+import { OrderStatus, PaymentMethod } from "@/types/order";
+
 import {
   attachPaymentSlipAction,
   cancelOrderByCustomerAction,
   getOrderSignedSlipUrlAction,
   updateOrderStatusByPartnerAction,
 } from "@/app/actions/orders";
+
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+
 import {
+  getOrderTypeLabel,
+  getOrderStatusMeta,
+  getNextPartnerStatus,
+  normalizeOrderStatus,
+  getPaymentMethodLabel,
   ORDER_STATUS_SEQUENCE,
   canCustomerCancelOrder,
   formatThaiOrderTimestamp,
-  getNextPartnerStatus,
-  getOrderStatusMeta,
-  getOrderTypeLabel,
-  getPaymentMethodLabel,
-  normalizeOrderStatus,
   validatePaymentSlipFile,
 } from "@/lib/orders";
-import { createClient } from "@/lib/supabase/client";
 import { getShopPath } from "@/lib/username";
-import { OrderStatus, PaymentMethod } from "@/types/order";
-import type {
-  OrderListingSummary,
-  OrderRecord,
-  OrderStatusLogRecord,
-} from "@/types/order";
+import { createClient } from "@/lib/supabase/client";
 
 interface OrderTrackingScreenProps {
   initialOrder: OrderRecord;
@@ -70,7 +75,7 @@ export function OrderTrackingScreen({
   const [order, setOrder] = useState<OrderRecord>(initialOrder);
   const [logs, setLogs] = useState<OrderStatusLogRecord[]>(initialLogs);
   const [signedSlipUrl, setSignedSlipUrl] = useState<string | null>(
-    initialSignedSlipUrl
+    initialSignedSlipUrl,
   );
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
   const [isUploadingSlip, setIsUploadingSlip] = useState(false);
@@ -102,7 +107,7 @@ export function OrderTrackingScreen({
               return {
                 ...prev,
                 status: normalizeOrderStatus(
-                  String(nextRow.status ?? prev.status)
+                  String(nextRow.status ?? prev.status),
                 ),
                 payment_slip_path:
                   nextRow.payment_slip_path ?? prev.payment_slip_path,
@@ -121,7 +126,7 @@ export function OrderTrackingScreen({
               });
             }
           }
-        }
+        },
       )
       .on(
         "postgres_changes",
@@ -135,7 +140,10 @@ export function OrderTrackingScreen({
           const row = payload.new as Record<string, unknown>;
           if (row && typeof row.id === "string") {
             let fromStatus: OrderStatus | null = null;
-            if (typeof row.from_status === "string" && row.from_status.length > 0) {
+            if (
+              typeof row.from_status === "string" &&
+              row.from_status.length > 0
+            ) {
               fromStatus = normalizeOrderStatus(row.from_status);
             }
             let noteText: string | null = null;
@@ -143,7 +151,10 @@ export function OrderTrackingScreen({
               noteText = row.note.trim();
             }
             let changedBy: string | null = null;
-            if (typeof row.changed_by === "string" && row.changed_by.length > 0) {
+            if (
+              typeof row.changed_by === "string" &&
+              row.changed_by.length > 0
+            ) {
               changedBy = row.changed_by;
             }
             const insertedLog: OrderStatusLogRecord = {
@@ -165,7 +176,7 @@ export function OrderTrackingScreen({
               return [...prev, insertedLog];
             });
           }
-        }
+        },
       )
       .subscribe((status) => {
         setIsRealtimeConnected(status === "SUBSCRIBED");
@@ -191,7 +202,7 @@ export function OrderTrackingScreen({
     nextPartnerStatus !== null;
 
   async function handleSlipFileSelected(
-    event: React.ChangeEvent<HTMLInputElement>
+    event: React.ChangeEvent<HTMLInputElement>,
   ) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -246,7 +257,8 @@ export function OrderTrackingScreen({
       setOrder((prev) => {
         return {
           ...prev,
-          payment_slip_path: attachResult.data?.slipPath ?? prev.payment_slip_path,
+          payment_slip_path:
+            attachResult.data?.slipPath ?? prev.payment_slip_path,
         };
       });
       if (attachResult.data.signedUrl) {
@@ -389,7 +401,9 @@ export function OrderTrackingScreen({
             <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800">
               <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-500" />
               <div>
-                <p className="text-sm font-extrabold">คำสั่งซื้อถูกยกเลิกแล้ว</p>
+                <p className="text-sm font-extrabold">
+                  คำสั่งซื้อถูกยกเลิกแล้ว
+                </p>
                 {order.cancel_reason && (
                   <p className="mt-0.5 text-xs">
                     เหตุผล: {order.cancel_reason}
@@ -404,7 +418,7 @@ export function OrderTrackingScreen({
               {ORDER_STATUS_SEQUENCE.map((stepStatus, index) => {
                 const stepMeta = getOrderStatusMeta(
                   stepStatus,
-                  order.order_type
+                  order.order_type,
                 );
                 const isDone = currentStepIndex > index;
                 const isCurrent = currentStepIndex === index;
@@ -546,7 +560,9 @@ export function OrderTrackingScreen({
               <p className="flex items-start gap-2">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#0d9488]" />
                 <span>
-                  <strong className="text-slate-900">ที่อยู่ / จุดนัดหมาย:</strong>{" "}
+                  <strong className="text-slate-900">
+                    ที่อยู่ / จุดนัดหมาย:
+                  </strong>{" "}
                   {order.service_address} ({order.sub_district})
                 </span>
               </p>
@@ -726,7 +742,7 @@ export function OrderTrackingScreen({
               {logs.map((log) => {
                 const toMeta = getOrderStatusMeta(
                   log.to_status,
-                  order.order_type
+                  order.order_type,
                 );
                 return (
                   <div key={log.id} className="relative">
@@ -737,7 +753,9 @@ export function OrderTrackingScreen({
                       {toMeta.label}
                     </p>
                     {log.note && (
-                      <p className="mt-0.5 text-xs text-slate-600">{log.note}</p>
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        {log.note}
+                      </p>
                     )}
                     <p className="mt-0.5 text-[11px] text-slate-400">
                       {formatThaiOrderTimestamp(log.created_at)}

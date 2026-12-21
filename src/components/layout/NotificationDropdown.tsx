@@ -1,19 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+
+import type { NotificationItem } from "@/types/klaibaan";
+
 import {
-  AlertTriangle,
   Bell,
+  Package,
   CheckCheck,
+  ShieldCheck,
   ChevronRight,
   MessageSquare,
-  Package,
-  ShieldCheck,
+  AlertTriangle,
 } from "lucide-react";
+
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
-import type { NotificationItem } from "@/types/klaibaan";
+
+import { cn } from "@/lib/utils";
 
 interface NotificationDropdownProps {
   variant?: "desktop" | "mobile";
@@ -89,6 +94,7 @@ export function NotificationDropdown({
 
     document.addEventListener("mousedown", handleMouseDown);
     document.addEventListener("keydown", handleKeyDown);
+
     return () => {
       document.removeEventListener("mousedown", handleMouseDown);
       document.removeEventListener("keydown", handleKeyDown);
@@ -179,7 +185,11 @@ export function NotificationDropdown({
                 onClick={() => {
                   markAllNotificationsRead();
                 }}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#0f766e] shadow-xs ring-1 ring-teal-200/80 transition hover:bg-emerald-50"
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-full bg-white",
+                  "px-2.5 py-1 text-[11px] font-bold text-[#0f766e] shadow-xs ring-1",
+                  "ring-teal-200/80 transition hover:bg-emerald-50",
+                )}
               >
                 <CheckCheck className="h-3.5 w-3.5" />
                 <span>อ่านทั้งหมด</span>
@@ -191,7 +201,12 @@ export function NotificationDropdown({
           <div className="max-h-[360px] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
             {notifications.length === 0 && (
               <div className="px-4 py-10 text-center">
-                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                <div
+                  className={cn(
+                    "mx-auto flex h-11 w-11 items-center justify-center",
+                    "rounded-2xl bg-slate-100 text-slate-400",
+                  )}
+                >
                   <Bell className="h-5 w-5" />
                 </div>
                 <p className="mt-2.5 text-[13px] font-bold text-slate-700">
@@ -208,6 +223,7 @@ export function NotificationDropdown({
               if (!item.isRead) {
                 rowBgClass = "bg-emerald-50/45 hover:bg-emerald-50/80";
               }
+
               return (
                 <Link
                   key={item.id}
@@ -241,7 +257,12 @@ export function NotificationDropdown({
           </div>
 
           {/* Dropdown Footer */}
-          <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-4 py-2.5">
+          <div
+            className={cn(
+              "flex items-center justify-between gap-2",
+              "border-t border-slate-100 bg-slate-50/80 px-4 py-2.5",
+            )}
+          >
             <Link
               href="/profile?tab=orders"
               onClick={() => {
@@ -256,7 +277,10 @@ export function NotificationDropdown({
               onClick={() => {
                 setIsOpen(false);
               }}
-              className="inline-flex items-center gap-0.5 text-[11.5px] font-bold text-[#0d9488] transition hover:text-[#0f766e] hover:underline"
+              className={cn(
+                "inline-flex items-center gap-0.5 text-[11.5px] font-bold text-[#0d9488]",
+                "transition hover:text-[#0f766e] hover:underline",
+              )}
             >
               <span>ดูทั้งหมด</span>
               <ChevronRight className="h-3.5 w-3.5" />

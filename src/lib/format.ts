@@ -1,12 +1,13 @@
-import { AREAS, CATEGORIES, QUICK_TAGS } from "@/data/mockData";
 import type {
   AreaOption,
-  BatchDeliveryGroup,
   CategoryId,
-  CategoryItem,
   QuickTagId,
+  CategoryItem,
   SubDistrictId,
+  BatchDeliveryGroup,
 } from "@/types/klaibaan";
+
+import { AREAS, CATEGORIES, QUICK_TAGS } from "@/data/mockData";
 
 export function getAreaById(areaId: SubDistrictId): AreaOption {
   const found = AREAS.find((area) => {
@@ -114,14 +115,16 @@ export function validateThaiPhone(rawPhone: string): PhoneValidationResult {
     return {
       isValid: false,
       digits,
-      errorMessage: "กรุณากรอกมือถือ 10 หลัก (เช่น 081-234-5678) หรือเบอร์บ้าน 9 หลัก",
+      errorMessage:
+        "กรุณากรอกมือถือ 10 หลัก (เช่น 081-234-5678) หรือเบอร์บ้าน 9 หลัก",
     };
   }
 
   return {
     isValid: false,
     digits,
-    errorMessage: "กรุณากรอกเบอร์ไทยที่ขึ้นต้นด้วย 06, 08, 09 หรือเบอร์บ้าน 02–07",
+    errorMessage:
+      "กรุณากรอกเบอร์ไทยที่ขึ้นต้นด้วย 06, 08, 09 หรือเบอร์บ้าน 02–07",
   };
 }
 
@@ -159,17 +162,19 @@ export function buildBatchDeliveryCopyText(group: BatchDeliveryGroup): string {
     }
 
     lines.push(
-      `${index + 1}. [${order.id}] ${order.customerName} (${order.phone})`
+      `${index + 1}. [${order.id}] ${order.customerName} (${order.phone})`,
     );
     lines.push(`   ที่อยู่: ${order.houseAddress}`);
     lines.push(
-      `   รายการ: ${order.shopName} - ${order.itemsSummary} | ${paymentLabel}${noteLine}`
+      `   รายการ: ${order.shopName} - ${order.itemsSummary} | ${paymentLabel}${noteLine}`,
     );
   });
 
   lines.push(`--------------------------------`);
   lines.push(`ยอดรวมทั้งรอบ: ${totalAmount.toLocaleString("th-TH")} บาท`);
-  lines.push(`ยอดต้องเก็บเงินปลายทาง (COD): ${codAmount.toLocaleString("th-TH")} บาท`);
+  lines.push(
+    `ยอดต้องเก็บเงินปลายทาง (COD): ${codAmount.toLocaleString("th-TH")} บาท`,
+  );
 
   return lines.join("\n");
 }

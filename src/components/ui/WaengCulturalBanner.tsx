@@ -1,7 +1,11 @@
 "use client";
 
 import { useId } from "react";
-import { FlyingHornbillSilhouette, HornbillIcon } from "@/components/ui/HornbillIcon";
+
+import {
+  HornbillIcon,
+  FlyingHornbillSilhouette,
+} from "@/components/ui/HornbillIcon";
 
 export type WaengBannerAccent = "emerald" | "amber" | "rose";
 

@@ -1,19 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import Link from "next/link";
-import {
-  LogIn,
-  PhoneCall,
-  ShieldCheck,
-  UserPlus,
-  X,
-} from "lucide-react";
+import { createPortal } from "react-dom";
+import { useEffect, useState } from "react";
+import { LogIn, PhoneCall, ShieldCheck, UserPlus, X } from "lucide-react";
+
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
+import { HexLockGraphic } from "@/components/ui/WaengGraphicIcons";
 import { WaengBackdropFlanks } from "@/components/ui/WaengBackdropFlanks";
 import { WaengCulturalBanner } from "@/components/ui/WaengCulturalBanner";
-import { HexLockGraphic } from "@/components/ui/WaengGraphicIcons";
-import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 
 interface AuthGateModalProps {
   isOpen: boolean;
@@ -46,12 +41,15 @@ export function AuthGateModal({
     if (!isOpen) {
       return;
     }
+
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         onClose();
       }
     }
+
     window.addEventListener("keydown", handleKeyDown);
+
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
@@ -151,7 +149,8 @@ export function AuthGateModal({
                 <ShieldCheck className="h-3.5 w-3.5" />
               </span>
               <span>
-                หลังเข้าสู่ระบบจะพากลับหน้าร้านและเปิดฟอร์ม{actionLabel}ให้อัตโนมัติ
+                หลังเข้าสู่ระบบจะพากลับหน้าร้านและเปิดฟอร์ม{actionLabel}
+                ให้อัตโนมัติ
               </span>
             </div>
 
@@ -193,6 +192,6 @@ export function AuthGateModal({
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

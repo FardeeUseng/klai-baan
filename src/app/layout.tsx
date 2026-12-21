@@ -1,11 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { fetchLiveSupabaseStateAction } from "@/app/actions/klaibaan";
+
 import type { LiveSupabaseSnapshot } from "@/app/actions/klaibaan";
+import { fetchLiveSupabaseStateAction } from "@/app/actions/klaibaan";
+
 import { AppShell } from "@/components/layout/AppShell";
 import { KlaiBaanProvider } from "@/components/providers/KlaiBaanProvider";
+
 import type { AuthUserInfo } from "@/lib/auth";
 import { getMetadataBaseUrl } from "@/lib/site";
 import { getCurrentAuthUser } from "@/lib/supabase/auth";
+
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
@@ -58,6 +62,7 @@ export default async function RootLayout({
 }>) {
   let initialSupabaseSnapshot: LiveSupabaseSnapshot | null = null;
   let initialAuthUser: AuthUserInfo | null = null;
+
   try {
     const result = await fetchLiveSupabaseStateAction();
     if (result.ok && result.mode === "supabase" && result.data) {
@@ -66,6 +71,7 @@ export default async function RootLayout({
   } catch {
     initialSupabaseSnapshot = null;
   }
+
   try {
     initialAuthUser = await getCurrentAuthUser();
   } catch {

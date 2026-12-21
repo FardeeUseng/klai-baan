@@ -1,69 +1,78 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+
 import {
-  ArrowRight,
-  Bookmark,
+  Eye,
+  User,
+  Mail,
+  Lock,
+  Star,
+  Leaf,
+  Clock,
+  Store,
+  Phone,
+  Smile,
+  EyeOff,
+  LogOut,
+  MapPin,
+  Trash2,
   Camera,
-  CheckCircle2,
+  Circle,
+  Loader2,
+  Package,
+  Sparkles,
+  Bookmark,
+  KeyRound,
+  RotateCcw,
+  Lightbulb,
+  ArrowRight,
+  ShieldCheck,
   ChevronDown,
   ChevronRight,
-  Circle,
-  Clock,
-  Eye,
-  EyeOff,
-  KeyRound,
-  LayoutDashboard,
-  Leaf,
-  Lightbulb,
-  Loader2,
-  Lock,
-  LogOut,
-  Mail,
-  MapPin,
+  CheckCircle2,
   MessageCircle,
-  Package,
-  Phone,
-  RotateCcw,
-  ShieldCheck,
-  Smile,
-  Sparkles,
-  Star,
-  Store,
-  Trash2,
-  User,
+  LayoutDashboard,
 } from "lucide-react";
+
+import type { PartnerListingRecord, SubDistrictId } from "@/types/klaibaan";
+
 import {
   updateUserPasswordAction,
   updateUserProfileAction,
 } from "@/app/actions/klaibaan";
-import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
-import { CategoryIcon } from "@/components/home/CategoryIcon";
-import { CustomerOrdersTab } from "@/components/orders/CustomerOrdersTab";
+
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+import { CategoryIcon } from "@/components/home/CategoryIcon";
 import { LoadingOverlay } from "@/components/ui/LoadingOverlay";
+import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+import { CustomerOrdersTab } from "@/components/orders/CustomerOrdersTab";
+
 import { CATEGORIES } from "@/data/mockData";
+
 import { getShopPath } from "@/lib/username";
 import { getRoleDisplayLabel } from "@/lib/auth";
-import {
-  getAreaById,
-  getCategoryById,
-  validateThaiPhone,
-} from "@/lib/format";
 import { isValidImageFile, uploadPartnerImageFile } from "@/lib/uploadMedia";
-import type { PartnerListingRecord, SubDistrictId } from "@/types/klaibaan";
+import { getAreaById, getCategoryById, validateThaiPhone } from "@/lib/format";
 
-type ProfileTabId = "personal" | "orders" | "saved" | "security" | "preferences";
+type ProfileTabId =
+  | "personal"
+  | "orders"
+  | "saved"
+  | "security"
+  | "preferences";
 
 interface ProfileViewProps {
   initialOwnedListings?: PartnerListingRecord[];
   initialTab?: string | null;
 }
 
-function resolveInitialProfileTab(rawTab: string | null | undefined): ProfileTabId {
+function resolveInitialProfileTab(
+  rawTab: string | null | undefined,
+): ProfileTabId {
   switch (rawTab) {
     case "orders":
       return "orders";
@@ -112,7 +121,7 @@ export function ProfileView({
   const [tambon, setTambon] = useState(authUser?.tambon ?? "");
   const [lineId, setLineId] = useState(authUser?.lineId ?? "");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
-    authUser?.avatarUrl ?? null
+    authUser?.avatarUrl ?? null,
   );
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -199,7 +208,7 @@ export function ProfileView({
   const isAdminUser = Boolean(authUser && authUser.role === "admin");
   const hasAnyShop = initialOwnedListings.length > 0;
   const isPartnerUser = Boolean(
-    !isAdminUser && (hasAnyShop || (authUser && authUser.role === "partner"))
+    !isAdminUser && (hasAnyShop || (authUser && authUser.role === "partner")),
   );
 
   let roleSubtitle = "สมาชิกชุมชน ประจำอำเภอแว้ง (ดินแดนนกเงือก)";
@@ -225,7 +234,8 @@ export function ProfileView({
     cameraBtnClass =
       "absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-900 text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60";
   } else if (approvedShops.length > 0 || isPartnerUser) {
-    roleSubtitle = "โหมดพาร์ทเนอร์ / เจ้าของร้าน ประจำอำเภอแว้ง (ดินแดนนกเงือก)";
+    roleSubtitle =
+      "โหมดพาร์ทเนอร์ / เจ้าของร้าน ประจำอำเภอแว้ง (ดินแดนนกเงือก)";
     verifiedBadgeText = "พาร์ทเนอร์ร้านค้า • อ.แว้ง";
     profileBannerGradient =
       "relative h-[126px] w-full overflow-hidden bg-gradient-to-br from-[#c2410c] via-[#f97316] to-amber-400";
@@ -250,7 +260,7 @@ export function ProfileView({
   }
 
   async function handleAvatarFileChange(
-    event: React.ChangeEvent<HTMLInputElement>
+    event: React.ChangeEvent<HTMLInputElement>,
   ) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -260,7 +270,7 @@ export function ProfileView({
     if (!isValidImageFile(file)) {
       showToast(
         "รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 4 MB ต่อรูป",
-        "warning"
+        "warning",
       );
       return;
     }
@@ -447,7 +457,7 @@ export function ProfileView({
   const clickedCategoryIdSet = new Set(
     clickedCategories.map((entry) => {
       return entry[0];
-    })
+    }),
   );
   const unclickedCategories = CATEGORIES.filter((category) => {
     return !clickedCategoryIdSet.has(category.id);
@@ -539,7 +549,9 @@ export function ProfileView({
             <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
             <span>บัญชีของฉัน</span>
             <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-            <span className="font-bold text-slate-800">โปรไฟล์ &amp; ตั้งค่า</span>
+            <span className="font-bold text-slate-800">
+              โปรไฟล์ &amp; ตั้งค่า
+            </span>
           </nav>
 
           <h1 className="text-[22px] font-extrabold tracking-tight text-slate-900 md:text-[26px]">
@@ -1002,9 +1014,7 @@ export function ProfileView({
                               );
                             });
                             if (matchedArea) {
-                              setSelectedArea(
-                                matchedArea.id as SubDistrictId
-                              );
+                              setSelectedArea(matchedArea.id as SubDistrictId);
                             }
                           }}
                           className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-10 pr-9 text-sm font-medium text-slate-900 focus:border-[#f97316] focus:outline-none"
@@ -1052,7 +1062,8 @@ export function ProfileView({
                     <p className="flex items-center gap-1.5 text-xs text-slate-500">
                       <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-500" />
                       <span>
-                        ชื่อ-นามสกุล เบอร์โทร และตำบลจะถูกกรอกให้อัตโนมัติตอนจองคิวหรือสั่งซื้อสินค้า
+                        ชื่อ-นามสกุล เบอร์โทร
+                        และตำบลจะถูกกรอกให้อัตโนมัติตอนจองคิวหรือสั่งซื้อสินค้า
                       </span>
                     </p>
                     <button
@@ -1240,7 +1251,8 @@ export function ProfileView({
                       เปลี่ยนรหัสผ่านเข้าสู่ระบบ
                     </h3>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      กรอกรหัสผ่านใหม่ที่ต้องการใช้งาน และยืนยันให้ตรงกันทั้งสองช่อง
+                      กรอกรหัสผ่านใหม่ที่ต้องการใช้งาน
+                      และยืนยันให้ตรงกันทั้งสองช่อง
                     </p>
                   </div>
 
@@ -1309,7 +1321,9 @@ export function ProfileView({
                           aria-label="แสดงหรือซ่อนยืนยันรหัสผ่านใหม่"
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-700"
                         >
-                          {showConfirmPassword && <EyeOff className="h-4 w-4" />}
+                          {showConfirmPassword && (
+                            <EyeOff className="h-4 w-4" />
+                          )}
                           {!showConfirmPassword && <Eye className="h-4 w-4" />}
                         </button>
                       </div>
@@ -1361,9 +1375,7 @@ export function ProfileView({
                         {!passwordsMatch && (
                           <Circle className="h-3.5 w-3.5 shrink-0 text-slate-300" />
                         )}
-                        <span className="text-slate-700">
-                          รหัสผ่านตรงกัน
-                        </span>
+                        <span className="text-slate-700">รหัสผ่านตรงกัน</span>
                       </div>
                     </div>
                   </div>
@@ -1415,7 +1427,10 @@ export function ProfileView({
                       disabled={clickedCategories.length === 0}
                       onClick={() => {
                         resetCategoryPreferences();
-                        showToast("รีเซ็ตประวัติหมวดหมู่ที่สนใจแล้ว", "success");
+                        showToast(
+                          "รีเซ็ตประวัติหมวดหมู่ที่สนใจแล้ว",
+                          "success",
+                        );
                       }}
                       className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#ea580c] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-700"
                     >
@@ -1431,7 +1446,8 @@ export function ProfileView({
                           ยังไม่มีประวัติการคลิกหมวดหมู่
                         </p>
                         <p className="mt-1 text-xs text-slate-500">
-                          ลองเลือกสำรวจหมวดหมู่ยอดนิยมใน อ.แว้ง ด้านล่าง เพื่อเริ่มปรับแต่งฟีดให้ตรงใจคุณ
+                          ลองเลือกสำรวจหมวดหมู่ยอดนิยมใน อ.แว้ง ด้านล่าง
+                          เพื่อเริ่มปรับแต่งฟีดให้ตรงใจคุณ
                         </p>
                       </div>
                       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -1467,10 +1483,12 @@ export function ProfileView({
                           const numericCount = Number(count ?? 0);
                           const percent = Math.max(
                             12,
-                            Math.round((numericCount / maxCategoryClicks) * 100)
+                            Math.round(
+                              (numericCount / maxCategoryClicks) * 100,
+                            ),
                           );
                           const cat = getCategoryById(
-                            catId as Parameters<typeof getCategoryById>[0]
+                            catId as Parameters<typeof getCategoryById>[0],
                           );
                           return (
                             <Link
@@ -1553,7 +1571,8 @@ export function ProfileView({
                         พื้นที่ประจำของคุณ (อ.แว้ง)
                       </h2>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        เลือกตำบลที่คุณอยู่ประจำ เพื่อให้ระบบแนะนำช่างและร้านค้าใกล้บ้านก่อน
+                        เลือกตำบลที่คุณอยู่ประจำ
+                        เพื่อให้ระบบแนะนำช่างและร้านค้าใกล้บ้านก่อน
                       </p>
                     </div>
                   </div>
@@ -1619,7 +1638,8 @@ export function ProfileView({
                             คุณยังไม่ได้ลงทะเบียนร้านค้าหรือบริการ
                           </p>
                           <p className="mt-0.5 text-xs text-slate-500">
-                            เปิดร้านฟรี ไม่มีค่าธรรมเนียม รับงานตรงจากลูกค้าใน อ.แว้ง
+                            เปิดร้านฟรี ไม่มีค่าธรรมเนียม รับงานตรงจากลูกค้าใน
+                            อ.แว้ง
                           </p>
                         </div>
                       </div>
@@ -1704,7 +1724,8 @@ export function ProfileView({
                   ชุมชนพาร์ทเนอร์ใกล้บ้าน อ.แว้ง
                 </p>
                 <p className="text-xs text-slate-600">
-                  ดินแดนนกเงือก • คุณเป็นส่วนหนึ่งในการขับเคลื่อนเศรษฐกิจชุมชนตำบลแว้ง
+                  ดินแดนนกเงือก •
+                  คุณเป็นส่วนหนึ่งในการขับเคลื่อนเศรษฐกิจชุมชนตำบลแว้ง
                 </p>
               </div>
             </div>

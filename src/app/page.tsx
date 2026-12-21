@@ -1,6 +1,8 @@
 import { Suspense } from "react";
+
 import { HomeScreen } from "@/components/home/HomeScreen";
 import { HomeFeedSkeleton } from "@/components/ui/PageSkeletons";
+
 import {
   getJoinedQueryValue,
   getSingleQueryValue,
@@ -20,10 +22,10 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const initialMode = parseFeedModeParam(getSingleQueryValue(resolved.mode));
   const initialAreas = parseAreaListParam(getJoinedQueryValue(resolved.area));
   const initialCategories = parseCategoryListParam(
-    getJoinedQueryValue(resolved.cat)
+    getJoinedQueryValue(resolved.cat),
   );
   const initialOnlyAvailable = parseOnlyAvailableParam(
-    getSingleQueryValue(resolved.avail)
+    getSingleQueryValue(resolved.avail),
   );
   const initialQuery = getSingleQueryValue(resolved.q) ?? "";
 

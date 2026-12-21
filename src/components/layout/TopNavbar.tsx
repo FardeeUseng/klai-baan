@@ -1,37 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  ChevronDown,
-  ClipboardList,
   Home,
   LogIn,
-  MapPin,
-  Package,
-  Search,
-  ShieldCheck,
-  Sparkles,
   Store,
+  MapPin,
+  Search,
+  Package,
+  Sparkles,
+  ShieldCheck,
+  ChevronDown,
+  ClipboardList,
 } from "lucide-react";
-import { NotificationDropdown } from "@/components/layout/NotificationDropdown";
-import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
-import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+
+import type { FeedMode, SubDistrictId } from "@/types/klaibaan";
+
 import {
-  FlyingHornbillSilhouette,
   HornbillIcon,
+  FlyingHornbillSilhouette,
 } from "@/components/ui/HornbillIcon";
+import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
-import { getRoleDisplayLabel } from "@/lib/auth";
+import { NotificationDropdown } from "@/components/layout/NotificationDropdown";
+
 import {
   buildHomeUrl,
   parseAreaListParam,
-  parseCategoryListParam,
   parseFeedModeParam,
+  parseCategoryListParam,
   parseOnlyAvailableParam,
 } from "@/lib/queryParams";
-import type { FeedMode, SubDistrictId } from "@/types/klaibaan";
+import { cn } from "@/lib/utils";
+import { getRoleDisplayLabel } from "@/lib/auth";
 
 type NavAccent = "teal" | "orange";
 
@@ -39,6 +43,7 @@ export function TopNavbar() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
+
   const {
     state,
     areas,
@@ -63,6 +68,7 @@ export function TopNavbar() {
   const urlQuery = searchParams.get("q") ?? "";
 
   const activeMode: FeedMode = urlMode ?? "all";
+
   let selectedAreaValue: string = state.preferences.selectedArea;
   if (rawAreaParam !== null) {
     if (urlAreas.length === 0) {
@@ -73,6 +79,7 @@ export function TopNavbar() {
       selectedAreaValue = "__multi__";
     }
   }
+
   const hasMultiAreas = urlAreas.length > 1;
   const onlyAvailable = urlOnlyAvailable ?? false;
 
@@ -91,15 +98,33 @@ export function TopNavbar() {
   let isAdminUser = false;
   let isPartnerMode = false;
   let canManageShop = false;
-  let roleBadgeClass =
-    "rounded-full bg-[#0d9488] px-1.5 py-0.5 text-[9.5px] font-bold text-white xl:hidden";
-  let roleTextClass = "block text-[9.5px] font-extrabold text-[#0f766e]";
+
+  let roleBadgeClass = cn(
+    "rounded-full bg-[#0d9488] px-1.5 py-0.5 text-[9.5px] font-bold text-white",
+    "xl:hidden",
+  );
+  let roleTextClass = cn(
+    "inline-flex items-center gap-1 rounded-full bg-teal-50 px-1.5 py-[1px]",
+    "text-[9.5px] font-extrabold text-[#0f766e] ring-1 ring-teal-200/70",
+  );
   let topStripClass =
     "h-[3px] w-full bg-gradient-to-r from-[#0f766e] via-[#10b981] to-[#14b8a6]";
-  let headerSurfaceClass =
-    "relative border-b border-teal-100/90 bg-white/95 shadow-[0_8px_28px_rgba(15,118,110,0.07)] backdrop-blur-xl";
-  let profilePillClass =
-    "flex shrink-0 items-center gap-2 rounded-full border border-teal-200/80 bg-gradient-to-r from-emerald-50/90 to-white py-1 pl-1 pr-2.5 shadow-xs transition hover:border-[#0d9488]/60 hover:shadow-sm xl:pr-3";
+  let headerSurfaceClass = cn(
+    "relative border-b border-teal-100/90 bg-white/95",
+    "shadow-[0_8px_28px_rgba(15,118,110,0.07)] backdrop-blur-xl",
+  );
+  let profilePillClass = cn(
+    "group flex h-11 shrink-0 items-center gap-2 rounded-full",
+    "border border-slate-200/90 bg-white py-1 pl-1 pr-2 transition-all",
+    "shadow-[0_2px_8px_rgba(15,23,42,0.05)] hover:-translate-y-px hover:border-teal-300",
+    "hover:shadow-[0_8px_20px_-6px_rgba(13,148,136,0.35)]",
+    "xl:pr-3",
+  );
+  let avatarRingClass =
+    "bg-gradient-to-br from-[#10b981] via-[#14b8a6] to-[#0f766e]";
+  let avatarTone: "teal" | "slate" | "orange" = "teal";
+  let profileChevronClass =
+    "h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-y-px group-hover:text-[#0d9488]";
   let modeChipLabel = "";
   let modeChipClass = "";
 
@@ -107,9 +132,11 @@ export function TopNavbar() {
     const hasApprovedListing = listings.some((item) => {
       return item.ownerId === authUser.id;
     });
+
     const hasPendingListing = pendingPartners.some((item) => {
       return item.ownerId === authUser.id;
     });
+
     isRegisteredPartner = hasApprovedListing || hasPendingListing;
     isAdminUser = authUser.role === "admin";
     isPartnerMode =
@@ -117,31 +144,73 @@ export function TopNavbar() {
     canManageShop = isPartnerMode || isAdminUser;
 
     if (isAdminUser) {
-      roleBadgeClass =
-        "rounded-full bg-slate-900 px-1.5 py-0.5 text-[9.5px] font-bold text-white xl:hidden";
-      roleTextClass = "block text-[9.5px] font-extrabold text-slate-800";
+      roleBadgeClass = cn(
+        "rounded-full bg-slate-900 px-1.5 py-0.5 text-[9.5px] font-bold text-white",
+        "xl:hidden",
+      );
+      roleTextClass = cn(
+        "inline-flex items-center gap-1 rounded-full bg-slate-900 px-1.5",
+        "py-[1px] text-[9.5px] font-extrabold text-white",
+      );
       topStripClass =
         "h-[4px] w-full bg-gradient-to-r from-slate-900 via-[#0f766e] to-[#10b981]";
-      headerSurfaceClass =
-        "relative border-b border-slate-300/90 bg-white/95 shadow-[0_8px_28px_rgba(15,23,42,0.09)] backdrop-blur-xl";
-      profilePillClass =
-        "flex shrink-0 items-center gap-2 rounded-full border border-slate-300 bg-slate-100/90 py-1 pl-1 pr-2.5 shadow-xs transition hover:border-slate-500 hover:shadow-sm xl:pr-3";
+      headerSurfaceClass = cn(
+        "relative border-b border-slate-300/90 bg-white/95",
+        "shadow-[0_8px_28px_rgba(15,23,42,0.09)] backdrop-blur-xl",
+      );
+      profilePillClass = cn(
+        "group flex h-11 shrink-0 items-center gap-2 rounded-full border",
+        "border-slate-300/90 bg-white py-1 pl-1 pr-2 shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition-all",
+        "hover:-translate-y-px hover:border-slate-500 hover:shadow-[0_8px_20px_-6px_rgba(15,23,42,0.35)]",
+        "xl:pr-3",
+      );
+      avatarRingClass =
+        "bg-gradient-to-br from-slate-700 via-slate-900 to-[#0f766e]";
+      avatarTone = "slate";
+      profileChevronClass = cn(
+        "h-4 w-4 shrink-0 text-slate-400 transition",
+        "group-hover:translate-y-px group-hover:text-slate-800",
+      );
       modeChipLabel = "โหมดผู้ดูแล";
-      modeChipClass =
-        "hidden rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white lg:inline-flex";
+      modeChipClass = cn(
+        "hidden rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white",
+        "lg:inline-flex",
+      );
     } else if (isPartnerMode) {
-      roleBadgeClass =
-        "rounded-full bg-[#f97316] px-1.5 py-0.5 text-[9.5px] font-bold text-white xl:hidden";
-      roleTextClass = "block text-[9.5px] font-extrabold text-[#ea580c]";
+      roleBadgeClass = cn(
+        "rounded-full bg-[#f97316] px-1.5 py-0.5 text-[9.5px] font-bold text-white",
+        "xl:hidden",
+      );
+      roleTextClass = cn(
+        "inline-flex items-center gap-1 rounded-full bg-orange-50 px-1.5 py-[1px]",
+        "text-[9.5px] font-extrabold text-[#ea580c] ring-1 ring-orange-200/80",
+      );
       topStripClass =
         "h-[4px] w-full bg-gradient-to-r from-[#c2410c] via-[#f97316] to-[#fbbf24]";
-      headerSurfaceClass =
-        "relative border-b border-orange-200/90 bg-[#fffaf5]/95 shadow-[0_8px_28px_rgba(234,88,12,0.09)] backdrop-blur-xl";
-      profilePillClass =
-        "flex shrink-0 items-center gap-2 rounded-full border border-orange-200 bg-orange-50/90 py-1 pl-1 pr-2.5 shadow-xs transition hover:border-[#f97316]/70 hover:shadow-sm xl:pr-3";
+      headerSurfaceClass = cn(
+        "relative border-b border-orange-200/90 bg-[#fffaf5]/95",
+        "shadow-[0_8px_28px_rgba(234,88,12,0.09)] backdrop-blur-xl",
+      );
+      profilePillClass = cn(
+        "group flex h-11 shrink-0 items-center gap-2",
+        "rounded-full border border-orange-200/90 bg-white py-1 pl-1 pr-2",
+        "hover:-translate-y-px hover:border-[#f97316]/70 transition-all",
+        "shadow-[0_2px_8px_rgba(234,88,12,0.06)] hover:shadow-[0_8px_20px_-6px_rgba(234,88,12,0.4)]",
+        "xl:pr-3",
+      );
+      avatarRingClass =
+        "bg-gradient-to-br from-[#fbbf24] via-[#f97316] to-[#c2410c]";
+      avatarTone = "orange";
+      profileChevronClass = cn(
+        "h-4 w-4 shrink-0 text-slate-400 transition",
+        "group-hover:translate-y-px group-hover:text-[#ea580c]",
+      );
       modeChipLabel = "โหมดร้านค้า";
-      modeChipClass =
-        "hidden rounded-full border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold text-[#c2410c] lg:inline-flex";
+      modeChipClass = cn(
+        "hidden rounded-full border border-orange-200 bg-orange-100",
+        "px-2 py-0.5 text-[10px] font-extrabold text-[#c2410c]",
+        "lg:inline-flex",
+      );
     }
   }
 
@@ -158,6 +227,7 @@ export function TopNavbar() {
     setActiveMode("all");
     setSelectedCategory(null);
     setDraftQuery("");
+
     router.push("/", { scroll: false });
   }
 
@@ -165,15 +235,19 @@ export function TopNavbar() {
     if (nextValue === "__multi__") {
       return;
     }
+
     const nextArea = nextValue as SubDistrictId;
     setSelectedArea(nextArea);
+
     if (!isHome) {
       return;
     }
+
     let nextAreas: Exclude<SubDistrictId, "all">[] = [];
     if (nextArea !== "all") {
       nextAreas = [nextArea];
     }
+
     const nextUrl = buildHomeUrl({
       mode: activeMode,
       areas: nextAreas,
@@ -181,15 +255,18 @@ export function TopNavbar() {
       onlyAvailable,
       query: draftQuery,
     });
+
     router.push(nextUrl, { scroll: false });
   }
 
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     let targetMode: FeedMode = "all";
     let targetCategories = urlCategories;
     let targetOnlyAvailable = false;
     let targetAreas = urlAreas;
+
     if (isHome) {
       targetMode = activeMode;
       targetOnlyAvailable = onlyAvailable;
@@ -199,6 +276,7 @@ export function TopNavbar() {
         targetAreas = [state.preferences.selectedArea];
       }
     }
+
     const nextUrl = buildHomeUrl({
       mode: targetMode,
       areas: targetAreas,
@@ -206,37 +284,89 @@ export function TopNavbar() {
       onlyAvailable: targetOnlyAvailable,
       query: draftQuery,
     });
+
     router.push(nextUrl, { scroll: false });
   }
 
   function getNavPillClass(isActive: boolean, accent: NavAccent): string {
-    const base =
-      "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] transition-all lg:px-3";
+    const base = cn(
+      "inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5",
+      "whitespace-nowrap rounded-xl text-[13px] transition-all",
+      "lg:px-3",
+    );
+
     if (isActive) {
       if (accent === "orange") {
-        return `${base} bg-gradient-to-r from-[#f97316] to-[#ea580c] font-bold text-white shadow-[0_4px_12px_rgba(249,115,22,0.28)]`;
+        return cn(
+          base,
+          "bg-gradient-to-r from-[#f97316] to-[#ea580c] font-bold text-white",
+          "shadow-[0_4px_12px_rgba(249,115,22,0.28)]",
+        );
       }
-      return `${base} bg-white font-bold text-[#0f766e] shadow-[0_2px_10px_rgba(15,118,110,0.12)] ring-1 ring-teal-200/80`;
+
+      return cn(
+        base,
+        "bg-white font-bold text-[#0f766e]",
+        "shadow-[0_2px_10px_rgba(15,118,110,0.12)] ring-1 ring-teal-200/80",
+      );
     }
+
     if (accent === "orange") {
-      return `${base} font-semibold text-slate-600 hover:bg-orange-50 hover:text-[#ea580c]`;
+      return cn(
+        base,
+        "font-semibold text-slate-600 hover:bg-orange-50 hover:text-[#ea580c]",
+      );
     }
-    return `${base} font-semibold text-slate-600 hover:bg-white/85 hover:text-[#0d9488]`;
+
+    return cn(
+      base,
+      "font-semibold text-slate-600 hover:bg-white/85 hover:text-[#0d9488]",
+    );
   }
 
   function getNavIconClass(isActive: boolean, accent: NavAccent): string {
     const base = "hidden h-3.5 w-3.5 shrink-0 lg:block";
     if (isActive) {
       if (accent === "orange") {
-        return `${base} text-white`;
+        return cn(base, "text-white");
       }
-      return `${base} text-[#0d9488]`;
+
+      return cn(base, "text-[#0d9488]");
     }
-    return `${base} opacity-75`;
+    return cn(base, "opacity-75");
   }
 
   const isPartnerOrders = pathname.startsWith("/partner/dashboard/orders");
   const isPartnerDashboardOnly = isPartnerDashboard && !isPartnerOrders;
+
+  function renderAreaSelect() {
+    return (
+      <>
+        <span className="sr-only">เลือกตำบล/พื้นที่</span>
+        <select
+          value={selectedAreaValue}
+          onChange={(event) => {
+            handleAreaChange(event.target.value);
+          }}
+          className={cn(
+            "w-full min-w-0 cursor-pointer appearance-none truncate",
+            "bg-transparent text-[13px] font-bold text-slate-800 focus:outline-none",
+          )}
+        >
+          {hasMultiAreas && (
+            <option value="__multi__">เลือก {urlAreas.length} ตำบล</option>
+          )}
+          {areas.map((area) => {
+            return (
+              <option key={area.id} value={area.id}>
+                {area.shortName}
+              </option>
+            );
+          })}
+        </select>
+      </>
+    );
+  }
 
   return (
     <header className="sticky top-0 z-40 hidden md:block">
@@ -247,15 +377,33 @@ export function TopNavbar() {
         {/* Ambient Hala-Bala Waeng tint & subtle flying hornbill silhouettes */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden bg-[radial-gradient(ellipse_at_left,_rgba(16,185,129,0.10),_transparent_38%),radial-gradient(ellipse_at_right,_rgba(249,115,22,0.10),_transparent_40%)]"
+          className={cn(
+            "pointer-events-none absolute inset-0 overflow-hidden",
+            "bg-[radial-gradient(ellipse_at_left,_rgba(16,185,129,0.10),_transparent_38%),radial-gradient(ellipse_at_right,_rgba(249,115,22,0.10),_transparent_40%)]",
+          )}
         >
           <FlyingHornbillSilhouette className="absolute -top-0.5 right-3 h-8 w-[84px] -rotate-6 text-[#ea580c]/[0.09]" />
-          <FlyingHornbillSilhouette className="absolute bottom-0 left-[215px] hidden h-7 w-[72px] rotate-3 text-[#0d9488]/[0.09] 2xl:block" />
+          <FlyingHornbillSilhouette
+            className={cn(
+              "absolute bottom-0 left-[215px] hidden h-7 w-[72px] rotate-3 text-[#0d9488]/[0.09]",
+              "2xl:block",
+            )}
+          />
         </div>
 
-        <div className="relative mx-auto flex h-[70px] max-w-[1440px] items-center justify-between gap-2.5 px-4 lg:gap-3 lg:px-6">
+        <div
+          className={cn(
+            "relative mx-auto flex h-[70px] max-w-[1440px] items-center justify-between gap-2.5 px-4",
+            "lg:gap-3 lg:px-6",
+          )}
+        >
           {/* Brand with Hornbill emblem + Area selector */}
-          <div className="flex min-w-0 shrink-0 items-center gap-2.5 lg:gap-3">
+          <div
+            className={cn(
+              "flex min-w-0 shrink-0 items-center gap-2.5",
+              "lg:gap-3",
+            )}
+          >
             <Link
               href="/"
               onClick={(event) => {
@@ -264,7 +412,13 @@ export function TopNavbar() {
               }}
               className="group flex shrink-0 items-center gap-2.5"
             >
-              <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#0d2420] shadow-[0_6px_16px_rgba(13,148,136,0.28)] ring-2 ring-emerald-400/35 transition group-hover:scale-105 group-hover:ring-[#f97316]/60">
+              <div
+                className={cn(
+                  "relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden",
+                  "rounded-2xl bg-[#0d2420] shadow-[0_6px_16px_rgba(13,148,136,0.28)]",
+                  "ring-2 ring-emerald-400/35 transition group-hover:scale-105 group-hover:ring-[#f97316]/60",
+                )}
+              >
                 <HornbillLogoGraphic className="h-10 w-10" />
               </div>
               <div className="leading-tight">
@@ -276,7 +430,13 @@ export function TopNavbar() {
                     <span className={modeChipClass}>{modeChipLabel}</span>
                   )}
                   {modeChipLabel.length === 0 && (
-                    <span className="hidden rounded-full bg-teal-50 px-1.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-[#0f766e] ring-1 ring-teal-200/70 2xl:inline-block">
+                    <span
+                      className={cn(
+                        "hidden rounded-full bg-teal-50 px-1.5 py-0.5 text-[9.5px] font-extrabold",
+                        "uppercase tracking-wide text-[#0f766e] ring-1 ring-teal-200/70",
+                        "2xl:inline-block",
+                      )}
+                    >
                       KlaiBaan
                     </span>
                   )}
@@ -288,43 +448,87 @@ export function TopNavbar() {
               </div>
             </Link>
 
-            <label className="relative hidden max-w-[168px] items-center rounded-full border border-teal-200/80 bg-emerald-50/60 py-1.5 pl-2.5 pr-6 text-xs font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-emerald-50 lg:inline-flex xl:max-w-[186px]">
-              <span className="mr-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[#0d9488] shadow-xs">
-                <MapPin className="h-3 w-3" />
-              </span>
-              <span className="sr-only">เลือกตำบล/พื้นที่</span>
-              <select
-                value={selectedAreaValue}
-                onChange={(event) => {
-                  handleAreaChange(event.target.value);
-                }}
-                className="w-full min-w-0 cursor-pointer appearance-none truncate bg-transparent pr-1 text-[12px] font-bold text-slate-800 focus:outline-none"
-              >
-                {hasMultiAreas && (
-                  <option value="__multi__">
-                    เลือก {urlAreas.length} ตำบล
-                  </option>
+            <label
+              className={cn(
+                "group/area relative hidden h-11 max-w-[190px] items-center gap-2 rounded-full border",
+                "border-teal-200/80 bg-white py-1 pl-1 pr-8 shadow-[0_2px_8px_rgba(15,118,110,0.06)]",
+                "transition hover:border-teal-300 hover:shadow-[0_6px_16px_-6px_rgba(13,148,136,0.35)]",
+                "focus-within:border-[#0d9488] focus-within:shadow-[0_0_0_3px_rgba(13,148,136,0.12)]",
+                "lg:inline-flex",
+                "xl:hidden",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                  "bg-gradient-to-br from-emerald-50 to-teal-100 text-[#0d9488] ring-1 ring-teal-200/70",
                 )}
-                {areas.map((area) => {
-                  return (
-                    <option key={area.id} value={area.id}>
-                      {area.shortName}
-                    </option>
-                  );
-                })}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-teal-700" />
+              >
+                <MapPin className="h-4 w-4" />
+              </span>
+              <span className="flex min-w-0 flex-col leading-tight">
+                <span className="text-[9.5px] font-bold text-slate-400">
+                  พื้นที่บริการ
+                </span>
+                {renderAreaSelect()}
+              </span>
+              <ChevronDown
+                className={cn(
+                  "pointer-events-none absolute right-3 h-4 w-4 text-teal-600",
+                  "transition group-hover/area:translate-y-px",
+                )}
+              />
             </label>
           </div>
 
-          {/* Center search bar (xl+) */}
+          {/* Center unified area + search bar (xl+) */}
           <form
             onSubmit={(event) => {
               handleSearchSubmit(event);
             }}
-            className="hidden min-w-[190px] max-w-[330px] flex-1 items-center rounded-full border border-slate-200/90 bg-[#f8faf9] p-1 pl-3.5 shadow-inner transition focus-within:border-[#0d9488] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(13,148,136,0.12)] hover:border-teal-300/80 xl:flex"
+            className={cn(
+              "mx-1 hidden h-12 min-w-0 flex-1 items-center rounded-full border p-1",
+              "border-slate-200/90 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.05)] transition",
+              "focus-within:border-[#0d9488] focus-within:shadow-[0_0_0_4px_rgba(13,148,136,0.12)]",
+              "hover:border-teal-300/80",
+              "xl:flex",
+              "2xl:mx-4",
+            )}
           >
-            <Search className="mr-2 h-4 w-4 shrink-0 text-[#0d9488]" />
+            <label
+              className={cn(
+                "group/area relative flex h-full shrink-0 cursor-pointer items-center gap-2",
+                "rounded-full py-1 pl-1 pr-8 transition hover:bg-emerald-50/80",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                  "bg-gradient-to-br from-emerald-50 to-teal-100 text-[#0d9488] ring-1 ring-teal-200/70",
+                )}
+              >
+                <MapPin className="h-4 w-4" />
+              </span>
+              <span className="flex w-[104px] min-w-0 flex-col leading-tight 2xl:w-[124px]">
+                <span className="text-[9.5px] font-bold text-slate-400">
+                  พื้นที่บริการ
+                </span>
+                {renderAreaSelect()}
+              </span>
+              <ChevronDown
+                className={cn(
+                  "pointer-events-none absolute right-2.5 h-4 w-4",
+                  "text-teal-600 transition group-hover/area:translate-y-px",
+                )}
+              />
+            </label>
+
+            <span
+              aria-hidden="true"
+              className="mx-1 h-7 w-px shrink-0 bg-slate-200"
+            />
+
+            <Search className="ml-2 mr-2 h-[18px] w-[18px] shrink-0 text-[#0d9488]" />
             <input
               type="search"
               value={draftQuery}
@@ -344,12 +548,21 @@ export function TopNavbar() {
               }}
               placeholder="ค้นหาช่าง ร้านค้า หรือสินค้าชุมชน..."
               aria-label="ค้นหาช่าง ร้านค้า หรือสินค้าชุมชน"
-              className="w-full min-w-0 bg-transparent text-[13px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
+              className={cn(
+                "h-full w-full min-w-0 bg-transparent text-[13.5px] font-medium",
+                "text-slate-900 placeholder:text-slate-400 focus:outline-none",
+                "[&::-webkit-search-cancel-button]:cursor-pointer",
+              )}
             />
             <button
               type="submit"
-              className="shrink-0 rounded-full bg-gradient-to-r from-[#0d9488] to-[#0f766e] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:brightness-105"
+              className={cn(
+                "ml-1 inline-flex h-full shrink-0 items-center gap-1.5 rounded-full",
+                "bg-gradient-to-r from-[#0d9488] to-[#0f766e] px-5 text-[13px] font-bold text-white",
+                "shadow-[0_4px_12px_rgba(13,148,136,0.3)] transition hover:brightness-110 active:scale-[0.98]",
+              )}
             >
+              <Search className="h-3.5 w-3.5" />
               ค้นหา
             </button>
           </form>
@@ -358,7 +571,10 @@ export function TopNavbar() {
           <div className="flex shrink-0 items-center gap-2 lg:gap-2.5">
             <nav
               aria-label="เมนูหลักเดสก์ท็อป"
-              className="flex items-center gap-0.5 rounded-2xl border border-slate-200/75 bg-slate-100/75 p-1 shadow-xs"
+              className={cn(
+                "flex items-center gap-0.5 rounded-2xl border p-1",
+                "border-slate-200/75 bg-slate-100/75 shadow-xs",
+              )}
             >
               <button
                 type="button"
@@ -385,10 +601,16 @@ export function TopNavbar() {
                 <>
                   <Link
                     href="/partner/dashboard"
-                    className={getNavPillClass(isPartnerDashboardOnly, "orange")}
+                    className={getNavPillClass(
+                      isPartnerDashboardOnly,
+                      "orange",
+                    )}
                   >
                     <Store
-                      className={getNavIconClass(isPartnerDashboardOnly, "orange")}
+                      className={getNavIconClass(
+                        isPartnerDashboardOnly,
+                        "orange",
+                      )}
                     />
                     <span>จัดการร้าน</span>
                   </Link>
@@ -420,13 +642,21 @@ export function TopNavbar() {
                 <>
                   <Link
                     href="/register"
-                    className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-teal-200 bg-white px-3.5 text-[12.5px] font-bold text-[#0f766e] shadow-xs transition hover:border-[#0d9488] hover:bg-[#ecfdf5]"
+                    className={cn(
+                      "inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap",
+                      "rounded-full border border-teal-200 bg-white px-3.5 text-[12.5px] font-bold",
+                      "text-[#0f766e] shadow-xs transition hover:border-[#0d9488] hover:bg-[#ecfdf5]",
+                    )}
                   >
                     สมัครสมาชิก
                   </Link>
                   <Link
                     href="/login"
-                    className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#0d9488] to-[#0f766e] px-4 text-[12.5px] font-bold text-white shadow-[0_6px_16px_rgba(13,148,136,0.28)] transition hover:brightness-105"
+                    className={cn(
+                      "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full",
+                      "bg-gradient-to-r from-[#0d9488] to-[#0f766e] px-4 text-[12.5px] font-bold",
+                      "text-white shadow-[0_6px_16px_rgba(13,148,136,0.28)] transition hover:brightness-105",
+                    )}
                   >
                     <LogIn className="h-3.5 w-3.5" />
                     <span>เข้าสู่ระบบ</span>
@@ -441,14 +671,36 @@ export function TopNavbar() {
                     aria-label="โปรไฟล์สมาชิก"
                     className={profilePillClass}
                   >
-                    <DefaultAvatar
-                      src={authUser.avatarUrl}
-                      alt="โปรไฟล์ผู้ใช้งาน"
-                      className="h-7 w-7 border border-white shadow-xs"
-                      iconClassName="h-4 w-4"
-                    />
-                    <span className="hidden min-w-0 leading-tight xl:block">
-                      <span className="block max-w-[96px] truncate text-[11.5px] font-bold text-slate-900 2xl:max-w-[132px]">
+                    <span
+                      className={`relative shrink-0 rounded-full p-[2px] ${avatarRingClass}`}
+                    >
+                      <DefaultAvatar
+                        src={authUser.avatarUrl}
+                        alt="โปรไฟล์ผู้ใช้งาน"
+                        tone={avatarTone}
+                        className="h-8 w-8 border-2 border-white"
+                        iconClassName="h-4 w-4"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "absolute bottom-0 right-0 h-2.5 w-2.5",
+                          "border-2 rounded-full border-white bg-emerald-500",
+                        )}
+                      />
+                    </span>
+                    <span
+                      className={cn(
+                        "hidden min-w-0 flex-col items-start gap-0.5 leading-tight",
+                        "xl:flex",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "block max-w-[110px] truncate text-[12.5px] font-bold text-slate-900",
+                          "2xl:max-w-[150px]",
+                        )}
+                      >
                         {userDisplayLabel}
                       </span>
                       <span className={roleTextClass}>
@@ -464,7 +716,11 @@ export function TopNavbar() {
                     href="/profile?tab=orders"
                     title="คำสั่งซื้อของฉัน"
                     aria-label="คำสั่งซื้อของฉัน"
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-700 shadow-xs transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#ea580c]"
+                    className={cn(
+                      "inline-flex h-9 w-9 shrink-0 items-center justify-center",
+                      "rounded-full border border-slate-200/80 bg-white text-slate-700 shadow-xs",
+                      "transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#ea580c]",
+                    )}
                   >
                     <Package className="h-4 w-4" />
                   </Link>

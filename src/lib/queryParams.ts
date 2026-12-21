@@ -1,5 +1,6 @@
-import { AREAS, CATEGORIES } from "@/data/mockData";
 import type { CategoryId, FeedMode, SubDistrictId } from "@/types/klaibaan";
+
+import { AREAS, CATEGORIES } from "@/data/mockData";
 
 type SpecificAreaId = Exclude<SubDistrictId, "all">;
 
@@ -7,12 +8,12 @@ const VALID_MODES: ReadonlySet<string> = new Set(["all", "service", "market"]);
 const VALID_AREAS: ReadonlySet<string> = new Set(
   AREAS.map((area) => {
     return area.id;
-  })
+  }),
 );
 const VALID_CATEGORIES: ReadonlySet<string> = new Set(
   CATEGORIES.map((category) => {
     return category.id;
-  })
+  }),
 );
 
 export function parseFeedModeParam(raw: string | null): FeedMode | null {
@@ -109,7 +110,7 @@ export function parseOnlyAvailableParam(raw: string | null): boolean | null {
 }
 
 export function getSingleQueryValue(
-  value: string | string[] | undefined
+  value: string | string[] | undefined,
 ): string | null {
   if (typeof value === "string") {
     return value;
@@ -121,7 +122,7 @@ export function getSingleQueryValue(
 }
 
 export function getJoinedQueryValue(
-  value: string | string[] | undefined
+  value: string | string[] | undefined,
 ): string | null {
   if (typeof value === "string") {
     return value;

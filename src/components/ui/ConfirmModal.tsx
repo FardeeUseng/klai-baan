@@ -1,22 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  AlertTriangle,
-  Loader2,
-  LogOut,
-  ShieldCheck,
-  X,
-} from "lucide-react";
-import { WaengBackdropFlanks } from "@/components/ui/WaengBackdropFlanks";
-import { WaengCulturalBanner } from "@/components/ui/WaengCulturalBanner";
-import type { WaengBannerAccent } from "@/components/ui/WaengCulturalBanner";
+import { useEffect, useState } from "react";
+import { X, AlertTriangle, Loader2, LogOut, ShieldCheck } from "lucide-react";
+
 import {
   HexLogoutGraphic,
   HexShieldGraphic,
   HexWarningGraphic,
 } from "@/components/ui/WaengGraphicIcons";
+import { WaengBackdropFlanks } from "@/components/ui/WaengBackdropFlanks";
+import { WaengCulturalBanner } from "@/components/ui/WaengCulturalBanner";
+import type { WaengBannerAccent } from "@/components/ui/WaengCulturalBanner";
+
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 
 export type ConfirmModalVariant = "danger" | "warning" | "primary";
@@ -267,6 +263,6 @@ export function ConfirmModal({
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

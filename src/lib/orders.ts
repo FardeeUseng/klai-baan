@@ -1,5 +1,5 @@
-import { OrderStatus, OrderType, PaymentMethod } from "@/types/order";
 import type { OrderDraftPayload } from "@/types/order";
+import { OrderStatus, OrderType, PaymentMethod } from "@/types/order";
 
 export const ORDER_STATUS_SEQUENCE: readonly OrderStatus[] = [
   OrderStatus.Pending,
@@ -42,7 +42,7 @@ export interface OrderStatusMeta {
 
 export function getOrderStatusMeta(
   status: OrderStatus,
-  orderType: OrderType = OrderType.Service
+  orderType: OrderType = OrderType.Service,
 ): OrderStatusMeta {
   switch (status) {
     case OrderStatus.Pending:
@@ -90,7 +90,8 @@ export function getOrderStatusMeta(
     case OrderStatus.Completed:
       return {
         label: "เสร็จสิ้น",
-        description: "ดำเนินการและส่งมอบเรียบร้อยแล้ว ขอบคุณที่ใช้บริการใกล้บ้าน",
+        description:
+          "ดำเนินการและส่งมอบเรียบร้อยแล้ว ขอบคุณที่ใช้บริการใกล้บ้าน",
         badgeClass: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80",
         dotClass: "bg-emerald-500",
         partnerActionLabel: "",
@@ -122,14 +123,14 @@ export function getOrderTypeLabel(orderType: OrderType): string {
 
 export function canTransitionOrderStatus(
   fromStatus: OrderStatus,
-  toStatus: OrderStatus
+  toStatus: OrderStatus,
 ): boolean {
   const allowed = ALLOWED_ORDER_TRANSITIONS[fromStatus];
   return allowed.includes(toStatus);
 }
 
 export function getNextPartnerStatus(
-  currentStatus: OrderStatus
+  currentStatus: OrderStatus,
 ): OrderStatus | null {
   return PARTNER_SINGLE_STEP_NEXT[currentStatus] ?? null;
 }
@@ -218,7 +219,7 @@ export function saveOrderDraft(draft: OrderDraftPayload): void {
   try {
     window.sessionStorage.setItem(
       getOrderDraftStorageKey(draft.listingId),
-      JSON.stringify(draft)
+      JSON.stringify(draft),
     );
   } catch {
     // ignore storage quota errors
@@ -231,7 +232,7 @@ export function loadOrderDraft(listingId: string): OrderDraftPayload | null {
   }
   try {
     const raw = window.sessionStorage.getItem(
-      getOrderDraftStorageKey(listingId)
+      getOrderDraftStorageKey(listingId),
     );
     if (!raw) {
       return null;
@@ -252,7 +253,7 @@ export function loadOrderDraft(listingId: string): OrderDraftPayload | null {
       customerPhone: String(parsed.customerPhone ?? ""),
       totalAmount: String(parsed.totalAmount ?? ""),
       paymentMethod: normalizePaymentMethod(
-        String(parsed.paymentMethod ?? "cash")
+        String(parsed.paymentMethod ?? "cash"),
       ),
     };
   } catch {

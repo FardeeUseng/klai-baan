@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import type { PublicShopListing } from "@/lib/listings";
-import { getMetadataBaseUrl } from "@/lib/site";
 import type { ListingMode } from "@/types/klaibaan";
+import type { PublicShopListing } from "@/lib/listings";
+
+import { getMetadataBaseUrl } from "@/lib/site";
 
 const MAX_DESCRIPTION_LENGTH = 155;
 
 export function truncateShopDescription(
   rawText: string,
-  maxLength: number
+  maxLength: number,
 ): string {
   const clean = rawText.replace(/\s+/g, " ").trim();
   if (clean.length <= maxLength) {
@@ -18,7 +19,7 @@ export function truncateShopDescription(
 
 export function resolveShopShareImage(
   coverImageUrl: string | null,
-  avatarUrl: string | null
+  avatarUrl: string | null,
 ): string {
   if (coverImageUrl && coverImageUrl.trim().length > 0) {
     return coverImageUrl.trim();
@@ -41,7 +42,7 @@ function toAbsoluteUrl(rawUrl: string, siteUrl: string): string {
 
 export function buildShopMetadata(
   listing: PublicShopListing,
-  routePrefix: ListingMode
+  routePrefix: ListingMode,
 ): Metadata {
   const title = `${listing.name} — ${listing.category} ${listing.subDistrictName}`;
   const prefix = `${listing.priceLabel} • ให้บริการ ${listing.subDistrictName} อ.แว้ง — `;
@@ -49,7 +50,7 @@ export function buildShopMetadata(
   const description = `${prefix}${truncateShopDescription(listing.description, remainingLength)}`;
   const shareImageUrl = resolveShopShareImage(
     listing.coverImageUrl,
-    listing.avatarUrl
+    listing.avatarUrl,
   );
   const canonicalPath = `/${routePrefix}/${listing.username}`;
   const images = [
@@ -87,13 +88,13 @@ export function buildShopMetadata(
 
 export function buildShopJsonLd(
   listing: PublicShopListing,
-  routePrefix: ListingMode
+  routePrefix: ListingMode,
 ): Record<string, unknown> {
   const siteUrl = getMetadataBaseUrl();
   const canonicalUrl = `${siteUrl}/${routePrefix}/${listing.username}`;
   const shareImageUrl = toAbsoluteUrl(
     resolveShopShareImage(listing.coverImageUrl, listing.avatarUrl),
-    siteUrl
+    siteUrl,
   );
 
   const jsonLd: Record<string, unknown> = {
@@ -102,7 +103,7 @@ export function buildShopJsonLd(
     name: listing.name,
     description: truncateShopDescription(
       listing.description,
-      MAX_DESCRIPTION_LENGTH
+      MAX_DESCRIPTION_LENGTH,
     ),
     image: shareImageUrl,
     telephone: listing.phone,

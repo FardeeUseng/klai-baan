@@ -1,58 +1,60 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
+
 import {
-  AlertCircle,
-  ArrowRight,
-  BadgeCheck,
-  Banknote,
-  Camera,
-  Check,
-  CheckCircle2,
-  ChevronRight,
-  Clock,
-  ExternalLink,
+  X,
   Eye,
-  Hourglass,
-  ImagePlus,
   Leaf,
-  Lightbulb,
-  Link2,
-  Loader2,
   Lock,
-  MessageCircle,
-  MessageSquare,
-  Package,
-  Pencil,
-  Phone,
-  PhoneCall,
   Plus,
   Send,
-  Sparkles,
   Star,
-  Store,
-  X,
+  Link2,
+  Phone,
+  Clock,
+  Check,
+  Pencil,
+  Camera,
+  Loader2,
+  Package,
   XCircle,
+  Banknote,
+  Sparkles,
+  Hourglass,
+  ImagePlus,
+  PhoneCall,
+  Lightbulb,
+  ArrowRight,
+  BadgeCheck,
+  AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  ExternalLink,
+  MessageCircle,
+  MessageSquare,
 } from "lucide-react";
 import { updatePartnerListingAction } from "@/app/actions/klaibaan";
+
+import { HornbillIcon } from "@/components/ui/HornbillIcon";
+import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+import { LoadingOverlay } from "@/components/ui/LoadingOverlay";
+import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
 import { EditListingModal } from "@/components/partner/EditListingModal";
 import { ShopPreviewModal } from "@/components/partner/ShopPreviewModal";
-import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
-import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
-import { HornbillIcon } from "@/components/ui/HornbillIcon";
-import { LoadingOverlay } from "@/components/ui/LoadingOverlay";
 import { ShopCoverPlaceholder } from "@/components/ui/ShopCoverPlaceholder";
-import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
+
 import {
-  formatThaiTimeLabel,
   getAreaById,
   getCategoryById,
+  formatThaiTimeLabel,
 } from "@/lib/format";
-import { isValidImageFile, uploadPartnerImageFile } from "@/lib/uploadMedia";
 import { getShopPath } from "@/lib/username";
 import type { PartnerListingRecord } from "@/types/klaibaan";
+import { isValidImageFile, uploadPartnerImageFile } from "@/lib/uploadMedia";
 
 const MAX_GALLERY = 5;
 
@@ -102,9 +104,8 @@ export function PartnerDashboardScreen({
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [ownedListings, setOwnedListings] = useState<PartnerListingRecord[]>(
-    initialOwnedListings
-  );
+  const [ownedListings, setOwnedListings] =
+    useState<PartnerListingRecord[]>(initialOwnedListings);
   const [selectedListingId, setSelectedListingId] = useState<string>(() => {
     if (initialOwnedListings.length > 0) {
       return initialOwnedListings[0].id;
@@ -112,7 +113,7 @@ export function PartnerDashboardScreen({
     return "";
   });
   const [showPendingLimitNotice, setShowPendingLimitNotice] = useState<boolean>(
-    initialNotice === "pending_limit"
+    initialNotice === "pending_limit",
   );
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -252,7 +253,7 @@ export function PartnerDashboardScreen({
   }
 
   async function handleQuickGalleryAdd(
-    event: React.ChangeEvent<HTMLInputElement>
+    event: React.ChangeEvent<HTMLInputElement>,
   ) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -266,7 +267,7 @@ export function PartnerDashboardScreen({
     if (!isValidImageFile(file)) {
       showToast(
         "รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 4 MB ต่อรูป",
-        "warning"
+        "warning",
       );
       return;
     }
@@ -280,7 +281,7 @@ export function PartnerDashboardScreen({
       }
       const nextGallery = [...activeListing.galleryUrls, uploaded.url].slice(
         0,
-        MAX_GALLERY
+        MAX_GALLERY,
       );
       const saveResult = await updatePartnerListingAction({
         listingId: activeListing.id,
@@ -322,7 +323,7 @@ export function PartnerDashboardScreen({
   }
 
   async function handleQuickCoverUpload(
-    event: React.ChangeEvent<HTMLInputElement>
+    event: React.ChangeEvent<HTMLInputElement>,
   ) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -332,7 +333,7 @@ export function PartnerDashboardScreen({
     if (!isValidImageFile(file)) {
       showToast(
         "รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 4 MB ต่อรูป",
-        "warning"
+        "warning",
       );
       return;
     }
@@ -493,12 +494,12 @@ export function PartnerDashboardScreen({
   }
 
   const hasUploadedMedia = Boolean(
-    activeListing && (activeListing.rawAvatarUrl || activeListing.rawCoverUrl)
+    activeListing && (activeListing.rawAvatarUrl || activeListing.rawCoverUrl),
   );
   const hasGalleryAndDesc = Boolean(
     activeListing &&
-      activeListing.description.trim().length > 0 &&
-      activeListing.galleryUrls.length > 0
+    activeListing.description.trim().length > 0 &&
+    activeListing.galleryUrls.length > 0,
   );
 
   return (
@@ -634,9 +635,7 @@ export function PartnerDashboardScreen({
               หน้าแรก
             </Link>
             <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-            <span className="font-bold text-slate-800">
-              แดชบอร์ดพาร์ทเนอร์
-            </span>
+            <span className="font-bold text-slate-800">แดชบอร์ดพาร์ทเนอร์</span>
           </nav>
           <span className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-white/85 px-3 py-1 text-[11.5px] font-bold text-emerald-800 shadow-xs sm:inline-flex">
             <Sparkles className="h-3.5 w-3.5 text-[#f97316]" />
@@ -745,10 +744,12 @@ export function PartnerDashboardScreen({
                       <span>กำลังตรวจสอบภายใน 24 ชม.</span>
                     </span>
                     <h1 className="mt-1 text-[19px] font-extrabold leading-snug sm:text-[22px]">
-                      ร้าน &ldquo;{activeListing.name}&rdquo; กำลังรอแอดมินตรวจสอบ
+                      ร้าน &ldquo;{activeListing.name}&rdquo;
+                      กำลังรอแอดมินตรวจสอบ
                     </h1>
                     <p className="mt-0.5 text-xs font-medium text-white/90 sm:text-[13px]">
-                      ทีมงานใกล้บ้าน อ.แว้ง กำลังตรวจข้อมูลและรูปผลงาน คุณยังแก้ไขรายละเอียดได้ตลอดเวลา
+                      ทีมงานใกล้บ้าน อ.แว้ง กำลังตรวจข้อมูลและรูปผลงาน
+                      คุณยังแก้ไขรายละเอียดได้ตลอดเวลา
                     </p>
                   </div>
                 </div>
@@ -851,7 +852,8 @@ export function PartnerDashboardScreen({
                     <span>ขั้นตอนต่อไป</span>
                   </p>
                   <p className="mt-1 text-[11.5px] leading-relaxed text-amber-900/85">
-                    เมื่อแอดมินอนุมัติแล้ว ระบบจะปลดล็อกปุ่ม &ldquo;เปิดรับงาน&rdquo; และสถิติลูกค้าให้โดยอัตโนมัติ
+                    เมื่อแอดมินอนุมัติแล้ว ระบบจะปลดล็อกปุ่ม
+                    &ldquo;เปิดรับงาน&rdquo; และสถิติลูกค้าให้โดยอัตโนมัติ
                   </p>
                 </div>
               </div>
@@ -976,7 +978,8 @@ export function PartnerDashboardScreen({
                         ความคืบหน้าการตรวจสอบ (Verification Checklist)
                       </h2>
                       <p className="text-xs text-slate-500">
-                        แอดมินตรวจสอบข้อมูลทีละหัวข้อเพื่อความมั่นใจของชุมชน อ.แว้ง
+                        แอดมินตรวจสอบข้อมูลทีละหัวข้อเพื่อความมั่นใจของชุมชน
+                        อ.แว้ง
                       </p>
                     </div>
                   </div>
@@ -986,7 +989,8 @@ export function PartnerDashboardScreen({
                       <span className="flex min-w-0 items-center gap-2.5 text-[13px] font-bold text-slate-800">
                         <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-600" />
                         <span className="truncate">
-                          1. ข้อมูลผู้สมัครและเบอร์ติดต่อ ({activeListing.phone})
+                          1. ข้อมูลผู้สมัครและเบอร์ติดต่อ ({activeListing.phone}
+                          )
                         </span>
                       </span>
                       <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
@@ -1064,7 +1068,8 @@ export function PartnerDashboardScreen({
                           รูปผลงานและหน้าร้าน
                         </h2>
                         <p className="text-xs text-slate-500">
-                          แนบแล้ว {activeListing.galleryUrls.length}/{MAX_GALLERY} รูป
+                          แนบแล้ว {activeListing.galleryUrls.length}/
+                          {MAX_GALLERY} รูป
                         </p>
                       </div>
                     </div>
@@ -1115,10 +1120,12 @@ export function PartnerDashboardScreen({
                             {!(isUploadingGallery && idx === 0) && (
                               <Plus className="h-5 w-5" />
                             )}
-                            <span className="text-[10px] font-bold">เพิ่มรูป</span>
+                            <span className="text-[10px] font-bold">
+                              เพิ่มรูป
+                            </span>
                           </button>
                         );
-                      }
+                      },
                     )}
                   </div>
                 </section>
@@ -1128,8 +1135,11 @@ export function PartnerDashboardScreen({
                     <PhoneCall className="h-4 w-4 shrink-0 text-[#0d9488]" />
                     <span>
                       มีข้อสงสัยหรือต้องการเร่งตรวจ? ติดต่อแอดมินแว้ง{" "}
-                      <strong className="font-extrabold">LINE: @klaibaan</strong>{" "}
-                      หรือโทร <strong className="font-extrabold">073-xxx-xxx</strong>
+                      <strong className="font-extrabold">
+                        LINE: @klaibaan
+                      </strong>{" "}
+                      หรือโทร{" "}
+                      <strong className="font-extrabold">073-xxx-xxx</strong>
                     </span>
                   </div>
                 </div>
@@ -1180,7 +1190,8 @@ export function PartnerDashboardScreen({
                       )}
                     </div>
                     <h1 className="mt-1.5 text-[19px] font-extrabold leading-snug sm:text-[23px]">
-                      ร้านค้า &ldquo;{activeListing.name}&rdquo; ออนไลน์พร้อมรับงานแล้ว
+                      ร้านค้า &ldquo;{activeListing.name}&rdquo;
+                      ออนไลน์พร้อมรับงานแล้ว
                     </h1>
                     <p className="mt-0.5 text-xs font-medium text-white/90 sm:text-[13px]">
                       จัดการสถานะคิวงาน สถิติลูกค้า และตอบคำถามได้ครบในหน้าเดียว
@@ -1434,7 +1445,8 @@ export function PartnerDashboardScreen({
                           คำถามจากลูกค้า (Q&amp;A)
                         </h2>
                         <p className="text-xs text-slate-500">
-                          ตอบกลับได้ไว ช่วยให้ลูกค้ามั่นใจและตัดสินใจติดต่อเร็วขึ้น
+                          ตอบกลับได้ไว
+                          ช่วยให้ลูกค้ามั่นใจและตัดสินใจติดต่อเร็วขึ้น
                         </p>
                       </div>
                     </div>
@@ -1454,7 +1466,8 @@ export function PartnerDashboardScreen({
                         ยังไม่มีคำถามจากลูกค้าในขณะนี้
                       </p>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        เมื่อลูกค้าสอบถามผ่านหน้าร้าน ข้อความจะแสดงให้ตอบกลับที่นี่
+                        เมื่อลูกค้าสอบถามผ่านหน้าร้าน
+                        ข้อความจะแสดงให้ตอบกลับที่นี่
                       </p>
                     </div>
                   )}
@@ -1565,7 +1578,9 @@ export function PartnerDashboardScreen({
                           <Loader2 className="h-5 w-5 animate-spin" />
                         )}
                         {!isUploadingGallery && <Plus className="h-5 w-5" />}
-                        <span className="text-[10.5px] font-bold">เพิ่มรูป</span>
+                        <span className="text-[10.5px] font-bold">
+                          เพิ่มรูป
+                        </span>
                       </button>
                     )}
                   </div>
@@ -1757,7 +1772,8 @@ export function PartnerDashboardScreen({
                         สิ่งที่ควรตรวจสอบก่อนส่งใหม่
                       </h2>
                       <p className="text-xs text-slate-500">
-                        แก้ไขให้ครบถ้วนแล้วกดส่ง ระบบจะนำกลับเข้าคิวรอแอดมินตรวจสอบทันที
+                        แก้ไขให้ครบถ้วนแล้วกดส่ง
+                        ระบบจะนำกลับเข้าคิวรอแอดมินตรวจสอบทันที
                       </p>
                     </div>
                   </div>
@@ -1775,7 +1791,8 @@ export function PartnerDashboardScreen({
                     <li className="flex items-start gap-2.5 rounded-2xl border border-emerald-200/70 bg-emerald-50/40 px-3.5 py-3">
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0d9488]" />
                       <span>
-                        รูปโปรไฟล์ รูปปก และรูปผลงานคมชัด ไม่มีข้อความชวนเข้าใจผิด
+                        รูปโปรไฟล์ รูปปก และรูปผลงานคมชัด
+                        ไม่มีข้อความชวนเข้าใจผิด
                       </span>
                     </li>
                   </ul>
@@ -1807,7 +1824,8 @@ export function PartnerDashboardScreen({
               ชุมชนพาร์ทเนอร์ใกล้บ้าน อ.แว้ง
             </p>
             <p className="text-xs text-slate-600">
-              ดินแดนนกเงือก • ขอบคุณที่เป็นส่วนหนึ่งในการขับเคลื่อนเศรษฐกิจชุมชนอำเภอแว้ง
+              ดินแดนนกเงือก •
+              ขอบคุณที่เป็นส่วนหนึ่งในการขับเคลื่อนเศรษฐกิจชุมชนอำเภอแว้ง
             </p>
           </div>
         </div>

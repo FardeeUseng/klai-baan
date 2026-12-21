@@ -2,10 +2,13 @@
 
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
+
+import { Toast } from "@/components/ui/Toast";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { CheckoutDialog } from "@/components/market/CheckoutDialog";
-import { Toast } from "@/components/ui/Toast";
+
+import { cn } from "@/lib/utils";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -32,7 +35,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <CheckoutDialog />
       <Suspense
         fallback={
-          <div className="hidden h-[73px] border-b border-teal-100/80 bg-white md:block" />
+          <div
+            className={cn(
+              "hidden h-[73px] border-b border-teal-100/80 bg-white",
+              "md:block",
+            )}
+          />
         }
       >
         <TopNavbar />

@@ -1,39 +1,50 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { validateThaiPhone } from "@/lib/format";
-import {
-  canCustomerCancelOrder,
-  canTransitionOrderStatus,
-  generateOrderCode,
-  normalizeOrderStatus,
-  normalizeOrderType,
-  normalizePaymentMethod,
-} from "@/lib/orders";
-import { getCurrentAuthUser } from "@/lib/supabase/auth";
-import { createAdminClient } from "@/lib/supabase/server";
-import { isUuid } from "@/lib/supabase/types";
-import { OrderStatus } from "@/types/order";
+
 import type {
+  OrderType,
+  OrderRecord,
+  PaymentMethod,
+  OrderWithDetails,
   OrderActionResult,
   OrderListingSummary,
-  OrderRecord,
   OrderStatusLogRecord,
-  OrderType,
-  OrderWithDetails,
-  PaymentMethod,
 } from "@/types/order";
+import { OrderStatus } from "@/types/order";
 
-function isMissingOrdersTableError(error: { code?: string; message?: string } | null): boolean {
+import {
+  generateOrderCode,
+  normalizeOrderType,
+  normalizeOrderStatus,
+  normalizePaymentMethod,
+  canCustomerCancelOrder,
+  canTransitionOrderStatus,
+} from "@/lib/orders";
+
+import { isUuid } from "@/lib/supabase/types";
+import { validateThaiPhone } from "@/lib/format";
+import { getCurrentAuthUser } from "@/lib/supabase/auth";
+import { createAdminClient } from "@/lib/supabase/server";
+
+function isMissingOrdersTableError(
+  error: { code?: string; message?: string } | null,
+): boolean {
   if (!error) {
     return false;
   }
+
   if (error.code === "PGRST205" || error.code === "42P01") {
     return true;
   }
-  if (typeof error.message === "string" && error.message.includes("public.orders")) {
+
+  if (
+    typeof error.message === "string" &&
+    error.message.includes("public.orders")
+  ) {
     return true;
   }
+
   return false;
 }
 
@@ -42,6 +53,7 @@ function mapOrderRow(row: Record<string, unknown>): OrderRecord {
   if (typeof row.note === "string" && row.note.trim().length > 0) {
     note = row.note.trim();
   }
+
   let scheduledAt: string | null = null;
   if (
     typeof row.scheduled_at === "string" &&
@@ -49,6 +61,7 @@ function mapOrderRow(row: Record<string, unknown>): OrderRecord {
   ) {
     scheduledAt = row.scheduled_at.trim();
   }
+
   let paymentSlipPath: string | null = null;
   if (
     typeof row.payment_slip_path === "string" &&
@@ -56,6 +69,7 @@ function mapOrderRow(row: Record<string, unknown>): OrderRecord {
   ) {
     paymentSlipPath = row.payment_slip_path.trim();
   }
+
   let cancelReason: string | null = null;
   if (
     typeof row.cancel_reason === "string" &&
@@ -83,7 +97,9 @@ function mapOrderRow(row: Record<string, unknown>): OrderRecord {
     payment_slip_path: paymentSlipPath,
     cancel_reason: cancelReason,
     created_at: String(row.created_at ?? new Date().toISOString()),
-    updated_at: String(row.updated_at ?? row.created_at ?? new Date().toISOString()),
+    updated_at: String(
+      row.updated_at ?? row.created_at ?? new Date().toISOString(),
+    ),
   };
 }
 
@@ -92,10 +108,12 @@ function mapLogRow(row: Record<string, unknown>): OrderStatusLogRecord {
   if (typeof row.from_status === "string" && row.from_status.length > 0) {
     fromStatus = normalizeOrderStatus(row.from_status);
   }
+
   let changedBy: string | null = null;
   if (typeof row.changed_by === "string" && row.changed_by.length > 0) {
     changedBy = row.changed_by;
   }
+
   let note: string | null = null;
   if (typeof row.note === "string" && row.note.trim().length > 0) {
     note = row.note.trim();
@@ -113,24 +131,28 @@ function mapLogRow(row: Record<string, unknown>): OrderStatusLogRecord {
 }
 
 function mapListingSummaryRow(
-  row: Record<string, unknown>
+  row: Record<string, unknown>,
 ): OrderListingSummary {
   let username: string | null = null;
   if (typeof row.username === "string" && row.username.trim().length > 0) {
     username = row.username.trim();
   }
+
   let ownerId: string | null = null;
   if (typeof row.owner_id === "string" && row.owner_id.trim().length > 0) {
     ownerId = row.owner_id.trim();
   }
+
   let lineId: string | null = null;
   if (typeof row.line_id === "string" && row.line_id.trim().length > 0) {
     lineId = row.line_id.trim();
   }
+
   let avatarUrl: string | null = null;
   if (typeof row.avatar_url === "string" && row.avatar_url.trim().length > 0) {
     avatarUrl = row.avatar_url.trim();
   }
+
   let priceLabel: string | null = null;
   if (
     typeof row.price_label === "string" &&
@@ -168,7 +190,7 @@ export interface CreateTrackedOrderInput {
 }
 
 export async function createOrderAction(
-  input: CreateTrackedOrderInput
+  input: CreateTrackedOrderInput,
 ): Promise<OrderActionResult<{ id: string; orderCode: string }>> {
   const supabase = createAdminClient();
   if (!supabase) {
@@ -189,7 +211,8 @@ export async function createOrderAction(
   if (!isUuid(input.listingId)) {
     return {
       ok: false,
-      message: "ร้านค้าตัวอย่างยังไม่รองรับการสั่งซื้อออนไลน์ กรุณาติดต่อโทรหรือ LINE โดยตรง",
+      message:
+        "ร้านค้าตัวอย่างยังไม่รองรับการสั่งซื้อออนไลน์ กรุณาติดต่อโทรหรือ LINE โดยตรง",
     };
   }
 
@@ -202,12 +225,15 @@ export async function createOrderAction(
   if (cleanItems.length === 0) {
     return { ok: false, message: "กรุณาระบุรายละเอียดงานหรือสินค้าที่ต้องการ" };
   }
+
   if (cleanName.length === 0) {
     return { ok: false, message: "กรุณากรอกชื่อผู้ติดต่อ" };
   }
+
   if (!phoneCheck.isValid) {
     return { ok: false, message: phoneCheck.errorMessage };
   }
+
   if (cleanAddress.length === 0) {
     return { ok: false, message: "กรุณากรอกที่อยู่หรือจุดนัดหมาย" };
   }
@@ -247,6 +273,7 @@ export async function createOrderAction(
   if (typeof input.note === "string" && input.note.trim().length > 0) {
     noteValue = input.note.trim();
   }
+
   let scheduledValue: string | null = null;
   if (
     typeof input.scheduledAt === "string" &&
@@ -261,7 +288,9 @@ export async function createOrderAction(
       order_code: orderCode,
       listing_id: input.listingId,
       customer_id: user.id,
-      order_type: normalizeOrderType(String(listingRow.mode ?? input.orderType)),
+      order_type: normalizeOrderType(
+        String(listingRow.mode ?? input.orderType),
+      ),
       status: OrderStatus.Pending,
       payment_method: normalizePaymentMethod(input.paymentMethod),
       items_summary: cleanItems,
@@ -285,6 +314,7 @@ export async function createOrderAction(
           "ตาราง orders ยังไม่ได้สร้างใน Supabase กรุณารันไฟล์ migration SQL ก่อนใช้งานครับ",
       };
     }
+
     return {
       ok: false,
       message: "ไม่สามารถสร้างคำสั่งซื้อได้ กรุณาลองใหม่อีกครั้ง",
@@ -303,17 +333,23 @@ export async function createOrderAction(
       const profileUpdate: { phone?: string; tambon?: string } = {};
       const existingPhone = profileRow.phone;
       const existingTambon = profileRow.tambon;
-      if (typeof existingPhone !== "string" || existingPhone.trim().length === 0) {
+
+      if (
+        typeof existingPhone !== "string" ||
+        existingPhone.trim().length === 0
+      ) {
         profileUpdate.phone = phoneCheck.digits;
       }
-      if (typeof existingTambon !== "string" || existingTambon.trim().length === 0) {
+
+      if (
+        typeof existingTambon !== "string" ||
+        existingTambon.trim().length === 0
+      ) {
         profileUpdate.tambon = resolvedTambon;
       }
+
       if (profileUpdate.phone || profileUpdate.tambon) {
-        await supabase
-          .from("profiles")
-          .update(profileUpdate)
-          .eq("id", user.id);
+        await supabase.from("profiles").update(profileUpdate).eq("id", user.id);
       }
     }
   } catch {
@@ -460,8 +496,7 @@ export async function cancelOrderByCustomerAction(input: {
   if (!canCustomerCancelOrder(currentStatus)) {
     return {
       ok: false,
-      message:
-        "ไม่สามารถยกเลิกได้เนื่องจากร้านค้าเริ่มดำเนินการหรือจัดส่งแล้ว",
+      message: "ไม่สามารถยกเลิกได้เนื่องจากร้านค้าเริ่มดำเนินการหรือจัดส่งแล้ว",
     };
   }
 
@@ -561,7 +596,7 @@ export async function attachPaymentSlipAction(input: {
 }
 
 export async function getOrderSignedSlipUrlAction(
-  orderId: string
+  orderId: string,
 ): Promise<OrderActionResult<{ signedUrl: string }>> {
   const supabase = createAdminClient();
   if (!supabase || !isUuid(orderId)) {
@@ -615,7 +650,7 @@ export async function getOrderSignedSlipUrlAction(
 }
 
 export async function getOrderDetailsByCode(
-  rawOrderCode: string
+  rawOrderCode: string,
 ): Promise<OrderActionResult<OrderWithDetails>> {
   const supabase = createAdminClient();
   if (!supabase) {
@@ -658,7 +693,9 @@ export async function getOrderDetailsByCode(
 
   const { data: listingRow } = await supabase
     .from("listings")
-    .select("id, username, owner_id, mode, name, category, phone, line_id, avatar_url, price_label")
+    .select(
+      "id, username, owner_id, mode, name, category, phone, line_id, avatar_url, price_label",
+    )
     .eq("id", order.listing_id)
     .maybeSingle();
 
@@ -719,7 +756,9 @@ export async function getOrderDetailsByCode(
 }
 
 export async function getCustomerOrdersAction(): Promise<
-  OrderActionResult<Array<{ order: OrderRecord; listing: OrderListingSummary | null }>>
+  OrderActionResult<
+    Array<{ order: OrderRecord; listing: OrderListingSummary | null }>
+  >
 > {
   const supabase = createAdminClient();
   if (!supabase) {
@@ -762,12 +801,14 @@ export async function getCustomerOrdersAction(): Promise<
   if (listingIds.length > 0) {
     const { data: listingRows } = await supabase
       .from("listings")
-      .select("id, username, owner_id, mode, name, category, phone, line_id, avatar_url, price_label")
+      .select(
+        "id, username, owner_id, mode, name, category, phone, line_id, avatar_url, price_label",
+      )
       .in("id", listingIds);
     if (Array.isArray(listingRows)) {
       for (const lRow of listingRows) {
         const mappedListing = mapListingSummaryRow(
-          lRow as Record<string, unknown>
+          lRow as Record<string, unknown>,
         );
         listingMap.set(mappedListing.id, mappedListing);
       }
@@ -814,7 +855,9 @@ export async function getPartnerIncomingOrdersAction(): Promise<
 
   let listingsQuery = supabase
     .from("listings")
-    .select("id, username, owner_id, mode, name, category, phone, line_id, avatar_url, price_label");
+    .select(
+      "id, username, owner_id, mode, name, category, phone, line_id, avatar_url, price_label",
+    );
 
   if (user.role !== "admin") {
     listingsQuery = listingsQuery.eq("owner_id", user.id);
@@ -826,7 +869,7 @@ export async function getPartnerIncomingOrdersAction(): Promise<
   if (Array.isArray(listingRows)) {
     for (const lRow of listingRows) {
       const mappedListing = mapListingSummaryRow(
-        lRow as Record<string, unknown>
+        lRow as Record<string, unknown>,
       );
       listingMap.set(mappedListing.id, mappedListing);
       ownedListingIds.push(mappedListing.id);

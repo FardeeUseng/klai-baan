@@ -1,59 +1,63 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+
+import type {
+  AreaOption,
+  CategoryId,
+  QuickTagId,
+  ReviewItem,
+  ListingItem,
+  ListingMode,
+  QuestionItem,
+  AlertSeverity,
+  SubDistrictId,
+  PendingPartner,
+  DeliveryOrderItem,
+  BatchDeliveryGroup,
+  EmergencyAlertState,
+} from "@/types/klaibaan";
+
 import { AREAS, DEFAULT_EMERGENCY_ALERT } from "@/data/mockData";
-import {
-  getSafeNextUrl,
-  mapSupabaseAuthErrorToThai,
-} from "@/lib/auth";
-import type { AuthUserInfo } from "@/lib/auth";
-import { formatThaiTimeLabel } from "@/lib/format";
-import { generateOrderCode } from "@/lib/orders";
-import { validateShopUsername } from "@/lib/username";
-import { getFirstZodErrorMessage, loginSchema, registerSchema } from "@/lib/validations/auth";
-import {
-  getCurrentAuthUser,
-  getProfileSnapshotById,
-  requireAdminUser,
-  requireListingOwnerOrAdmin,
-} from "@/lib/supabase/auth";
-import { createAdminClient, createClient } from "@/lib/supabase/server";
+
 import {
   isUuid,
+  mapModeToSupabase,
+  mapReviewRowToItem,
+  mapListingRowToItem,
+  mapSubDistrictNameToId,
+  mapSubDistrictRowToArea,
   mapCategoryIdToThaiLabel,
   mapCommentRowsToQuestions,
   mapDeliverySlotStringToId,
-  mapListingRowToItem,
-  mapModeToSupabase,
-  mapReviewRowToItem,
   mapSubDistrictIdToThaiName,
-  mapSubDistrictNameToId,
-  mapSubDistrictRowToArea,
 } from "@/lib/supabase/types";
 import type {
-  CommunityAnnouncementItem,
-  SupabaseAnnouncementRow,
-  SupabaseBatchSummaryRow,
+  SupabaseReviewRow,
   SupabaseCommentRow,
   SupabaseListingRow,
-  SupabaseReviewRow,
   SupabaseSubDistrictRow,
+  SupabaseBatchSummaryRow,
+  SupabaseAnnouncementRow,
+  CommunityAnnouncementItem,
 } from "@/lib/supabase/types";
-import type {
-  AlertSeverity,
-  AreaOption,
-  BatchDeliveryGroup,
-  CategoryId,
-  DeliveryOrderItem,
-  EmergencyAlertState,
-  ListingItem,
-  ListingMode,
-  PendingPartner,
-  QuestionItem,
-  QuickTagId,
-  ReviewItem,
-  SubDistrictId,
-} from "@/types/klaibaan";
+import {
+  requireAdminUser,
+  getCurrentAuthUser,
+  getProfileSnapshotById,
+  requireListingOwnerOrAdmin,
+} from "@/lib/supabase/auth";
+import {
+  loginSchema,
+  registerSchema,
+  getFirstZodErrorMessage,
+} from "@/lib/validations/auth";
+import type { AuthUserInfo } from "@/lib/auth";
+import { generateOrderCode } from "@/lib/orders";
+import { formatThaiTimeLabel } from "@/lib/format";
+import { validateShopUsername } from "@/lib/username";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { getSafeNextUrl, mapSupabaseAuthErrorToThai } from "@/lib/auth";
 
 export interface LiveSupabaseSnapshot {
   areas: AreaOption[];
@@ -182,13 +186,13 @@ function revalidateListingRoutes(listingId: string) {
 
 async function resolveSubDistrictUuid(
   supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
-  rawSubDistrictId: string
+  rawSubDistrictId: string,
 ): Promise<string | null> {
   if (isUuid(rawSubDistrictId)) {
     return rawSubDistrictId;
   }
   const thaiName = mapSubDistrictIdToThaiName(
-    rawSubDistrictId as Exclude<SubDistrictId, "all">
+    rawSubDistrictId as Exclude<SubDistrictId, "all">,
   );
   const { data } = await supabase
     .from("sub_districts")
@@ -206,7 +210,7 @@ async function resolveSubDistrictUuid(
  * Database trigger `trg_update_listing_rating` recalculates `rating_avg` and `review_count`.
  */
 export async function submitReviewAction(
-  input: SubmitReviewActionInput
+  input: SubmitReviewActionInput,
 ): Promise<ActionResult<{ id: string }>> {
   const supabase = createAdminClient();
   if (!supabase) {
@@ -264,7 +268,7 @@ export async function submitReviewAction(
  * Insert a public Q&A question or an owner reply (`is_owner_reply = true`).
  */
 export async function submitCommentAction(
-  input: SubmitCommentActionInput
+  input: SubmitCommentActionInput,
 ): Promise<ActionResult<{ id: string }>> {
   const supabase = await createClient();
   if (!supabase) {
@@ -342,7 +346,7 @@ export async function submitCommentAction(
 async function uploadPartnerMediaItem(
   supabase: NonNullable<ReturnType<typeof createAdminClient>>,
   rawPhoto: string | null | undefined,
-  filePrefix: string
+  filePrefix: string,
 ): Promise<string | null> {
   if (!rawPhoto || rawPhoto.trim().length === 0) {
     return null;
@@ -375,8 +379,10 @@ async function uploadPartnerMediaItem(
  * and insert a new listing with `approval_status = 'pending'`.
  */
 export async function registerPartnerAction(
-  input: RegisterPartnerActionInput
-): Promise<ActionResult<{ id: string; username: string; photoUrls: string[] }>> {
+  input: RegisterPartnerActionInput,
+): Promise<
+  ActionResult<{ id: string; username: string; photoUrls: string[] }>
+> {
   const supabase = createAdminClient();
   if (!supabase) {
     return {
@@ -431,7 +437,11 @@ export async function registerPartnerAction(
       .eq("approval_status", "pending")
       .limit(1);
 
-    if (!pendingCheckError && Array.isArray(pendingRows) && pendingRows.length > 0) {
+    if (
+      !pendingCheckError &&
+      Array.isArray(pendingRows) &&
+      pendingRows.length > 0
+    ) {
       return {
         ok: false,
         mode: "supabase",
@@ -445,12 +455,12 @@ export async function registerPartnerAction(
   const uploadedAvatarUrl = await uploadPartnerMediaItem(
     supabase,
     input.avatarDataUrl,
-    `${batchTimestamp}-avatar`
+    `${batchTimestamp}-avatar`,
   );
   const uploadedCoverUrl = await uploadPartnerMediaItem(
     supabase,
     input.coverDataUrl,
-    `${batchTimestamp}-cover`
+    `${batchTimestamp}-cover`,
   );
 
   const uploadedUrls: string[] = [];
@@ -460,7 +470,7 @@ export async function registerPartnerAction(
     const uploadedUrl = await uploadPartnerMediaItem(
       supabase,
       sourcePhotos[index],
-      `${batchTimestamp}-gallery-${index}`
+      `${batchTimestamp}-gallery-${index}`,
     );
     if (uploadedUrl) {
       uploadedUrls.push(uploadedUrl);
@@ -469,7 +479,7 @@ export async function registerPartnerAction(
 
   const subDistrictUuid = await resolveSubDistrictUuid(
     supabase,
-    input.subDistrictId
+    input.subDistrictId,
   );
 
   let avatarUrl: string | null = uploadedAvatarUrl;
@@ -585,7 +595,7 @@ export interface UpdatePartnerListingActionInput {
 }
 
 export async function updatePartnerListingAction(
-  input: UpdatePartnerListingActionInput
+  input: UpdatePartnerListingActionInput,
 ): Promise<ActionResult> {
   const supabase = createAdminClient();
   if (!supabase || !isUuid(input.listingId)) {
@@ -607,7 +617,7 @@ export async function updatePartnerListingAction(
 
   const subDistrictUuid = await resolveSubDistrictUuid(
     supabase,
-    input.subDistrictId
+    input.subDistrictId,
   );
 
   const priceLabel = `${input.priceUnitLabel} ${Math.max(0, input.startingPrice)}.-`;
@@ -740,14 +750,15 @@ export async function updatePartnerListingAction(
  * Update partner availability status and refresh `last_active_at`.
  */
 export async function toggleAvailabilityAction(
-  input: ToggleAvailabilityActionInput
+  input: ToggleAvailabilityActionInput,
 ): Promise<ActionResult> {
   const supabase = createAdminClient();
   if (!supabase) {
     return {
       ok: true,
       mode: "fallback",
-      message: "ยังไม่ได้ตั้งค่า Supabase จึงอัปเดตสถานะใน localStorage ชั่วคราว",
+      message:
+        "ยังไม่ได้ตั้งค่า Supabase จึงอัปเดตสถานะใน localStorage ชั่วคราว",
     };
   }
   if (!isUuid(input.listingId)) {
@@ -796,14 +807,15 @@ export async function toggleAvailabilityAction(
  * Create a new marketplace checkout order in `orders` table.
  */
 export async function createOrderAction(
-  input: CreateOrderActionInput
+  input: CreateOrderActionInput,
 ): Promise<ActionResult<{ id: string; orderCode: string }>> {
   const supabase = createAdminClient();
   if (!supabase) {
     return {
       ok: true,
       mode: "fallback",
-      message: "ยังไม่ได้ตั้งค่า Supabase จึงบันทึกออเดอร์ใน localStorage ชั่วคราว",
+      message:
+        "ยังไม่ได้ตั้งค่า Supabase จึงบันทึกออเดอร์ใน localStorage ชั่วคราว",
     };
   }
   if (!isUuid(input.listingId)) {
@@ -878,14 +890,15 @@ export async function createOrderAction(
  * Approve a pending partner listing (admin only via service role).
  */
 export async function approvePartnerAction(
-  listingId: string
+  listingId: string,
 ): Promise<ActionResult> {
   const supabase = createAdminClient();
   if (!supabase) {
     return {
       ok: true,
       mode: "fallback",
-      message: "ยังไม่ได้ตั้งค่า Supabase Service Role จึงอนุมัติใน localStorage ชั่วคราว",
+      message:
+        "ยังไม่ได้ตั้งค่า Supabase Service Role จึงอนุมัติใน localStorage ชั่วคราว",
     };
   }
   if (!isUuid(listingId)) {
@@ -935,14 +948,15 @@ export async function approvePartnerAction(
  * Toggle or edit the emergency alert banner row in `announcements`.
  */
 export async function toggleEmergencyAlertAction(
-  input: ToggleEmergencyAlertActionInput
+  input: ToggleEmergencyAlertActionInput,
 ): Promise<ActionResult> {
   const supabase = createAdminClient();
   if (!supabase) {
     return {
       ok: true,
       mode: "fallback",
-      message: "ยังไม่ได้ตั้งค่า Supabase Service Role จึงบันทึกใน localStorage ชั่วคราว",
+      message:
+        "ยังไม่ได้ตั้งค่า Supabase Service Role จึงบันทึกใน localStorage ชั่วคราว",
     };
   }
 
@@ -1097,7 +1111,10 @@ export async function fetchLiveSupabaseStateAction(): Promise<
     commentsResult,
     ordersResult,
   ] = await Promise.all([
-    supabase.from("sub_districts").select("*").order("name", { ascending: true }),
+    supabase
+      .from("sub_districts")
+      .select("*")
+      .order("name", { ascending: true }),
     supabase
       .from("announcements")
       .select("*")
@@ -1275,7 +1292,10 @@ export async function fetchLiveSupabaseStateAction(): Promise<
       continue;
     }
     let areaId: Exclude<SubDistrictId, "all"> = "waeng";
-    if (typeof order.sub_district === "string" && order.sub_district.trim().length > 0) {
+    if (
+      typeof order.sub_district === "string" &&
+      order.sub_district.trim().length > 0
+    ) {
       areaId = mapSubDistrictNameToId(order.sub_district.trim());
     }
     const slotLabel = order.scheduled_at ?? "รอบส่งเย็น 16:30 น.";
@@ -1289,7 +1309,10 @@ export async function fetchLiveSupabaseStateAction(): Promise<
     }
 
     let displayOrderId = order.id.slice(0, 8).toUpperCase();
-    if (typeof order.order_code === "string" && order.order_code.trim().length > 0) {
+    if (
+      typeof order.order_code === "string" &&
+      order.order_code.trim().length > 0
+    ) {
       displayOrderId = order.order_code.trim();
     }
 
@@ -1339,7 +1362,7 @@ export async function fetchLiveSupabaseStateAction(): Promise<
 }
 
 export async function rejectPartnerAction(
-  listingId: string
+  listingId: string,
 ): Promise<ActionResult> {
   const supabase = createAdminClient();
   if (!supabase || !isUuid(listingId)) {
@@ -1366,7 +1389,7 @@ export async function rejectPartnerAction(
 
 export async function toggleReviewHiddenAction(
   reviewId: string,
-  nextHidden: boolean
+  nextHidden: boolean,
 ): Promise<ActionResult> {
   const supabase = createAdminClient();
   if (!supabase || !isUuid(reviewId)) {
@@ -1394,7 +1417,7 @@ export async function toggleReviewHiddenAction(
 }
 
 export async function deleteReviewAction(
-  reviewId: string
+  reviewId: string,
 ): Promise<ActionResult> {
   const supabase = createAdminClient();
   if (!supabase || !isUuid(reviewId)) {
@@ -1420,7 +1443,7 @@ export async function deleteReviewAction(
 
 export async function toggleCommentHiddenAction(
   commentId: string,
-  nextHidden: boolean
+  nextHidden: boolean,
 ): Promise<ActionResult> {
   const supabase = createAdminClient();
   if (!supabase || !isUuid(commentId)) {
@@ -1446,7 +1469,7 @@ export async function toggleCommentHiddenAction(
 }
 
 export async function deleteCommentAction(
-  commentId: string
+  commentId: string,
 ): Promise<ActionResult> {
   const supabase = createAdminClient();
   if (!supabase || !isUuid(commentId)) {
@@ -1534,7 +1557,7 @@ async function ensureProfileRowSafe(input: {
       email: input.email,
       role: "user",
     },
-    { onConflict: "id", ignoreDuplicates: true }
+    { onConflict: "id", ignoreDuplicates: true },
   );
 }
 
@@ -1550,7 +1573,7 @@ function readOptionalMetaField(rawMeta: unknown, key: string): string | null {
 }
 
 export async function signInAction(
-  input: AuthFormActionInput
+  input: AuthFormActionInput,
 ): Promise<ActionResult<SignInResultData>> {
   const parsed = loginSchema.safeParse({
     email: input.email,
@@ -1645,7 +1668,7 @@ export async function signInAction(
 }
 
 export async function signUpAction(
-  input: AuthFormActionInput
+  input: AuthFormActionInput,
 ): Promise<ActionResult<SignUpResultData>> {
   let rawFullName = "";
   if (typeof input.fullName === "string") {
@@ -1813,7 +1836,7 @@ export interface UpdateUserProfileActionInput {
 }
 
 export async function updateUserProfileAction(
-  input: UpdateUserProfileActionInput
+  input: UpdateUserProfileActionInput,
 ): Promise<ActionResult<{ user: AuthUserInfo }>> {
   const supabase = await createClient();
   if (!supabase) {
@@ -1910,7 +1933,7 @@ export async function updateUserProfileAction(
 }
 
 export async function updateUserPasswordAction(
-  newPassword: string
+  newPassword: string,
 ): Promise<ActionResult> {
   if (newPassword.length < 6) {
     return {

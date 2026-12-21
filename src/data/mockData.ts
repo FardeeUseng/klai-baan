@@ -1,29 +1,64 @@
 import type {
+  CartItem,
+  ReviewItem,
   AreaOption,
   BannerItem,
-  BatchDeliveryGroup,
-  CartItem,
-  CategoryItem,
-  DeliverySlotId,
-  EmergencyAlertState,
   ListingItem,
-  NotificationItem,
-  PendingPartner,
   QuestionItem,
   QuickTagMeta,
-  ReviewItem,
+  CategoryItem,
+  DeliverySlotId,
+  PendingPartner,
+  NotificationItem,
+  BatchDeliveryGroup,
+  EmergencyAlertState,
 } from "@/types/klaibaan";
 
 export const BASE_ONLINE_PROVIDERS_OFFSET = 14;
 
 export const AREAS: AreaOption[] = [
-  { id: "all", name: "อ.แว้ง จ.นราธิวาส • ทุกตำบล", shortName: "ทุกตำบล", district: "อ.แว้ง จ.นราธิวาส" },
-  { id: "waeng", name: "อ.แว้ง จ.นราธิวาส • ต.แว้ง", shortName: "ต.แว้ง", district: "อ.แว้ง จ.นราธิวาส" },
-  { id: "kayukla", name: "อ.แว้ง จ.นราธิวาส • ต.กายูคละ", shortName: "ต.กายูคละ", district: "อ.แว้ง จ.นราธิวาส" },
-  { id: "kholo", name: "อ.แว้ง จ.นราธิวาส • ต.ฆอเลาะ", shortName: "ต.ฆอเลาะ", district: "อ.แว้ง จ.นราธิวาส" },
-  { id: "lojut", name: "อ.แว้ง จ.นราธิวาส • ต.โละจูด", shortName: "ต.โละจูด", district: "อ.แว้ง จ.นราธิวาส" },
-  { id: "maedong", name: "อ.แว้ง จ.นราธิวาส • ต.แม่ดง", shortName: "ต.แม่ดง", district: "อ.แว้ง จ.นราธิวาส" },
-  { id: "erawan", name: "อ.แว้ง จ.นราธิวาส • ต.เอราวัณ", shortName: "ต.เอราวัณ", district: "อ.แว้ง จ.นราธิวาส" },
+  {
+    id: "all",
+    name: "อ.แว้ง จ.นราธิวาส • ทุกตำบล",
+    shortName: "ทุกตำบล",
+    district: "อ.แว้ง จ.นราธิวาส",
+  },
+  {
+    id: "waeng",
+    name: "อ.แว้ง จ.นราธิวาส • ต.แว้ง",
+    shortName: "ต.แว้ง",
+    district: "อ.แว้ง จ.นราธิวาส",
+  },
+  {
+    id: "kayukla",
+    name: "อ.แว้ง จ.นราธิวาส • ต.กายูคละ",
+    shortName: "ต.กายูคละ",
+    district: "อ.แว้ง จ.นราธิวาส",
+  },
+  {
+    id: "kholo",
+    name: "อ.แว้ง จ.นราธิวาส • ต.ฆอเลาะ",
+    shortName: "ต.ฆอเลาะ",
+    district: "อ.แว้ง จ.นราธิวาส",
+  },
+  {
+    id: "lojut",
+    name: "อ.แว้ง จ.นราธิวาส • ต.โละจูด",
+    shortName: "ต.โละจูด",
+    district: "อ.แว้ง จ.นราธิวาส",
+  },
+  {
+    id: "maedong",
+    name: "อ.แว้ง จ.นราธิวาส • ต.แม่ดง",
+    shortName: "ต.แม่ดง",
+    district: "อ.แว้ง จ.นราธิวาส",
+  },
+  {
+    id: "erawan",
+    name: "อ.แว้ง จ.นราธิวาส • ต.เอราวัณ",
+    shortName: "ต.เอราวัณ",
+    district: "อ.แว้ง จ.นราธิวาส",
+  },
 ];
 
 export const CATEGORIES: CategoryItem[] = [
@@ -195,9 +230,17 @@ export const CATEGORIES: CategoryItem[] = [
 
 export const QUICK_TAGS: QuickTagMeta[] = [
   { id: "punctual", label: "ตรงเวลา", applicableModes: ["service", "market"] },
-  { id: "fair_price", label: "ราคาเป็นธรรม", applicableModes: ["service", "market"] },
+  {
+    id: "fair_price",
+    label: "ราคาเป็นธรรม",
+    applicableModes: ["service", "market"],
+  },
   { id: "neat_work", label: "งานเรียบร้อย", applicableModes: ["service"] },
-  { id: "polite", label: "สุภาพ คุยง่าย", applicableModes: ["service", "market"] },
+  {
+    id: "polite",
+    label: "สุภาพ คุยง่าย",
+    applicableModes: ["service", "market"],
+  },
   { id: "fresh", label: "สดใหม่สะอาด", applicableModes: ["market"] },
   { id: "tasty", label: "รสเด็ด", applicableModes: ["market"] },
 ];
@@ -205,7 +248,8 @@ export const QUICK_TAGS: QuickTagMeta[] = [
 export const DEFAULT_EMERGENCY_ALERT: EmergencyAlertState = {
   isEnabled: true,
   severity: "amber",
-  message: "แจ้งเตือนฉุกเฉิน: น้ำท่วมถนนสายแว้ง-โละจูด ช่วงริมแม่น้ำสุไหงโก-ลก รถเล็กโปรดเลี่ยงเส้นทาง (อัปเดต 14:20 น.)",
+  message:
+    "แจ้งเตือนฉุกเฉิน: น้ำท่วมถนนสายแว้ง-โละจูด ช่วงริมแม่น้ำสุไหงโก-ลก รถเล็กโปรดเลี่ยงเส้นทาง (อัปเดต 14:20 น.)",
   updatedAtLabel: "14:20 น.",
 };
 
@@ -213,7 +257,8 @@ export const INITIAL_BANNERS: BannerItem[] = [
   {
     id: "banner-1",
     title: "ผลไม้คัดสดจากสวนบูเก๊ะตา",
-    subtitle: "ส้มโอบูเก๊ะตา & ลองกองนราธิวาส สดจากต้น ส่งรอบเย็นนี้ • ส่งฟรีในอำเภอ",
+    subtitle:
+      "ส้มโอบูเก๊ะตา & ลองกองนราธิวาส สดจากต้น ส่งรอบเย็นนี้ • ส่งฟรีในอำเภอ",
     badgeText: "ส่งฟรีในอำเภอ",
     ctaText: "สั่งจอง",
     imageUrl: "/images/banner-produce.jpg",
@@ -285,7 +330,16 @@ export const INITIAL_LISTINGS: ListingItem[] = [
       neat_work: 14,
       polite: 11,
     },
-    keywords: ["ซ่อมไฟ", "เดินสายไฟ", "เบรกเกอร์", "ตู้ไฟ", "ไฟดับ", "ไฟรั่ว", "ปลั๊กเสีย", "ด่วน"],
+    keywords: [
+      "ซ่อมไฟ",
+      "เดินสายไฟ",
+      "เบรกเกอร์",
+      "ตู้ไฟ",
+      "ไฟดับ",
+      "ไฟรั่ว",
+      "ปลั๊กเสีย",
+      "ด่วน",
+    ],
     portfolio: [
       {
         id: "p-decha-1",
@@ -329,7 +383,8 @@ export const INITIAL_LISTINGS: ListingItem[] = [
     categoryId: "garden",
     name: "แบซัน ตัดหญ้าสวน & รถไถ",
     shortTitle: "แบซัน ตัดหญ้า ดูแลสวน",
-    tagline: "ตัดหญ้าสวนลองกอง สวนทุเรียน รั้วบ้าน ตัดแต่งกิ่งไม้ ขนเศษกิ่งเรียบร้อย",
+    tagline:
+      "ตัดหญ้าสวนลองกอง สวนทุเรียน รั้วบ้าน ตัดแต่งกิ่งไม้ ขนเศษกิ่งเรียบร้อย",
     description:
       "ทีมแบซันพร้อมเครื่องตัดหญ้าสะพายบ่าและเครื่องตัดแต่งพุ่มไม้ เหมาะกับบ้านเดี่ยว สวนผลไม้แถวโละจูด-บาลา และที่ดินเปล่า คิดราคาตามขนาดพื้นที่จริง ตกลงก่อนเริ่มงาน",
     areaId: "lojut",
@@ -356,7 +411,15 @@ export const INITIAL_LISTINGS: ListingItem[] = [
       neat_work: 13,
       polite: 10,
     },
-    keywords: ["ตัดหญ้า", "ถางหญ้า", "ตัดกิ่งไม้", "แต่งสวน", "สนามหญ้ารก", "รถไถ", "เหมา"],
+    keywords: [
+      "ตัดหญ้า",
+      "ถางหญ้า",
+      "ตัดกิ่งไม้",
+      "แต่งสวน",
+      "สนามหญ้ารก",
+      "รถไถ",
+      "เหมา",
+    ],
     portfolio: [
       {
         id: "p-pun-1",
@@ -398,7 +461,8 @@ export const INITIAL_LISTINGS: ListingItem[] = [
     isVerified: true,
     isAvailable: true,
     availabilityLabel: "เปิดรับออเดอร์ (รอบส่ง 16:30)",
-    availabilityDetail: "เปิดรับออเดอร์รอบส่งเย็น 16:30 น. (ต.แว้ง + ใกล้เคียง)",
+    availabilityDetail:
+      "เปิดรับออเดอร์รอบส่งเย็น 16:30 น. (ต.แว้ง + ใกล้เคียง)",
     baseRating: 4.8,
     baseReviewCount: 42,
     baseTagCounts: {
@@ -407,7 +471,16 @@ export const INITIAL_LISTINGS: ListingItem[] = [
       fair_price: 28,
       punctual: 19,
     },
-    keywords: ["แกงถุง", "กับข้าว", "ฮาลาล", "ข้าวยำ", "นาซิดาแฆ", "ขนมไทย", "กะซะห์", "อาหารเย็น"],
+    keywords: [
+      "แกงถุง",
+      "กับข้าว",
+      "ฮาลาล",
+      "ข้าวยำ",
+      "นาซิดาแฆ",
+      "ขนมไทย",
+      "กะซะห์",
+      "อาหารเย็น",
+    ],
     portfolio: [
       {
         id: "p-som-1",
@@ -517,7 +590,15 @@ export const INITIAL_LISTINGS: ListingItem[] = [
       neat_work: 11,
       polite: 9,
     },
-    keywords: ["ท่อแตก", "ท่อรั่ว", "ปั๊มน้ำ", "น้ำไม่ไหล", "ก๊อกรั่ว", "ชักโครกตัน", "ประปา"],
+    keywords: [
+      "ท่อแตก",
+      "ท่อรั่ว",
+      "ปั๊มน้ำ",
+      "น้ำไม่ไหล",
+      "ก๊อกรั่ว",
+      "ชักโครกตัน",
+      "ประปา",
+    ],
     portfolio: [
       {
         id: "p-sompong-1",
@@ -541,7 +622,8 @@ export const INITIAL_LISTINGS: ListingItem[] = [
     categoryId: "transport",
     name: "บังรอนี รถกระบะรับจ้าง & ขนของ",
     shortTitle: "บังรอนี รถกระบะรับจ้างแว้ง",
-    tagline: "ขนย้ายบ้าน ส่งผลผลิตไปด่านบูเก๊ะตา รับของเข้าสุไหงโก-ลก มีคนช่วยยก",
+    tagline:
+      "ขนย้ายบ้าน ส่งผลผลิตไปด่านบูเก๊ะตา รับของเข้าสุไหงโก-ลก มีคนช่วยยก",
     description:
       "รถกระบะตอนเดียวพร้อมผ้าใบกันฝนและสายรัดของมาตรฐาน รับจ้างขนย้ายเฟอร์นิเจอร์ ขนยาง/ผลไม้จากสวนไปตลาดกลางและด่านพรมแดนบูเก๊ะตา คิดราคาตามระยะทางจริง",
     areaId: "kholo",
@@ -568,7 +650,15 @@ export const INITIAL_LISTINGS: ListingItem[] = [
       neat_work: 12,
       polite: 18,
     },
-    keywords: ["ขนของ", "ย้ายบ้าน", "รถกระบะ", "ส่งของ", "เหมารถ", "กระบะรับจ้าง", "บูเก๊ะตา"],
+    keywords: [
+      "ขนของ",
+      "ย้ายบ้าน",
+      "รถกระบะ",
+      "ส่งของ",
+      "เหมารถ",
+      "กระบะรับจ้าง",
+      "บูเก๊ะตา",
+    ],
     portfolio: [
       {
         id: "p-chai-1",
@@ -587,7 +677,8 @@ export const INITIAL_LISTINGS: ListingItem[] = [
     categoryId: "produce",
     name: "สวนมะห์รอม ผลไม้บูเก๊ะตา & ผักสด",
     shortTitle: "สวนมะห์รอม ส้มโอบูเก๊ะตา-ลองกอง",
-    tagline: "ส้มโอบูเก๊ะตา ลองกองนราธิวาส ทุเรียนบ้าน และผักสวนครัวเก็บสดทุกเช้า",
+    tagline:
+      "ส้มโอบูเก๊ะตา ลองกองนราธิวาส ทุเรียนบ้าน และผักสวนครัวเก็บสดทุกเช้า",
     description:
       "ผลผลิตจากสวนแถวโละจูด-บูเก๊ะตา ไม่ใช้สารเคมีเร่งโต รับประกันความสดหวาน เปิดจองถึง 15:00 น. เพื่อจัดส่งรอบเย็นถึงหน้าบ้านพร้อมเก็บเงินปลายทางได้",
     areaId: "lojut",
@@ -614,7 +705,16 @@ export const INITIAL_LISTINGS: ListingItem[] = [
       punctual: 21,
       polite: 19,
     },
-    keywords: ["ผักสด", "ผลไม้สด", "ส้มโอ", "ลองกอง", "บูเก๊ะตา", "ทุเรียน", "ปลอดสาร", "มะห์รอม"],
+    keywords: [
+      "ผักสด",
+      "ผลไม้สด",
+      "ส้มโอ",
+      "ลองกอง",
+      "บูเก๊ะตา",
+      "ทุเรียน",
+      "ปลอดสาร",
+      "มะห์รอม",
+    ],
     portfolio: [
       {
         id: "p-maew-1",
@@ -665,7 +765,16 @@ export const INITIAL_LISTINGS: ListingItem[] = [
       fair_price: 22,
       punctual: 16,
     },
-    keywords: ["กับข้าว", "ข้าวกล่อง", "ฮาลาล", "แกงถุง", "ข้าวยำ", "ไก่กอและ", "แกงเหลือง", "อาหารเย็น"],
+    keywords: [
+      "กับข้าว",
+      "ข้าวกล่อง",
+      "ฮาลาล",
+      "แกงถุง",
+      "ข้าวยำ",
+      "ไก่กอและ",
+      "แกงเหลือง",
+      "อาหารเย็น",
+    ],
     portfolio: [
       {
         id: "p-nim-1",
@@ -689,7 +798,8 @@ export const INITIAL_LISTINGS: ListingItem[] = [
     categoryId: "otop",
     name: "กลุ่มผ้าบาติก & ชาดาหลาบาลา OTOP",
     shortTitle: "บาติกบ้านแว้ง & ชาดาหลาโละจูด",
-    tagline: "ผ้าบาติกบ้านแว้ง ชาดาหลา น้ำผึ้งป่าฮาลา-บาลา สมุนไพรเจ๊ะเหม ของฝากชุมชน",
+    tagline:
+      "ผ้าบาติกบ้านแว้ง ชาดาหลา น้ำผึ้งป่าฮาลา-บาลา สมุนไพรเจ๊ะเหม ของฝากชุมชน",
     description:
       "รวมผลิตภัณฑ์ภูมิปัญญาท้องถิ่นจากกลุ่มแม่บ้าน ต.เอราวัณ และ ต.โละจูด ทั้งผ้าบาติกทอมือ ชาดาหลาอบแห้ง และน้ำผึ้งป่าแท้ รายได้กลับคืนสู่สมาชิกชุมชน",
     areaId: "erawan",
@@ -716,7 +826,16 @@ export const INITIAL_LISTINGS: ListingItem[] = [
       polite: 13,
       punctual: 10,
     },
-    keywords: ["โอทอป", "otop", "บาติก", "ชาดาหลา", "น้ำผึ้งป่า", "ฮาลาบาลา", "ของฝาก", "สมุนไพร"],
+    keywords: [
+      "โอทอป",
+      "otop",
+      "บาติก",
+      "ชาดาหลา",
+      "น้ำผึ้งป่า",
+      "ฮาลาบาลา",
+      "ของฝาก",
+      "สมุนไพร",
+    ],
     portfolio: [
       {
         id: "p-otop-1",
@@ -780,7 +899,8 @@ export const INITIAL_REVIEWS: ReviewItem[] = [
     authorName: "น้องนูรฮายาตี",
     authorInitials: "นฮ",
     rating: 5,
-    comment: "ส้มโอบูเก๊ะตาหวานหอมมาก ลองกองสดกรอบเหมือนเก็บเองจากสวน ส่งตรงรอบ 16:30 น.",
+    comment:
+      "ส้มโอบูเก๊ะตาหวานหอมมาก ลองกองสดกรอบเหมือนเก็บเองจากสวน ส่งตรงรอบ 16:30 น.",
     tags: ["fresh", "punctual"],
     photoUrl: "/images/market-produce.jpg",
     createdAt: "2026-12-19T17:05:00.000Z",
@@ -792,7 +912,8 @@ export const INITIAL_REVIEWS: ReviewItem[] = [
     authorName: "บังรุสลัน",
     authorInitials: "รล",
     rating: 5,
-    comment: "แกงเหลืองเข้มข้นมาก ฮาลาลสะอาด ให้เยอะคุ้มราคา สั่งประจำทุกเย็นเลยครับ",
+    comment:
+      "แกงเหลืองเข้มข้นมาก ฮาลาลสะอาด ให้เยอะคุ้มราคา สั่งประจำทุกเย็นเลยครับ",
     tags: ["tasty", "fair_price"],
     photoUrl: "/images/market-food.jpg",
     createdAt: "2026-12-19T18:20:00.000Z",
@@ -818,7 +939,8 @@ export const INITIAL_QUESTIONS: QuestionItem[] = [
     createdAt: "2026-12-20T06:45:00.000Z",
     reply: {
       authorName: "ช่างอับดุล ซ่อมไฟ & เดินสาย",
-      message: "รับครับ ช่วง 16:30 น. ว่างเข้าไปเช็กให้ได้ โทรหรือส่งพิกัดทาง LINE ได้เลยครับ",
+      message:
+        "รับครับ ช่วง 16:30 น. ว่างเข้าไปเช็กให้ได้ โทรหรือส่งพิกัดทาง LINE ได้เลยครับ",
       createdAt: "2026-12-20T07:02:00.000Z",
     },
     isHidden: false,
@@ -831,7 +953,8 @@ export const INITIAL_QUESTIONS: QuestionItem[] = [
     createdAt: "2026-12-20T05:10:00.000Z",
     reply: {
       authorName: "สวนมะห์รอม ผลไม้บูเก๊ะตา",
-      message: "ส่งรวมรอบ 16:30 น. ต.กายูคละ คิดค่าส่งแค่ 10 บาทจ้า สั่งครบ 150 ส่งฟรีเลย",
+      message:
+        "ส่งรวมรอบ 16:30 น. ต.กายูคละ คิดค่าส่งแค่ 10 บาทจ้า สั่งครบ 150 ส่งฟรีเลย",
       createdAt: "2026-12-20T05:30:00.000Z",
     },
     isHidden: false,

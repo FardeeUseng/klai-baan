@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
+
 import { PartnerDetailScreen } from "@/components/detail/PartnerDetailScreen";
-import {
-  getListingByUsername,
-  getListingUsernameById,
-} from "@/lib/listings";
-import { buildShopJsonLd, buildShopMetadata } from "@/lib/shopSeo";
+
 import { isUuid } from "@/lib/supabase/types";
+import { buildShopJsonLd, buildShopMetadata } from "@/lib/shopSeo";
+import { getListingByUsername, getListingUsernameById } from "@/lib/listings";
 
 export async function generateMetadata({
   params,
@@ -20,6 +19,7 @@ export async function generateMetadata({
     if (foundUsername) {
       permanentRedirect(`/service/${foundUsername}`);
     }
+
     return {
       title: "ไม่พบร้านค้าหรือบริการ",
       robots: { index: false, follow: false },
@@ -49,6 +49,7 @@ export default async function ServiceDetailPage({
     if (foundUsername) {
       permanentRedirect(`/service/${foundUsername}`);
     }
+
     notFound();
   }
 
@@ -65,10 +66,7 @@ export default async function ServiceDetailPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <PartnerDetailScreen
-        listingId={listing.id}
-        expectedMode={listing.mode}
-      />
+      <PartnerDetailScreen listingId={listing.id} expectedMode={listing.mode} />
     </>
   );
 }

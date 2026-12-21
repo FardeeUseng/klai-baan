@@ -2,25 +2,29 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+
+import type { ListingMode } from "@/types/klaibaan";
+
 import {
+  X,
+  Star,
+  Phone,
+  Clock,
+  MapPin,
+  Loader2,
+  Banknote,
+  Sparkles,
   ArrowLeft,
   ArrowRight,
   BadgeCheck,
-  Banknote,
-  Clock,
-  Image as ImageIcon,
-  Loader2,
-  MapPin,
   MessageCircle,
-  Phone,
-  Sparkles,
-  Star,
-  X,
+  Image as ImageIcon,
 } from "lucide-react";
+
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import { ShopCoverPlaceholder } from "@/components/ui/ShopCoverPlaceholder";
+
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
-import type { ListingMode } from "@/types/klaibaan";
 
 interface ShopPreviewModalProps {
   isOpen: boolean;
@@ -354,7 +358,8 @@ export function ShopPreviewModal({
               )}
               {!hasDescription && (
                 <p className="text-slate-400">
-                  ยังไม่ได้กรอกรายละเอียดงานหรือบริการ — สามารถกลับไปเพิ่มข้อมูลได้ครับ
+                  ยังไม่ได้กรอกรายละเอียดงานหรือบริการ —
+                  สามารถกลับไปเพิ่มข้อมูลได้ครับ
                 </p>
               )}
             </div>
@@ -399,7 +404,8 @@ export function ShopPreviewModal({
                   ยังไม่ได้อัปโหลดรูปภาพผลงาน
                 </p>
                 <p className="text-[11px] text-slate-400">
-                  ระบบจะแสดงรูปตัวอย่างตามหมวดหมู่ชั่วคราว สามารถกลับไปเพิ่มรูปได้สูงสุด 5 รูป
+                  ระบบจะแสดงรูปตัวอย่างตามหมวดหมู่ชั่วคราว
+                  สามารถกลับไปเพิ่มรูปได้สูงสุด 5 รูป
                 </p>
               </div>
             )}
@@ -423,7 +429,8 @@ export function ShopPreviewModal({
             <>
               {!isFormComplete && (
                 <p className="text-center text-[11.5px] font-medium text-amber-700">
-                  กรุณากลับไปกรอกข้อมูลที่จำเป็น (*) ให้ครบถ้วนก่อนยืนยันส่งใบสมัคร
+                  กรุณากลับไปกรอกข้อมูลที่จำเป็น (*)
+                  ให้ครบถ้วนก่อนยืนยันส่งใบสมัคร
                 </p>
               )}
               <div className="flex items-center gap-2.5">
@@ -461,6 +468,6 @@ export function ShopPreviewModal({
         </footer>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

@@ -1,37 +1,41 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+
 import {
-  AlertCircle,
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
   Eye,
-  EyeOff,
   Info,
-  Lightbulb,
-  Loader2,
   Lock,
   Mail,
-  Phone,
-  ShieldCheck,
-  TrendingUp,
   User,
-  Utensils,
+  Phone,
+  EyeOff,
   Wrench,
+  Loader2,
+  Utensils,
+  ArrowLeft,
+  Lightbulb,
+  ArrowRight,
+  TrendingUp,
+  AlertCircle,
+  ShieldCheck,
+  CheckCircle2,
 } from "lucide-react";
+
 import { signInAction, signUpAction } from "@/app/actions/klaibaan";
-import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+
 import { LoadingOverlay } from "@/components/ui/LoadingOverlay";
+import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
-import { sanitizeNextPath } from "@/lib/auth";
+
 import {
-  getFirstZodErrorMessage,
   loginSchema,
   registerSchema,
+  getFirstZodErrorMessage,
 } from "@/lib/validations/auth";
+import { sanitizeNextPath } from "@/lib/auth";
 
 export type AuthScreenMode = "login" | "register";
 

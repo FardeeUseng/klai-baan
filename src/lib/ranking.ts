@@ -1,17 +1,19 @@
-import { CATEGORIES } from "@/data/mockData";
 import type {
   BannerItem,
   CategoryId,
+  ReviewItem,
   ListingItem,
   RankedListing,
-  ReviewItem,
   SubDistrictId,
 } from "@/types/klaibaan";
+
+import { CATEGORIES } from "@/data/mockData";
 
 const BAYESIAN_CONFIDENCE_M = 5;
 const DEFAULT_GLOBAL_MEAN = 4.5;
 
-const CATEGORY_KEYWORD_MAP: Map<CategoryId, string[]> = buildCategoryKeywordMap();
+const CATEGORY_KEYWORD_MAP: Map<CategoryId, string[]> =
+  buildCategoryKeywordMap();
 
 function buildCategoryKeywordMap(): Map<CategoryId, string[]> {
   const map = new Map<CategoryId, string[]>();
@@ -25,7 +27,7 @@ export function calculateBayesianAverage(
   rating: number,
   reviewCount: number,
   globalMean: number = DEFAULT_GLOBAL_MEAN,
-  confidenceWeight: number = BAYESIAN_CONFIDENCE_M
+  confidenceWeight: number = BAYESIAN_CONFIDENCE_M,
 ): number {
   const safeCount = Math.max(0, reviewCount);
   const numerator = confidenceWeight * globalMean + safeCount * rating;
@@ -38,7 +40,7 @@ export function calculateBayesianAverage(
 
 export function calculateGlobalMeanRating(
   listings: ListingItem[],
-  reviews: ReviewItem[]
+  reviews: ReviewItem[],
 ): number {
   if (listings.length === 0) {
     return DEFAULT_GLOBAL_MEAN;
@@ -62,7 +64,7 @@ export function calculateGlobalMeanRating(
 
 export function getListingRatingMetrics(
   listing: ListingItem,
-  allReviews: ReviewItem[]
+  allReviews: ReviewItem[],
 ): { rating: number; count: number } {
   const activeUserReviews = allReviews.filter((review) => {
     return review.listingId === listing.id && !review.isHidden;
@@ -134,7 +136,7 @@ function hasBigramOverlap(query: string, target: string): boolean {
 
 export function matchListingSearch(
   listing: ListingItem,
-  rawQuery: string
+  rawQuery: string,
 ): { matched: boolean; reason: string | null } {
   const query = normalizeThaiQuery(rawQuery);
   if (query.length === 0) {
@@ -268,7 +270,7 @@ export function rankListings(params: {
       metrics.rating,
       metrics.count,
       globalMean,
-      BAYESIAN_CONFIDENCE_M
+      BAYESIAN_CONFIDENCE_M,
     );
 
     let availabilityBonus = 0;
@@ -289,7 +291,10 @@ export function rankListings(params: {
     }
 
     const clickCount = categoryClicks[listing.categoryId] ?? 0;
-    const personalizedBoost = Math.min(0.3, Number((clickCount * 0.08).toFixed(2)));
+    const personalizedBoost = Math.min(
+      0.3,
+      Number((clickCount * 0.08).toFixed(2)),
+    );
 
     const totalScore = Number(
       (
@@ -298,7 +303,7 @@ export function rankListings(params: {
         recencyBonus +
         areaBonus +
         personalizedBoost
-      ).toFixed(2)
+      ).toFixed(2),
     );
 
     ranked.push({
@@ -323,7 +328,7 @@ export function rankListings(params: {
 
 export function weightedRandomRotateBanners(
   banners: BannerItem[],
-  randomFn: () => number = Math.random
+  randomFn: () => number = Math.random,
 ): BannerItem[] {
   const pool = banners.filter((banner) => {
     return banner.isActive && banner.weight > 0;

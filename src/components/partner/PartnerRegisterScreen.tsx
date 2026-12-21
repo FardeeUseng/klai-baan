@@ -1,38 +1,43 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
+
 import {
-  AlertCircle,
-  ArrowLeft,
-  ArrowRight,
-  Camera,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
+  X,
   Eye,
-  ImagePlus,
   Info,
   Leaf,
-  Loader2,
-  ShoppingBasket,
+  Clock,
+  Check,
+  Camera,
   Wrench,
-  X,
+  Loader2,
+  ArrowLeft,
+  ImagePlus,
+  ArrowRight,
+  AlertCircle,
+  ChevronDown,
+  CheckCircle2,
+  ShoppingBasket,
 } from "lucide-react";
-import { CATEGORIES } from "@/data/mockData";
-import { ShopPreviewModal } from "@/components/partner/ShopPreviewModal";
-import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+
+import type { CategoryId, ListingMode, SubDistrictId } from "@/types/klaibaan";
+
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import { LoadingOverlay } from "@/components/ui/LoadingOverlay";
-import { validateThaiPhone } from "@/lib/format";
+import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+import { ShopPreviewModal } from "@/components/partner/ShopPreviewModal";
+
+import { CATEGORIES } from "@/data/mockData";
+
 import {
+  validateShopUsername,
   normalizeShopUsername,
   normalizeShopUsernameInput,
-  validateShopUsername,
 } from "@/lib/username";
-import type { CategoryId, ListingMode, SubDistrictId } from "@/types/klaibaan";
+import { validateThaiPhone } from "@/lib/format";
 
 const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
@@ -112,7 +117,7 @@ export function PartnerRegisterScreen() {
   function compressImageDataUrl(
     dataUrl: string,
     maxDimension: number,
-    quality: number
+    quality: number,
   ): Promise<string> {
     return new Promise((resolve) => {
       const image = new Image();
@@ -122,12 +127,12 @@ export function PartnerRegisterScreen() {
         if (targetWidth > maxDimension || targetHeight > maxDimension) {
           if (targetWidth >= targetHeight) {
             targetHeight = Math.round(
-              (targetHeight * maxDimension) / targetWidth
+              (targetHeight * maxDimension) / targetWidth,
             );
             targetWidth = maxDimension;
           } else {
             targetWidth = Math.round(
-              (targetWidth * maxDimension) / targetHeight
+              (targetWidth * maxDimension) / targetHeight,
             );
             targetHeight = maxDimension;
           }
@@ -159,7 +164,7 @@ export function PartnerRegisterScreen() {
 
   function readFileAsDataUrl(
     file: File,
-    maxDimension: number
+    maxDimension: number,
   ): Promise<string | null> {
     return new Promise((resolve) => {
       const reader = new FileReader();
@@ -168,7 +173,7 @@ export function PartnerRegisterScreen() {
           void compressImageDataUrl(reader.result, maxDimension, 0.82).then(
             (compressed) => {
               resolve(compressed);
-            }
+            },
           );
           return;
         }
@@ -183,7 +188,7 @@ export function PartnerRegisterScreen() {
 
   async function handleSingleImageSelected(
     event: React.ChangeEvent<HTMLInputElement>,
-    target: "avatar" | "cover"
+    target: "avatar" | "cover",
   ) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -193,7 +198,7 @@ export function PartnerRegisterScreen() {
     if (!isValidImageFile(file)) {
       showToast(
         "รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 4 MB ต่อรูป",
-        "warning"
+        "warning",
       );
       return;
     }
@@ -239,7 +244,7 @@ export function PartnerRegisterScreen() {
     if (skippedInvalid) {
       showToast(
         "รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 4 MB ต่อรูป",
-        "warning"
+        "warning",
       );
     }
 
@@ -250,7 +255,7 @@ export function PartnerRegisterScreen() {
     const results = await Promise.all(
       validFiles.map((file) => {
         return readFileAsDataUrl(file, 1280);
-      })
+      }),
     );
     const dataUrls: string[] = [];
     for (const url of results) {
@@ -347,7 +352,7 @@ export function PartnerRegisterScreen() {
     }
     if (usernameTouched) {
       const check = validateShopUsername(
-        normalizeShopUsername(normalizedInput)
+        normalizeShopUsername(normalizedInput),
       );
       if (check.isValid) {
         setUsernameError("");
@@ -502,7 +507,8 @@ export function PartnerRegisterScreen() {
   let namePlaceholder = "เช่น ช่างอับดุล การไฟฟ้า";
   let pricePlaceholder = "300";
   let linePlaceholder = "เช่น abdul_line";
-  let descPlaceholder = "เช่น รับซ่อมแซม เดินสายไฟ ติดตั้งปั๊มน้ำ เครื่องใช้ไฟฟ้า...";
+  let descPlaceholder =
+    "เช่น รับซ่อมแซม เดินสายไฟ ติดตั้งปั๊มน้ำ เครื่องใช้ไฟฟ้า...";
   if (mode === "market") {
     namePlaceholder = "เช่น กะซะห์ แกงถุงปักษ์ใต้";
     pricePlaceholder = "45";
@@ -953,7 +959,7 @@ export function PartnerRegisterScreen() {
                                 event.target.value as Exclude<
                                   SubDistrictId,
                                   "all"
-                                >
+                                >,
                               );
                             }}
                             className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-8 text-sm font-medium text-slate-900 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
@@ -988,7 +994,7 @@ export function PartnerRegisterScreen() {
                           onChange={(event) => {
                             const cleaned = event.target.value.replace(
                               /[^\d]/g,
-                              ""
+                              "",
                             );
                             setStartingPrice(cleaned);
                             if (submitError.length > 0) {
@@ -1006,8 +1012,7 @@ export function PartnerRegisterScreen() {
                           htmlFor="partner-phone"
                           className="mb-1.5 block text-xs font-bold text-slate-800"
                         >
-                          เบอร์โทรศัพท์{" "}
-                          <span className="text-rose-500">*</span>
+                          เบอร์โทรศัพท์ <span className="text-rose-500">*</span>
                         </label>
                         <div className="relative">
                           <input
@@ -1081,8 +1086,7 @@ export function PartnerRegisterScreen() {
                             htmlFor="partner-delivery-slot"
                             className="mb-1.5 block text-xs font-bold text-slate-800"
                           >
-                            รอบจัดส่ง{" "}
-                            <span className="text-rose-500">*</span>
+                            รอบจัดส่ง <span className="text-rose-500">*</span>
                           </label>
                           <div className="relative">
                             <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#f97316]" />
@@ -1453,7 +1457,8 @@ export function PartnerRegisterScreen() {
 
       {/* Desktop Minimal Footer */}
       <footer className="hidden border-t border-orange-100/70 bg-white/70 py-4 text-center text-[11.5px] text-slate-500 lg:block">
-        © 2026 ใกล้บ้าน (KlaiBaan) — รวมช่างชุมชนและตลาดของกิน • อ.แว้ง จ.นราธิวาส
+        © 2026 ใกล้บ้าน (KlaiBaan) — รวมช่างชุมชนและตลาดของกิน • อ.แว้ง
+        จ.นราธิวาส
       </footer>
 
       <LoadingOverlay

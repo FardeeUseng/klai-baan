@@ -1,48 +1,54 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  BellRing,
-  Check,
-  ClipboardCopy,
-  Eye,
-  EyeOff,
-  LayoutDashboard,
-  Megaphone,
-  MessageSquareWarning,
-  Package,
-  RotateCcw,
-  ShieldCheck,
-  ShoppingCart,
-  Star,
-  Trash2,
-  UserCheck,
-  Users,
-  Wrench,
-  X,
-} from "lucide-react";
-import { BASE_ONLINE_PROVIDERS_OFFSET } from "@/data/mockData";
-import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
-import { ConfirmModal } from "@/components/ui/ConfirmModal";
-import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
-import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
-import { Sparkline } from "@/components/ui/Sparkline";
-import { getRoleDisplayLabel } from "@/lib/auth";
-import {
-  buildBatchDeliveryCopyText,
-  formatThaiTimeLabel,
-  getAreaById,
-  getCategoryById,
-} from "@/lib/format";
-import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
+import { useEffect, useMemo, useState } from "react";
+
 import type {
   AlertSeverity,
   BatchDeliveryGroup,
   PendingPartner,
 } from "@/types/klaibaan";
+
+import {
+  X,
+  Eye,
+  Star,
+  Check,
+  Users,
+  Wrench,
+  EyeOff,
+  Trash2,
+  Package,
+  BellRing,
+  ArrowLeft,
+  Megaphone,
+  RotateCcw,
+  UserCheck,
+  ShieldCheck,
+  ShoppingCart,
+  AlertTriangle,
+  ClipboardCopy,
+  LayoutDashboard,
+  MessageSquareWarning,
+} from "lucide-react";
+
+import { Sparkline } from "@/components/ui/Sparkline";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
+
+import { BASE_ONLINE_PROVIDERS_OFFSET } from "@/data/mockData";
+
+import {
+  getAreaById,
+  getCategoryById,
+  formatThaiTimeLabel,
+  buildBatchDeliveryCopyText,
+} from "@/lib/format";
+import { getRoleDisplayLabel } from "@/lib/auth";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
+import { cn } from "@/lib/utils";
 
 type AdminSectionId =
   | "overview"
@@ -60,40 +66,42 @@ const ALERT_PRESETS = [
 
 export function AdminDashboard() {
   const {
-    dataSource,
-    authUser,
     state,
-    listings,
     reviews,
+    listings,
+    authUser,
     questions,
+    dataSource,
     deliveryGroups,
     pendingPartners,
-    toggleEmergencyAlert,
-    updateEmergencyAlert,
-    approvePartner,
+    showToast,
+    deleteReview,
     rejectPartner,
+    approvePartner,
+    deleteQuestion,
+    resetAllDemoData,
     toggleBannerActive,
     updateBannerWeight,
     toggleReviewHidden,
-    deleteReview,
+    toggleEmergencyAlert,
+    updateEmergencyAlert,
+
     toggleQuestionHidden,
-    deleteQuestion,
-    resetAllDemoData,
-    showToast,
   } = useKlaiBaan();
 
-  const [activeSection, setActiveSection] = useState<AdminSectionId>("overview");
+  const [activeSection, setActiveSection] =
+    useState<AdminSectionId>("overview");
   const [alertDraft, setAlertDraft] = useState(state.emergencyAlert.message);
   const [severityDraft, setSeverityDraft] = useState<AlertSeverity>(
-    state.emergencyAlert.severity
+    state.emergencyAlert.severity,
   );
   const [inspectPartner, setInspectPartner] = useState<PendingPartner | null>(
-    null
+    null,
   );
   const [activeBatchModal, setActiveBatchModal] =
     useState<BatchDeliveryGroup | null>(null);
   const [moderationTab, setModerationTab] = useState<"reviews" | "qa">(
-    "reviews"
+    "reviews",
   );
   const [pendingDelete, setPendingDelete] = useState<{
     kind: "review" | "question";
@@ -111,9 +119,11 @@ export function AdminDashboard() {
     const availableCount = listings.filter((item) => {
       return item.mode === "service" && item.isAvailable;
     }).length;
+
     if (dataSource === "supabase") {
       return availableCount;
     }
+
     return BASE_ONLINE_PROVIDERS_OFFSET + availableCount;
   }, [dataSource, listings]);
 
@@ -122,6 +132,7 @@ export function AdminDashboard() {
     for (const group of deliveryGroups) {
       total += group.orders.length;
     }
+
     return total;
   }, [deliveryGroups]);
 
@@ -133,15 +144,19 @@ export function AdminDashboard() {
   }
 
   let dataSourceLabel = "Mock Local";
-  let dataSourceClass =
-    "inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 ring-1 ring-amber-200";
+  let dataSourceClass = cn(
+    "inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs",
+    "font-bold text-amber-800 ring-1 ring-amber-200",
+  );
   let dataSourceDotClass = "h-2 w-2 rounded-full bg-amber-500";
   let syncSubtitle =
     "การเปลี่ยนแปลงทั้งหมดซิงก์กับหน้าชุมชนทันทีผ่านสถานะกลางและ localStorage";
   if (dataSource === "supabase") {
     dataSourceLabel = "Supabase Live";
-    dataSourceClass =
-      "inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200";
+    dataSourceClass = cn(
+      "inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5",
+      "text-xs font-bold text-emerald-700 ring-1 ring-emerald-200",
+    );
     dataSourceDotClass = "h-2 w-2 rounded-full bg-emerald-500";
     syncSubtitle =
       "เชื่อมต่อฐานข้อมูล Supabase PostgreSQL จริง • ทุกการเปลี่ยนแปลงบันทึกลง DB ทันที";
@@ -204,13 +219,16 @@ export function AdminDashboard() {
 
   function handleSaveAlert(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     updateEmergencyAlert(alertDraft, severityDraft);
   }
 
   async function handleCopyManifest(group: BatchDeliveryGroup) {
     const formatted = buildBatchDeliveryCopyText(group);
+
     try {
       await navigator.clipboard.writeText(formatted);
+
       showToast("คัดลอกใบส่งของสำหรับส่งเข้ากลุ่ม LINE แล้ว");
     } catch {
       showToast("ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาคัดลอกข้อความด้วยตนเอง");
@@ -221,9 +239,11 @@ export function AdminDashboard() {
     const found = listings.find((item) => {
       return item.id === listingId;
     });
+
     if (found) {
       return found.name;
     }
+
     return "รายการชุมชน";
   }
 
@@ -237,8 +257,10 @@ export function AdminDashboard() {
   const showModeration =
     activeSection === "overview" || activeSection === "moderation";
 
-  let alertHeaderPillClass =
-    "inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200";
+  let alertHeaderPillClass = cn(
+    "inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5",
+    "text-xs font-bold text-emerald-700 ring-1 ring-emerald-200",
+  );
   let alertHeaderDotClass = "h-2 w-2 rounded-full bg-emerald-500";
   let alertStatusLabel = "ปิดอยู่";
   let alertKpiIconWrapClass =
@@ -255,8 +277,10 @@ export function AdminDashboard() {
     "inline-block h-6 w-6 translate-x-0 rounded-full bg-white shadow transition";
 
   if (state.emergencyAlert.isEnabled) {
-    alertHeaderPillClass =
-      "inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 ring-1 ring-rose-200";
+    alertHeaderPillClass = cn(
+      "inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1.5 text-xs",
+      "font-bold text-rose-700 ring-1 ring-rose-200",
+    );
     alertHeaderDotClass = "h-2 w-2 rounded-full bg-rose-500";
     alertStatusLabel = "เปิดอยู่";
     alertKpiIconWrapClass =
@@ -293,20 +317,34 @@ export function AdminDashboard() {
   let reviewTabBtnClass = "rounded-full px-3 py-1 text-slate-500";
   let qaTabBtnClass = "rounded-full px-3 py-1 text-slate-500";
   if (moderationTab === "reviews") {
-    reviewTabBtnClass = "rounded-full bg-white px-3 py-1 text-teal-800 shadow-sm";
+    reviewTabBtnClass =
+      "rounded-full bg-white px-3 py-1 text-teal-800 shadow-sm";
   } else {
     qaTabBtnClass = "rounded-full bg-white px-3 py-1 text-teal-800 shadow-sm";
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-[#faf9f6] lg:flex-row">
+    <div
+      className={cn(
+        "flex min-h-screen w-full flex-col bg-[#faf9f6]",
+        "lg:flex-row",
+      )}
+    >
       {/* Desktop Left Sidebar */}
       <aside
         aria-label="เมนูระบบแอดมิน"
-        className="hidden w-[256px] shrink-0 flex-col border-r border-teal-900/20 bg-teal-800 text-white lg:sticky lg:top-0 lg:flex lg:h-screen"
+        className={cn(
+          "hidden w-[256px] shrink-0 flex-col border-r border-teal-900/20 bg-teal-800 text-white",
+          "lg:sticky lg:top-0 lg:flex lg:h-screen",
+        )}
       >
         <div className="flex items-center gap-3 border-b border-teal-700/80 px-5 py-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#0d2420] shadow-sm ring-2 ring-emerald-300/35">
+          <div
+            className={cn(
+              "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden",
+              "rounded-xl bg-[#0d2420] shadow-sm ring-2 ring-emerald-300/35",
+            )}
+          >
             <HornbillLogoGraphic className="h-9 w-9" />
           </div>
           <div className="min-w-0">
@@ -322,16 +360,23 @@ export function AdminDashboard() {
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {navItems.map((item) => {
             const isActive = activeSection === item.id;
-            let desktopBtnClass =
-              "flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-[13px] font-medium text-teal-50 transition hover:bg-teal-700/80";
+
+            let desktopBtnClass = cn(
+              "flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5",
+              "text-left text-[13px] font-medium text-teal-50 transition hover:bg-teal-700/80",
+            );
             let desktopBadgeClass =
               "rounded-full bg-teal-900/60 px-2 py-0.5 text-[10.5px] font-bold text-emerald-200";
+
             if (isActive) {
-              desktopBtnClass =
-                "flex w-full items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 text-left text-[13px] font-bold text-teal-900 shadow-sm transition";
+              desktopBtnClass = cn(
+                "flex w-full items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5",
+                "text-left text-[13px] font-bold text-teal-900 shadow-sm transition",
+              );
               desktopBadgeClass =
                 "rounded-full bg-teal-100 px-2 py-0.5 text-[10.5px] font-bold text-teal-800";
             }
+
             return (
               <button
                 key={item.id}
@@ -371,26 +416,34 @@ export function AdminDashboard() {
                   ) {
                     return authUser.displayName.trim();
                   }
+
                   if (authUser && authUser.email.length > 0) {
                     return authUser.email;
                   }
+
                   return "แอดมินชุมชน";
                 })()}
               </p>
               <p className="truncate text-[10.5px] text-emerald-200">
-                • {(() => {
+                •{" "}
+                {(() => {
                   if (authUser) {
                     return getRoleDisplayLabel(authUser.role);
                   }
+
                   return "ผู้ดูแลระบบ";
-                })()} ประจำ อ.แว้ง
+                })()}{" "}
+                ประจำ อ.แว้ง
               </p>
             </div>
           </div>
 
           <Link
             href="/"
-            className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20"
+            className={cn(
+              "flex min-h-[38px] w-full items-center justify-center gap-1.5 px-3 text-xs",
+              "rounded-xl bg-white/10 font-bold text-white transition hover:bg-white/20",
+            )}
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>กลับหน้าชุมชน</span>
@@ -401,7 +454,10 @@ export function AdminDashboard() {
             onClick={() => {
               resetAllDemoData();
             }}
-            className="flex min-h-[34px] w-full items-center justify-center gap-1.5 rounded-xl px-3 text-[11.5px] font-medium text-teal-200 transition hover:bg-teal-700 hover:text-white"
+            className={cn(
+              "flex min-h-[34px] w-full items-center justify-center gap-1.5 rounded-xl px-3",
+              "text-[11.5px] font-medium text-teal-200 transition hover:bg-teal-700 hover:text-white",
+            )}
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>รีเซ็ตข้อมูลเดโม</span>
@@ -412,12 +468,20 @@ export function AdminDashboard() {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile & Tablet Solid Teal Header (matching Tablet mockup) */}
-        <header className="sticky top-0 z-20 bg-teal-700 text-white shadow-sm lg:hidden">
+        <header
+          className={cn(
+            "sticky top-0 z-20 bg-teal-700 text-white shadow-sm",
+            "lg:hidden",
+          )}
+        >
           <div className="flex items-center justify-between gap-2 px-4 py-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <Link
                 href="/"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+                className={cn(
+                  "inline-flex h-8 w-8 shrink-0 items-center justify-center",
+                  "rounded-full bg-white/15 text-white transition hover:bg-white/25",
+                )}
                 aria-label="กลับหน้าชุมชน"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -426,7 +490,9 @@ export function AdminDashboard() {
                 <h1 className="truncate text-[15px] font-extrabold leading-tight">
                   ระบบจัดการแอดมิน — ใกล้บ้าน
                 </h1>
-                <p className="text-[10.5px] text-teal-100">อ.แว้ง จ.นราธิวาส (Admin Dashboard)</p>
+                <p className="text-[10.5px] text-teal-100">
+                  อ.แว้ง จ.นราธิวาส (Admin Dashboard)
+                </p>
               </div>
             </div>
 
@@ -441,16 +507,22 @@ export function AdminDashboard() {
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pb-2.5">
             {navItems.map((item) => {
               const isActive = activeSection === item.id;
-              let mobileBtnClass =
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-teal-800/70 px-3 py-1 text-[11.5px] font-medium text-teal-50";
+
+              let mobileBtnClass = cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-teal-800/70",
+                "px-3 py-1 text-[11.5px] font-medium text-teal-50",
+              );
               let mobileBadgeClass =
                 "rounded-full bg-teal-900/70 px-1.5 text-[10px] font-bold text-emerald-200";
               if (isActive) {
-                mobileBtnClass =
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11.5px] font-bold text-teal-800 shadow-sm";
+                mobileBtnClass = cn(
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1",
+                  "text-[11.5px] font-bold text-teal-800 shadow-sm",
+                );
                 mobileBadgeClass =
                   "rounded-full bg-teal-100 px-1.5 text-[10px] font-bold text-teal-800";
               }
+
               return (
                 <button
                   key={item.id}
@@ -790,7 +862,8 @@ export function AdminDashboard() {
                         ยังไม่มีออเดอร์ตลาดชุมชนวันนี้
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        เมื่อลูกค้ายืนยันคำสั่งซื้อจาก /market/checkout ยอดจะรวมแสดงที่นี่ทันที
+                        เมื่อลูกค้ายืนยันคำสั่งซื้อจาก /market/checkout
+                        ยอดจะรวมแสดงที่นี่ทันที
                       </p>
                     </div>
                   )}
@@ -884,7 +957,7 @@ export function AdminDashboard() {
                               onClick={() => {
                                 updateBannerWeight(
                                   banner.id,
-                                  banner.weight - 1
+                                  banner.weight - 1,
                                 );
                               }}
                               className="h-6 w-6 rounded border border-slate-200 bg-white text-xs font-bold leading-none text-slate-700"
@@ -899,7 +972,7 @@ export function AdminDashboard() {
                               onClick={() => {
                                 updateBannerWeight(
                                   banner.id,
-                                  banner.weight + 1
+                                  banner.weight + 1,
                                 );
                               }}
                               className="h-6 w-6 rounded border border-slate-200 bg-white text-xs font-bold leading-none text-slate-700"
@@ -1331,11 +1404,13 @@ export function AdminDashboard() {
           if (!pendingDelete) {
             return;
           }
+
           if (pendingDelete.kind === "review") {
             deleteReview(pendingDelete.id);
           } else {
             deleteQuestion(pendingDelete.id);
           }
+
           setPendingDelete(null);
         }}
       />

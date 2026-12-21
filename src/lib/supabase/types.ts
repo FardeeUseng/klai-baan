@@ -1,20 +1,26 @@
-import { CATEGORIES } from "@/data/mockData";
-import { maskPhoneNumber } from "@/lib/format";
 import type {
-  AlertSeverity,
   AreaOption,
   CategoryId,
-  DeliverySlotId,
-  ListingItem,
-  ListingMode,
-  PortfolioItem,
-  QuestionItem,
   QuickTagId,
   ReviewItem,
+  ListingItem,
+  ListingMode,
+  QuestionItem,
   SubDistrictId,
+  AlertSeverity,
+  PortfolioItem,
+  DeliverySlotId,
 } from "@/types/klaibaan";
 
-export type SupabaseAnnouncementType = "emergency" | "market" | "news" | "event";
+import { CATEGORIES } from "@/data/mockData";
+
+import { maskPhoneNumber } from "@/lib/format";
+
+export type SupabaseAnnouncementType =
+  | "emergency"
+  | "market"
+  | "news"
+  | "event";
 
 export interface CommunityAnnouncementItem {
   id: string;
@@ -117,11 +123,13 @@ export interface AnnouncementFeedResult {
 
 export function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-    value.trim()
+    value.trim(),
   );
 }
 
-export function mapModeToSupabase(mode: ListingMode): "service" | "marketplace" {
+export function mapModeToSupabase(
+  mode: ListingMode,
+): "service" | "marketplace" {
   if (mode === "market") {
     return "marketplace";
   }
@@ -162,26 +170,38 @@ export function mapThaiCategoryToId(rawCategory: string): CategoryId {
   if (clean.includes("ประปา") || clean.includes("ท่อ")) {
     return "plumber";
   }
-  if (clean.includes("หญ้า") || clean.includes("สวน") || clean.includes("รถไถ")) {
+  if (
+    clean.includes("หญ้า") ||
+    clean.includes("สวน") ||
+    clean.includes("รถไถ")
+  ) {
     return "garden";
   }
   if (clean.includes("รถ")) {
     return "transport";
   }
-  if (clean.includes("อาหาร") || clean.includes("กับข้าว") || clean.includes("แกง")) {
+  if (
+    clean.includes("อาหาร") ||
+    clean.includes("กับข้าว") ||
+    clean.includes("แกง")
+  ) {
     return "food";
   }
   if (clean.includes("ผัก") || clean.includes("ผลไม้")) {
     return "produce";
   }
-  if (clean.includes("otop") || clean.includes("OTOP") || clean.includes("ของใช้")) {
+  if (
+    clean.includes("otop") ||
+    clean.includes("OTOP") ||
+    clean.includes("ของใช้")
+  ) {
     return "otop";
   }
   return "electrician";
 }
 
 export function mapSubDistrictNameToId(
-  rawName: string
+  rawName: string,
 ): Exclude<SubDistrictId, "all"> {
   if (rawName.includes("กายูคละ")) {
     return "kayukla";
@@ -202,7 +222,7 @@ export function mapSubDistrictNameToId(
 }
 
 export function mapSubDistrictIdToThaiName(
-  areaId: Exclude<SubDistrictId, "all">
+  areaId: Exclude<SubDistrictId, "all">,
 ): string {
   if (areaId === "kayukla") {
     return "ต.กายูคละ";
@@ -267,7 +287,9 @@ function getDefaultImageForCategory(categoryId: CategoryId): string {
   return "/images/service-electrician.jpg";
 }
 
-export function mapSubDistrictRowToArea(row: SupabaseSubDistrictRow): AreaOption {
+export function mapSubDistrictRowToArea(
+  row: SupabaseSubDistrictRow,
+): AreaOption {
   const areaId = mapSubDistrictNameToId(row.name);
   return {
     id: areaId,
@@ -452,7 +474,7 @@ export function mapReviewRowToItem(row: SupabaseReviewRow): ReviewItem {
 }
 
 export function mapCommentRowsToQuestions(
-  rows: SupabaseCommentRow[]
+  rows: SupabaseCommentRow[],
 ): QuestionItem[] {
   const repliesByParent = new Map<string, SupabaseCommentRow>();
   const rootComments: SupabaseCommentRow[] = [];

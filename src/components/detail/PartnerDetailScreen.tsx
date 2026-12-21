@@ -1,54 +1,59 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+
 import {
-  BadgeCheck,
+  X,
+  Leaf,
+  Send,
+  Star,
+  Check,
+  Clock,
+  Link2,
+  Phone,
+  Images,
+  Share2,
+  MapPin,
+  PenLine,
+  Sparkles,
   Banknote,
   Bookmark,
-  CalendarCheck,
-  Check,
+  BadgeCheck,
+  ShieldCheck,
   ChevronLeft,
   ChevronRight,
-  Clock,
-  Images,
-  Leaf,
-  Link2,
-  MapPin,
+  ShoppingCart,
+  CalendarCheck,
   MessageCircle,
   MessageSquare,
-  PenLine,
-  Phone,
-  Send,
-  Share2,
-  ShieldCheck,
-  ShoppingCart,
-  Sparkles,
-  Star,
-  X,
 } from "lucide-react";
-import { AuthGateModal } from "@/components/auth/AuthGateModal";
-import { CategoryIcon } from "@/components/home/CategoryIcon";
-import { OrderBookingModal } from "@/components/orders/OrderBookingModal";
-import { ShopCoverPlaceholder } from "@/components/ui/ShopCoverPlaceholder";
-import { QUICK_TAGS } from "@/data/mockData";
-import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
-import {
-  formatThaiTimeLabel,
-  getAreaById,
-  getCategoryById,
-  getQuickTagLabel,
-} from "@/lib/format";
-import { getListingRatingMetrics } from "@/lib/ranking";
-import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
-import { getShopPath } from "@/lib/username";
+
 import type {
+  QuickTagId,
   ListingItem,
   ListingMode,
   PortfolioItem,
-  QuickTagId,
 } from "@/types/klaibaan";
+
+import { CategoryIcon } from "@/components/home/CategoryIcon";
+import { AuthGateModal } from "@/components/auth/AuthGateModal";
+import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+import { OrderBookingModal } from "@/components/orders/OrderBookingModal";
+import { ShopCoverPlaceholder } from "@/components/ui/ShopCoverPlaceholder";
+
+import { QUICK_TAGS } from "@/data/mockData";
+
+import {
+  getAreaById,
+  getCategoryById,
+  getQuickTagLabel,
+  formatThaiTimeLabel,
+} from "@/lib/format";
+import { getShopPath } from "@/lib/username";
+import { getListingRatingMetrics } from "@/lib/ranking";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 
 interface PartnerDetailScreenProps {
   listingId: string;
@@ -66,7 +71,7 @@ const SLUG_ALIASES: Record<string, { id: string; nameHint: string }> = {
 
 function resolveListing(
   listings: ListingItem[],
-  rawId: string
+  rawId: string,
 ): ListingItem | null {
   const exact = listings.find((item) => {
     return item.id === rawId;
@@ -328,7 +333,7 @@ export function PartnerDetailScreen({
   const isMarket = listing.mode === "market";
   const isBookmarked = state.bookmarkedListingIds.includes(listing.id);
   const isListingOwner = Boolean(
-    authUser && listing.ownerId && authUser.id === listing.ownerId
+    authUser && listing.ownerId && authUser.id === listing.ownerId,
   );
   const orderReturnPath = `${getShopPath(listing)}?openOrder=1`;
 
@@ -367,7 +372,8 @@ export function PartnerDetailScreen({
   }
 
   if (listing.id === "service-decha-electric") {
-    serviceAreasDisplay = "ต.แว้ง, ต.โละจูด, ต.แม่ดง, ต.กายูคละ, ต.ฆอเลาะ, ต.เอราวัณ";
+    serviceAreasDisplay =
+      "ต.แว้ง, ต.โละจูด, ต.แม่ดง, ต.กายูคละ, ต.ฆอเลาะ, ต.เอราวัณ";
   }
 
   let statusPillLabel = "ว่างพร้อมรับงานวันนี้";
@@ -602,7 +608,9 @@ export function PartnerDetailScreen({
     if (lightboxIndex === null || totalPortfolioCount <= 1) {
       return;
     }
-    setLightboxIndex((lightboxIndex - 1 + totalPortfolioCount) % totalPortfolioCount);
+    setLightboxIndex(
+      (lightboxIndex - 1 + totalPortfolioCount) % totalPortfolioCount,
+    );
   }
 
   function handleNextLightbox() {
@@ -703,7 +711,9 @@ export function PartnerDetailScreen({
                 {/* Bottom Right Floating Status Pill */}
                 <div className="absolute bottom-3.5 right-3.5 sm:bottom-4 sm:right-5">
                   <span className={statusPillClass}>
-                    <span className={`h-2 w-2 rounded-full ${statusDotClass}`} />
+                    <span
+                      className={`h-2 w-2 rounded-full ${statusDotClass}`}
+                    />
                     <span className="sm:hidden">{statusPillShortLabel}</span>
                     <span className="hidden sm:inline">{statusPillLabel}</span>
                   </span>
@@ -996,7 +1006,8 @@ export function PartnerDetailScreen({
                     ยังไม่มีรูปภาพผลงานเพิ่มเติม
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    สามารถทัก LINE หรือโทรสอบถามตัวอย่างงานเพิ่มเติมได้โดยตรงครับ
+                    สามารถทัก LINE
+                    หรือโทรสอบถามตัวอย่างงานเพิ่มเติมได้โดยตรงครับ
                   </p>
                 </div>
               )}
@@ -1127,14 +1138,14 @@ export function PartnerDetailScreen({
                     }}
                     className={qaTabClass}
                   >
-                  <MessageCircle className="h-4 w-4" />
-                  <span className="md:hidden">
-                    ถาม-ตอบ ({listingQuestions.length})
-                  </span>
-                  <span className="hidden md:inline">
-                    ถาม-ตอบ Q&amp;A ({listingQuestions.length})
-                  </span>
-                </button>
+                    <MessageCircle className="h-4 w-4" />
+                    <span className="md:hidden">
+                      ถาม-ตอบ ({listingQuestions.length})
+                    </span>
+                    <span className="hidden md:inline">
+                      ถาม-ตอบ Q&amp;A ({listingQuestions.length})
+                    </span>
+                  </button>
                 </div>
               </div>
 
@@ -1223,7 +1234,8 @@ export function PartnerDetailScreen({
                           {[1, 2, 3, 4, 5].map((starValue) => {
                             let starClass = "h-6 w-6 text-slate-300";
                             if (starValue <= reviewRating) {
-                              starClass = "h-6 w-6 fill-amber-400 text-amber-400";
+                              starClass =
+                                "h-6 w-6 fill-amber-400 text-amber-400";
                             }
                             return (
                               <button
@@ -1310,7 +1322,8 @@ export function PartnerDetailScreen({
                         ยังไม่มีรีวิวสำหรับผู้ให้บริการนี้
                       </p>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        เป็นคนแรกที่แบ่งปันประสบการณ์ให้เพื่อนบ้านใน อ.แว้ง ได้เลย!
+                        เป็นคนแรกที่แบ่งปันประสบการณ์ให้เพื่อนบ้านใน อ.แว้ง
+                        ได้เลย!
                       </p>
                     </div>
                   )}
@@ -1513,7 +1526,9 @@ export function PartnerDetailScreen({
                     {contactCardTitle}
                   </p>
                   <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[10.5px] font-bold text-white backdrop-blur-xs">
-                    <span className={`h-2 w-2 rounded-full ${statusDotClass}`} />
+                    <span
+                      className={`h-2 w-2 rounded-full ${statusDotClass}`}
+                    />
                     <span>{statusPillShortLabel}</span>
                   </span>
                 </div>
@@ -1675,7 +1690,9 @@ export function PartnerDetailScreen({
 
                 <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500">
                   <span className={statusInlinePillClass}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`} />
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`}
+                    />
                     <span>{statusPillShortLabel}</span>
                   </span>
                   <span>• {listing.responseTimeLabel}</span>
@@ -1771,7 +1788,9 @@ export function PartnerDetailScreen({
             </div>
 
             <div className="mt-3 flex w-full items-center justify-between gap-3 text-white">
-              <p className="text-sm font-medium">{activeLightboxItem.caption}</p>
+              <p className="text-sm font-medium">
+                {activeLightboxItem.caption}
+              </p>
               {lightboxIndex !== null && (
                 <span className="shrink-0 rounded-full bg-white/15 px-3 py-0.5 text-xs font-bold">
                   {lightboxIndex + 1} / {totalPortfolioCount}

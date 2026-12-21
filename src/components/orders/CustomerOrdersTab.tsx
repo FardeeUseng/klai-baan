@@ -1,25 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
 import {
-  AlertCircle,
-  ChevronRight,
+  Radio,
   Clock,
   Loader2,
   Package,
-  Radio,
   Receipt,
+  AlertCircle,
+  ChevronRight,
 } from "lucide-react";
+
+import type { OrderListingSummary, OrderRecord } from "@/types/order";
+
 import { getCustomerOrdersAction } from "@/app/actions/orders";
+
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+
 import {
-  formatThaiOrderTimestamp,
   getOrderStatusMeta,
   getOrderTypeLabel,
+  formatThaiOrderTimestamp,
 } from "@/lib/orders";
 import { createClient } from "@/lib/supabase/client";
-import type { OrderListingSummary, OrderRecord } from "@/types/order";
 
 interface CustomerOrderItem {
   order: OrderRecord;
@@ -73,7 +78,7 @@ export function CustomerOrdersTab() {
         },
         () => {
           void loadOrders();
-        }
+        },
       )
       .subscribe((status) => {
         setIsLive(status === "SUBSCRIBED");
@@ -142,7 +147,8 @@ export function CustomerOrdersTab() {
             ยังไม่มีคำสั่งซื้อหรือการจองคิว
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            เลือกช่างหรือร้านค้าใกล้บ้าน แล้วกดจองคิวออนไลน์เพื่อติดตามสถานะได้ทันที
+            เลือกช่างหรือร้านค้าใกล้บ้าน
+            แล้วกดจองคิวออนไลน์เพื่อติดตามสถานะได้ทันที
           </p>
           <Link
             href="/"
@@ -158,7 +164,7 @@ export function CustomerOrdersTab() {
           {items.map(({ order, listing }) => {
             const statusMeta = getOrderStatusMeta(
               order.status,
-              order.order_type
+              order.order_type,
             );
             let shopName = "ร้านค้าใกล้บ้าน";
             if (listing) {

@@ -1,13 +1,16 @@
 import { cache } from "react";
-import { INITIAL_LISTINGS } from "@/data/mockData";
-import { getAreaById, getCategoryById } from "@/lib/format";
-import { createAdminClient } from "@/lib/supabase/server";
+
 import {
   isUuid,
   mapModeFromSupabase,
   mapSubDistrictNameToId,
 } from "@/lib/supabase/types";
 import type { ListingMode } from "@/types/klaibaan";
+
+import { INITIAL_LISTINGS } from "@/data/mockData";
+
+import { createAdminClient } from "@/lib/supabase/server";
+import { getAreaById, getCategoryById } from "@/lib/format";
 
 export {
   RESERVED_SHOP_USERNAMES,
@@ -97,7 +100,7 @@ function normalizeOptionalUrl(value: unknown): string | null {
 
 async function resolveSubDistrictShortName(
   supabase: NonNullable<ReturnType<typeof createAdminClient>>,
-  subDistrictId: unknown
+  subDistrictId: unknown,
 ): Promise<string> {
   if (typeof subDistrictId !== "string" || !isUuid(subDistrictId)) {
     return "ต.แว้ง";
@@ -132,7 +135,7 @@ export const getListingByUsername = cache(
       const { data, error } = await supabase
         .from("listings")
         .select(
-          "id, owner_id, username, mode, name, category, sub_district_id, description, price_label, phone, line_id, avatar_url, cover_image_url, rating_avg, review_count, approval_status, last_active_at, created_at"
+          "id, owner_id, username, mode, name, category, sub_district_id, description, price_label, phone, line_id, avatar_url, cover_image_url, rating_avg, review_count, approval_status, last_active_at, created_at",
         )
         .eq("username", normalized)
         .eq("approval_status", "approved")
@@ -144,7 +147,7 @@ export const getListingByUsername = cache(
 
       const subDistrictName = await resolveSubDistrictShortName(
         supabase,
-        data.sub_district_id
+        data.sub_district_id,
       );
 
       let description = String(data.name);
@@ -229,7 +232,7 @@ export const getListingByUsername = cache(
     } catch {
       return null;
     }
-  }
+  },
 );
 
 export const getListingUsernameById = cache(
@@ -266,7 +269,7 @@ export const getListingUsernameById = cache(
     } catch {
       return null;
     }
-  }
+  },
 );
 
 export async function getApprovedListingsForSitemap(): Promise<

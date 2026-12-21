@@ -1,33 +1,40 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+
 import {
-  AlertCircle,
-  Camera,
-  ChevronDown,
-  ImagePlus,
-  Loader2,
-  Plus,
   X,
+  Plus,
+  Camera,
+  Loader2,
+  ImagePlus,
+  ChevronDown,
+  AlertCircle,
 } from "lucide-react";
-import { updatePartnerListingAction } from "@/app/actions/klaibaan";
-import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
-import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
-import { CATEGORIES } from "@/data/mockData";
-import { validateThaiPhone } from "@/lib/format";
-import {
-  normalizeShopUsername,
-  normalizeShopUsernameInput,
-  validateShopUsername,
-} from "@/lib/username";
-import { isValidImageFile, uploadPartnerImageFile } from "@/lib/uploadMedia";
-import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
+
 import type {
   CategoryId,
-  PartnerListingRecord,
   SubDistrictId,
+  PartnerListingRecord,
 } from "@/types/klaibaan";
+
+import { updatePartnerListingAction } from "@/app/actions/klaibaan";
+
+import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+
+import { CATEGORIES } from "@/data/mockData";
+
+import {
+  validateShopUsername,
+  normalizeShopUsername,
+  normalizeShopUsernameInput,
+} from "@/lib/username";
+import { validateThaiPhone } from "@/lib/format";
+
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
+import { isValidImageFile, uploadPartnerImageFile } from "@/lib/uploadMedia";
 
 const MAX_GALLERY = 5;
 
@@ -55,19 +62,19 @@ export function EditListingModal({
   const [username, setUsername] = useState(listing.username ?? "");
   const [categoryId, setCategoryId] = useState<CategoryId>(listing.categoryId);
   const [areaId, setAreaId] = useState<Exclude<SubDistrictId, "all">>(
-    listing.areaId
+    listing.areaId,
   );
   const [startingPrice, setStartingPrice] = useState(
-    String(listing.startingPrice)
+    String(listing.startingPrice),
   );
   const [phone, setPhone] = useState(listing.phone);
   const [lineId, setLineId] = useState(listing.lineId);
   const [deliverySlot, setDeliverySlot] = useState(
-    listing.deliverySlot ?? "รอบส่ง 16:30 น."
+    listing.deliverySlot ?? "รอบส่ง 16:30 น.",
   );
   const [description, setDescription] = useState(listing.description);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
-    listing.rawAvatarUrl
+    listing.rawAvatarUrl,
   );
   const [coverUrl, setCoverUrl] = useState<string | null>(listing.rawCoverUrl);
   const [galleryUrls, setGalleryUrls] = useState<string[]>(listing.galleryUrls);
@@ -137,7 +144,7 @@ export function EditListingModal({
 
   async function handleSingleUpload(
     event: React.ChangeEvent<HTMLInputElement>,
-    slot: "avatar" | "cover"
+    slot: "avatar" | "cover",
   ) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -171,7 +178,7 @@ export function EditListingModal({
   }
 
   async function handleGalleryUpload(
-    event: React.ChangeEvent<HTMLInputElement>
+    event: React.ChangeEvent<HTMLInputElement>,
   ) {
     const files = event.target.files;
     event.target.value = "";
@@ -488,7 +495,9 @@ export function EditListingModal({
                 )}
               </div>
               <div className="min-w-0 flex-1 space-y-1.5">
-                <p className="text-xs font-bold text-slate-800">รูปปกหน้าร้าน</p>
+                <p className="text-xs font-bold text-slate-800">
+                  รูปปกหน้าร้าน
+                </p>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -600,7 +609,7 @@ export function EditListingModal({
                   value={areaId}
                   onChange={(event) => {
                     setAreaId(
-                      event.target.value as Exclude<SubDistrictId, "all">
+                      event.target.value as Exclude<SubDistrictId, "all">,
                     );
                   }}
                   className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-8 text-sm focus:border-[#f97316] focus:outline-none"
@@ -774,11 +783,12 @@ export function EditListingModal({
                       <span className="text-[10px] font-bold">เพิ่มรูป</span>
                     </button>
                   );
-                }
+                },
               )}
             </div>
             <p className="text-[11px] text-slate-400">
-              รองรับ JPG, PNG หรือ WebP สูงสุด {MAX_GALLERY} รูป (เลือกได้หลายรูปพร้อมกัน)
+              รองรับ JPG, PNG หรือ WebP สูงสุด {MAX_GALLERY} รูป
+              (เลือกได้หลายรูปพร้อมกัน)
             </p>
           </div>
         </form>
@@ -819,6 +829,6 @@ export function EditListingModal({
         </footer>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

@@ -1,30 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
 import {
-  Banknote,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Loader2,
-  MapPin,
-  Minus,
-  Package,
-  Plus,
-  ShoppingCart,
-  Smartphone,
-  Store,
   X,
+  Plus,
+  Minus,
+  Store,
+  Check,
+  MapPin,
+  Package,
+  Loader2,
+  Banknote,
+  ChevronUp,
+  Smartphone,
+  ChevronDown,
+  CheckCircle2,
+  ShoppingCart,
 } from "lucide-react";
-import { createOrderAction as createTrackedOrderAction } from "@/app/actions/orders";
-import { DELIVERY_SLOT_OPTIONS } from "@/data/mockData";
-import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
-import { getAreaById, validateThaiPhone } from "@/lib/format";
-import { isUuid } from "@/lib/supabase/types";
-import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
+
 import type {
   DeliverySlotId,
   PaymentMethod,
@@ -36,18 +32,31 @@ import {
   PaymentMethod as TrackedPaymentMethod,
 } from "@/types/order";
 
+import { createOrderAction as createTrackedOrderAction } from "@/app/actions/orders";
+
+import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+
+import { DELIVERY_SLOT_OPTIONS } from "@/data/mockData";
+
+import { isUuid } from "@/lib/supabase/types";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
+import { getAreaById, validateThaiPhone } from "@/lib/format";
+
 function summarizeShortItemNames(names: string[]): string {
   const shortNames = names.map((fullName) => {
     const parenIdx = fullName.indexOf(" (");
     if (parenIdx > 0) {
       return fullName.slice(0, parenIdx);
     }
+
     const kgIdx = fullName.indexOf(" 1 กก.");
     if (kgIdx > 0) {
       return fullName.slice(0, kgIdx);
     }
+
     return fullName;
   });
+
   return shortNames.join(", ");
 }
 
@@ -153,8 +162,8 @@ export function MarketCheckoutScreen({
       new Set(
         cartItems.map((item) => {
           return item.shopName;
-        })
-      )
+        }),
+      ),
     );
     let shopLabel = first.shopName;
     if (uniqueShops.length > 1) {
@@ -276,7 +285,7 @@ export function MarketCheckoutScreen({
       if (!authUser) {
         showToast(
           "กรุณาเข้าสู่ระบบก่อนยืนยันคำสั่งซื้อ เพื่อติดตามสถานะได้แบบเรียลไทม์",
-          "warning"
+          "warning",
         );
         if (onClose) {
           onClose();
@@ -348,7 +357,8 @@ export function MarketCheckoutScreen({
     }
   }
 
-  const isPhoneValid = phone.trim().length > 0 && validateThaiPhone(phone).isValid;
+  const isPhoneValid =
+    phone.trim().length > 0 && validateThaiPhone(phone).isValid;
   let phoneInputClass =
     "h-11 w-full rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15";
   if (phoneError.length > 0) {
@@ -456,7 +466,8 @@ export function MarketCheckoutScreen({
                 สั่งซื้อสินค้าตลาดชุมชน
               </h1>
               <p className="mt-0.5 truncate text-[12px] font-medium text-slate-500">
-                ร้าน{primaryShop.name} ({primaryShop.areaShortName}) • ส่งฟรีใน อ.แว้ง
+                ร้าน{primaryShop.name} ({primaryShop.areaShortName}) • ส่งฟรีใน
+                อ.แว้ง
               </p>
             </div>
           </div>
@@ -476,226 +487,304 @@ export function MarketCheckoutScreen({
         {/* Scrollable Dialog Body */}
         <div className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 py-4 [-webkit-overflow-scrolling:touch] md:px-6 md:py-5">
           {/* Order Confirmation State */}
-        {confirmedOrder && (
-          <section className="mx-auto max-w-xl rounded-3xl border border-emerald-100 bg-white p-6 text-center shadow-sm md:p-8">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#ecfdf5] text-[#0d9488]">
-              <CheckCircle2 className="h-9 w-9" />
-            </div>
-            <h2 className="mt-4 text-xl font-extrabold text-slate-900">
-              ยืนยันคำสั่งซื้อเรียบร้อยแล้ว!
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              ร้านค้าและแอดมินได้รับออเดอร์ของคุณแล้ว เตรียมจัดส่งตามรอบที่เลือกครับ
-            </p>
+          {confirmedOrder && (
+            <section className="mx-auto max-w-xl rounded-3xl border border-emerald-100 bg-white p-6 text-center shadow-sm md:p-8">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#ecfdf5] text-[#0d9488]">
+                <CheckCircle2 className="h-9 w-9" />
+              </div>
+              <h2 className="mt-4 text-xl font-extrabold text-slate-900">
+                ยืนยันคำสั่งซื้อเรียบร้อยแล้ว!
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                ร้านค้าและแอดมินได้รับออเดอร์ของคุณแล้ว
+                เตรียมจัดส่งตามรอบที่เลือกครับ
+              </p>
 
-            <div className="mt-5 rounded-2xl border border-slate-100 bg-[#faf9f6] p-4 text-left text-sm">
-              <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
-                <span className="text-xs font-semibold text-slate-500">
-                  หมายเลขคำสั่งซื้อ
-                </span>
-                <span className="rounded-full bg-[#ecfdf5] px-3 py-0.5 text-xs font-extrabold text-[#0f766e]">
-                  {confirmedOrder.id}
-                </span>
+              <div className="mt-5 rounded-2xl border border-slate-100 bg-[#faf9f6] p-4 text-left text-sm">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+                  <span className="text-xs font-semibold text-slate-500">
+                    หมายเลขคำสั่งซื้อ
+                  </span>
+                  <span className="rounded-full bg-[#ecfdf5] px-3 py-0.5 text-xs font-extrabold text-[#0f766e]">
+                    {confirmedOrder.id}
+                  </span>
+                </div>
+
+                <dl className="mt-3 space-y-2 text-[13px]">
+                  <div className="flex justify-between gap-3">
+                    <dt className="shrink-0 text-slate-500">ร้านค้า</dt>
+                    <dd className="text-right font-bold text-slate-900">
+                      {confirmedOrder.shopName}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="shrink-0 text-slate-500">รอบจัดส่ง</dt>
+                    <dd className="text-right font-bold text-[#ea580c]">
+                      {confirmedOrder.slotLabel}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="shrink-0 text-slate-500">
+                      ผู้รับ / พื้นที่
+                    </dt>
+                    <dd className="text-right font-semibold text-slate-800">
+                      {confirmedOrder.customerName} ({confirmedAreaLabel})
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="shrink-0 text-slate-500">ที่อยู่จัดส่ง</dt>
+                    <dd className="text-right text-slate-700">
+                      {confirmedOrder.houseAddress}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="shrink-0 text-slate-500">วิธีชำระเงิน</dt>
+                    <dd className="text-right font-semibold text-slate-800">
+                      {confirmedPaymentLabel}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 border-t border-slate-200/80 pt-2">
+                    <dt className="font-bold text-slate-900">ยอดรวมทั้งสิ้น</dt>
+                    <dd className="text-base font-extrabold text-slate-900">
+                      {confirmedOrder.totalPrice.toLocaleString("th-TH")} บาท
+                    </dd>
+                  </div>
+                </dl>
               </div>
 
-              <dl className="mt-3 space-y-2 text-[13px]">
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-slate-500">ร้านค้า</dt>
-                  <dd className="text-right font-bold text-slate-900">
-                    {confirmedOrder.shopName}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-slate-500">รอบจัดส่ง</dt>
-                  <dd className="text-right font-bold text-[#ea580c]">
-                    {confirmedOrder.slotLabel}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-slate-500">ผู้รับ / พื้นที่</dt>
-                  <dd className="text-right font-semibold text-slate-800">
-                    {confirmedOrder.customerName} ({confirmedAreaLabel})
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-slate-500">ที่อยู่จัดส่ง</dt>
-                  <dd className="text-right text-slate-700">
-                    {confirmedOrder.houseAddress}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-slate-500">วิธีชำระเงิน</dt>
-                  <dd className="text-right font-semibold text-slate-800">
-                    {confirmedPaymentLabel}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3 border-t border-slate-200/80 pt-2">
-                  <dt className="font-bold text-slate-900">ยอดรวมทั้งสิ้น</dt>
-                  <dd className="text-base font-extrabold text-slate-900">
-                    {confirmedOrder.totalPrice.toLocaleString("th-TH")} บาท
-                  </dd>
-                </div>
-              </dl>
-            </div>
-
-            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-              {confirmedOrder.id.startsWith("KB-") && (
-                <Link
-                  href={`/orders/${confirmedOrder.id}`}
-                  onClick={() => {
-                    if (onClose) {
-                      onClose();
-                    }
-                  }}
-                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-4 text-sm font-bold text-white shadow-sm transition hover:brightness-105"
-                >
-                  <Package className="h-4 w-4" />
-                  <span>ติดตามคำสั่งซื้อเรียลไทม์</span>
-                </Link>
-              )}
-              {!confirmedOrder.id.startsWith("KB-") && (
-                <Link
-                  href="/profile?tab=orders"
-                  onClick={() => {
-                    if (onClose) {
-                      onClose();
-                    }
-                  }}
-                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0d9488] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f766e]"
-                >
-                  <Package className="h-4 w-4" />
-                  <span>ดูประวัติคำสั่งซื้อ</span>
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  handleClose();
-                }}
-                className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
-              >
-                ปิดหน้าต่าง
-              </button>
-            </div>
-          </section>
-        )}
-
-        {/* Empty Cart State */}
-        {!confirmedOrder && cartItems.length === 0 && (
-          <section className="mx-auto max-w-lg rounded-3xl border border-slate-200/80 bg-white p-8 text-center shadow-sm">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-orange-50 text-[#f97316]">
-              <ShoppingCart className="h-7 w-7" />
-            </div>
-            <h2 className="mt-4 text-lg font-extrabold text-slate-900">
-              ตะกร้าสินค้ายังว่างอยู่
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              เลือกสินค้าจากตลาดชุมชนใกล้บ้าน หรือโหลดรายการตัวอย่างเพื่อทดลองสั่งซื้อได้ทันที
-            </p>
-            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => {
-                  restoreDefaultCart();
-                }}
-                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#f97316] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#ea580c]"
-              >
-                <Package className="h-4 w-4" />
-                <span>โหลดรายการตัวอย่าง</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  handleClose();
-                }}
-                className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
-              >
-                กลับตลาดชุมชน
-              </button>
-            </div>
-          </section>
-        )}
-
-        {/* Active Checkout Layout */}
-        {!confirmedOrder && cartItems.length > 0 && (
-          <form
-            id="market-checkout-form"
-            onSubmit={(event) => {
-              handleSubmitOrder(event);
-            }}
-            className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6"
-          >
-            {/* Left Column (col-span-8) */}
-            <div className="min-w-0 space-y-4 lg:col-span-8">
-              {/* Mobile Compact Shop Summary Card */}
-              <section className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm md:hidden">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-[#f97316]">
-                      <Store className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-[12.5px] font-extrabold leading-snug text-slate-900">
-                        {primaryShop.name} ({primaryShop.areaShortName})
-                      </p>
-                      <p className="mt-0.5 line-clamp-2 text-[12px] text-slate-600">
-                        {mobileShortSummary}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
+              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+                {confirmedOrder.id.startsWith("KB-") && (
+                  <Link
+                    href={`/orders/${confirmedOrder.id}`}
                     onClick={() => {
-                      setIsMobileItemsOpen((prev) => {
-                        return !prev;
-                      });
+                      if (onClose) {
+                        onClose();
+                      }
                     }}
-                    className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700"
+                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-4 text-sm font-bold text-white shadow-sm transition hover:brightness-105"
                   >
-                    <span>แก้ไข</span>
-                    {isMobileItemsOpen && <ChevronUp className="h-3.5 w-3.5" />}
-                    {!isMobileItemsOpen && <ChevronDown className="h-3.5 w-3.5" />}
-                  </button>
-                </div>
+                    <Package className="h-4 w-4" />
+                    <span>ติดตามคำสั่งซื้อเรียลไทม์</span>
+                  </Link>
+                )}
+                {!confirmedOrder.id.startsWith("KB-") && (
+                  <Link
+                    href="/profile?tab=orders"
+                    onClick={() => {
+                      if (onClose) {
+                        onClose();
+                      }
+                    }}
+                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0d9488] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f766e]"
+                  >
+                    <Package className="h-4 w-4" />
+                    <span>ดูประวัติคำสั่งซื้อ</span>
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleClose();
+                  }}
+                  className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+                >
+                  ปิดหน้าต่าง
+                </button>
+              </div>
+            </section>
+          )}
 
-                {isMobileItemsOpen && (
-                  <div className="mt-3 divide-y divide-slate-100 border-t border-slate-100 pt-2">
+          {/* Empty Cart State */}
+          {!confirmedOrder && cartItems.length === 0 && (
+            <section className="mx-auto max-w-lg rounded-3xl border border-slate-200/80 bg-white p-8 text-center shadow-sm">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-orange-50 text-[#f97316]">
+                <ShoppingCart className="h-7 w-7" />
+              </div>
+              <h2 className="mt-4 text-lg font-extrabold text-slate-900">
+                ตะกร้าสินค้ายังว่างอยู่
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                เลือกสินค้าจากตลาดชุมชนใกล้บ้าน
+                หรือโหลดรายการตัวอย่างเพื่อทดลองสั่งซื้อได้ทันที
+              </p>
+              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => {
+                    restoreDefaultCart();
+                  }}
+                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#f97316] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#ea580c]"
+                >
+                  <Package className="h-4 w-4" />
+                  <span>โหลดรายการตัวอย่าง</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleClose();
+                  }}
+                  className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+                >
+                  กลับตลาดชุมชน
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* Active Checkout Layout */}
+          {!confirmedOrder && cartItems.length > 0 && (
+            <form
+              id="market-checkout-form"
+              onSubmit={(event) => {
+                handleSubmitOrder(event);
+              }}
+              className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6"
+            >
+              {/* Left Column (col-span-8) */}
+              <div className="min-w-0 space-y-4 lg:col-span-8">
+                {/* Mobile Compact Shop Summary Card */}
+                <section className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm md:hidden">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-[#f97316]">
+                        <Store className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[12.5px] font-extrabold leading-snug text-slate-900">
+                          {primaryShop.name} ({primaryShop.areaShortName})
+                        </p>
+                        <p className="mt-0.5 line-clamp-2 text-[12px] text-slate-600">
+                          {mobileShortSummary}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileItemsOpen((prev) => {
+                          return !prev;
+                        });
+                      }}
+                      className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700"
+                    >
+                      <span>แก้ไข</span>
+                      {isMobileItemsOpen && (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      )}
+                      {!isMobileItemsOpen && (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+
+                  {isMobileItemsOpen && (
+                    <div className="mt-3 divide-y divide-slate-100 border-t border-slate-100 pt-2">
+                      {cartItems.map((item) => {
+                        const lineTotal = item.unitPrice * item.quantity;
+                        return (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-2.5 py-2.5"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <img
+                                src={item.imageUrl}
+                                alt={item.name}
+                                className="h-11 w-11 shrink-0 rounded-lg border border-slate-100 object-cover"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-[12.5px] font-bold text-slate-900">
+                                  {item.name}
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  {item.unitLabel}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-2">
+                              <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white">
+                                <button
+                                  type="button"
+                                  aria-label={`ลดจำนวน ${item.name}`}
+                                  onClick={() => {
+                                    updateCartItemQty(item.id, -1);
+                                  }}
+                                  className="flex h-7 w-7 items-center justify-center text-slate-600"
+                                >
+                                  <Minus className="h-3 w-3" />
+                                </button>
+                                <span className="w-6 text-center text-xs font-bold text-slate-900">
+                                  {item.quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label={`เพิ่มจำนวน ${item.name}`}
+                                  onClick={() => {
+                                    updateCartItemQty(item.id, 1);
+                                  }}
+                                  className="flex h-7 w-7 items-center justify-center text-slate-600"
+                                >
+                                  <Plus className="h-3 w-3" />
+                                </button>
+                              </div>
+                              <span className="w-10 text-right text-xs font-extrabold text-slate-900">
+                                {lineTotal}.-
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+
+                {/* Desktop Card 1: Cart Item List */}
+                <section className="hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm md:block">
+                  <div className="mb-3 flex items-center gap-2">
+                    <ShoppingCart className="h-4.5 w-4.5 text-[#f97316]" />
+                    <h2 className="text-[15.5px] font-extrabold text-slate-900">
+                      รายการสินค้าที่เลือก
+                    </h2>
+                  </div>
+
+                  <div className="divide-y divide-slate-100">
                     {cartItems.map((item) => {
                       const lineTotal = item.unitPrice * item.quantity;
                       return (
                         <div
                           key={item.id}
-                          className="flex items-center justify-between gap-2.5 py-2.5"
+                          className="flex items-center justify-between gap-4 py-3"
                         >
-                          <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="flex min-w-0 items-center gap-3.5">
                             <img
                               src={item.imageUrl}
                               alt={item.name}
-                              className="h-11 w-11 shrink-0 rounded-lg border border-slate-100 object-cover"
+                              className="h-14 w-14 shrink-0 rounded-xl border border-slate-100 object-cover"
                             />
                             <div className="min-w-0">
-                              <p className="truncate text-[12.5px] font-bold text-slate-900">
+                              <p className="truncate text-[14px] font-bold text-slate-900">
                                 {item.name}
                               </p>
-                              <p className="text-[11px] text-slate-500">
+                              <p className="mt-0.5 text-xs text-slate-500">
                                 {item.unitLabel}
                               </p>
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-2">
-                            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white">
+                          <div className="flex shrink-0 items-center gap-4">
+                            <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white shadow-2xs">
                               <button
                                 type="button"
                                 aria-label={`ลดจำนวน ${item.name}`}
                                 onClick={() => {
                                   updateCartItemQty(item.id, -1);
                                 }}
-                                className="flex h-7 w-7 items-center justify-center text-slate-600"
+                                className="flex h-8 w-8 items-center justify-center text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
                               >
-                                <Minus className="h-3 w-3" />
+                                <Minus className="h-3.5 w-3.5" />
                               </button>
-                              <span className="w-6 text-center text-xs font-bold text-slate-900">
+                              <span className="w-8 text-center text-sm font-bold text-slate-900">
                                 {item.quantity}
                               </span>
                               <button
@@ -704,12 +793,12 @@ export function MarketCheckoutScreen({
                                 onClick={() => {
                                   updateCartItemQty(item.id, 1);
                                 }}
-                                className="flex h-7 w-7 items-center justify-center text-slate-600"
+                                className="flex h-8 w-8 items-center justify-center text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
                               >
-                                <Plus className="h-3 w-3" />
+                                <Plus className="h-3.5 w-3.5" />
                               </button>
                             </div>
-                            <span className="w-10 text-right text-xs font-extrabold text-slate-900">
+                            <span className="w-14 text-right text-[14.5px] font-extrabold text-slate-900">
                               {lineTotal}.-
                             </span>
                           </div>
@@ -717,442 +806,382 @@ export function MarketCheckoutScreen({
                       );
                     })}
                   </div>
-                )}
-              </section>
 
-              {/* Desktop Card 1: Cart Item List */}
-              <section className="hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm md:block">
-                <div className="mb-3 flex items-center gap-2">
-                  <ShoppingCart className="h-4.5 w-4.5 text-[#f97316]" />
-                  <h2 className="text-[15.5px] font-extrabold text-slate-900">
-                    รายการสินค้าที่เลือก
-                  </h2>
-                </div>
-
-                <div className="divide-y divide-slate-100">
-                  {cartItems.map((item) => {
-                    const lineTotal = item.unitPrice * item.quantity;
-                    return (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between gap-4 py-3"
-                      >
-                        <div className="flex min-w-0 items-center gap-3.5">
-                          <img
-                            src={item.imageUrl}
-                            alt={item.name}
-                            className="h-14 w-14 shrink-0 rounded-xl border border-slate-100 object-cover"
-                          />
-                          <div className="min-w-0">
-                            <p className="truncate text-[14px] font-bold text-slate-900">
-                              {item.name}
-                            </p>
-                            <p className="mt-0.5 text-xs text-slate-500">
-                              {item.unitLabel}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-4">
-                          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white shadow-2xs">
-                            <button
-                              type="button"
-                              aria-label={`ลดจำนวน ${item.name}`}
-                              onClick={() => {
-                                updateCartItemQty(item.id, -1);
-                              }}
-                              className="flex h-8 w-8 items-center justify-center text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
-                            >
-                              <Minus className="h-3.5 w-3.5" />
-                            </button>
-                            <span className="w-8 text-center text-sm font-bold text-slate-900">
-                              {item.quantity}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={`เพิ่มจำนวน ${item.name}`}
-                              onClick={() => {
-                                updateCartItemQty(item.id, 1);
-                              }}
-                              className="flex h-8 w-8 items-center justify-center text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
-                            >
-                              <Plus className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                          <span className="w-14 text-right text-[14.5px] font-extrabold text-slate-900">
-                            {lineTotal}.-
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="mt-2 flex items-center justify-end gap-2 border-t border-slate-100 pt-3 text-xs font-medium text-slate-600">
-                  <span>รวมสินค้า {totalQuantity} รายการ</span>
-                  <span className="text-slate-300">•</span>
-                  <span className="text-[14px] font-extrabold text-slate-900">
-                    {formattedSubtotal} บาท
-                  </span>
-                </div>
-              </section>
-
-              {/* Card 2: Batch Delivery Slot Selector */}
-              <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm md:p-5">
-                <div className="flex items-start gap-2.5">
-                  <Package className="mt-0.5 hidden h-5 w-5 shrink-0 text-[#f97316] md:block" />
-                  <div>
-                    <h2 className="text-[13.5px] font-extrabold text-slate-900 md:text-[15.5px]">
-                      <span className="md:hidden">เลือกรอบจัดส่ง</span>
-                      <span className="hidden md:inline">
-                        เลือกรอบจัดส่ง (Batch Delivery)
-                      </span>
-                    </h2>
-                    <p className="mt-0.5 hidden text-xs text-slate-500 md:block">
-                      จัดส่งพร้อมกันตามรอบโดยไรเดอร์ชุมชน เพื่อประหยัดค่าส่ง
-                    </p>
+                  <div className="mt-2 flex items-center justify-end gap-2 border-t border-slate-100 pt-3 text-xs font-medium text-slate-600">
+                    <span>รวมสินค้า {totalQuantity} รายการ</span>
+                    <span className="text-slate-300">•</span>
+                    <span className="text-[14px] font-extrabold text-slate-900">
+                      {formattedSubtotal} บาท
+                    </span>
                   </div>
-                </div>
+                </section>
 
-                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
-                  {DELIVERY_SLOT_OPTIONS.map((option) => {
-                    const isActive = selectedSlotId === option.id;
-                    let cardClass =
-                      "flex w-full items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left transition hover:border-orange-300";
-                    let checkClass =
-                      "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-slate-300 bg-white";
-                    let labelClass = "text-[13.5px] font-bold text-slate-800";
-
-                    if (isActive) {
-                      cardClass =
-                        "flex w-full items-start gap-2.5 rounded-xl border-2 border-[#f97316] bg-[#fff7ed] px-3.5 py-3 text-left shadow-xs transition";
-                      checkClass =
-                        "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#f97316] text-white";
-                      labelClass = "text-[13.5px] font-extrabold text-slate-900";
-                    }
-
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        aria-pressed={isActive}
-                        onClick={() => {
-                          setSelectedSlotId(option.id);
-                        }}
-                        className={cardClass}
-                      >
-                        <span className={checkClass}>
-                          {isActive && <Check className="h-3 w-3" strokeWidth={3} />}
+                {/* Card 2: Batch Delivery Slot Selector */}
+                <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm md:p-5">
+                  <div className="flex items-start gap-2.5">
+                    <Package className="mt-0.5 hidden h-5 w-5 shrink-0 text-[#f97316] md:block" />
+                    <div>
+                      <h2 className="text-[13.5px] font-extrabold text-slate-900 md:text-[15.5px]">
+                        <span className="md:hidden">เลือกรอบจัดส่ง</span>
+                        <span className="hidden md:inline">
+                          เลือกรอบจัดส่ง (Batch Delivery)
                         </span>
-                        <span className="min-w-0">
-                          <span className={`block ${labelClass}`}>
-                            {option.label}
-                          </span>
-                          <span className="mt-0.5 hidden flex-wrap items-center gap-1 text-[11.5px] text-slate-600 md:flex">
-                            <span>{option.subtext}</span>
-                            {option.highlightNote.length > 0 && (
-                              <>
-                                <span>•</span>
-                                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                  <span>{option.highlightNote}</span>
-                                </span>
-                              </>
+                      </h2>
+                      <p className="mt-0.5 hidden text-xs text-slate-500 md:block">
+                        จัดส่งพร้อมกันตามรอบโดยไรเดอร์ชุมชน เพื่อประหยัดค่าส่ง
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+                    {DELIVERY_SLOT_OPTIONS.map((option) => {
+                      const isActive = selectedSlotId === option.id;
+                      let cardClass =
+                        "flex w-full items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left transition hover:border-orange-300";
+                      let checkClass =
+                        "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-slate-300 bg-white";
+                      let labelClass = "text-[13.5px] font-bold text-slate-800";
+
+                      if (isActive) {
+                        cardClass =
+                          "flex w-full items-start gap-2.5 rounded-xl border-2 border-[#f97316] bg-[#fff7ed] px-3.5 py-3 text-left shadow-xs transition";
+                        checkClass =
+                          "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#f97316] text-white";
+                        labelClass =
+                          "text-[13.5px] font-extrabold text-slate-900";
+                      }
+
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => {
+                            setSelectedSlotId(option.id);
+                          }}
+                          className={cardClass}
+                        >
+                          <span className={checkClass}>
+                            {isActive && (
+                              <Check className="h-3 w-3" strokeWidth={3} />
                             )}
                           </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
+                          <span className="min-w-0">
+                            <span className={`block ${labelClass}`}>
+                              {option.label}
+                            </span>
+                            <span className="mt-0.5 hidden flex-wrap items-center gap-1 text-[11.5px] text-slate-600 md:flex">
+                              <span>{option.subtext}</span>
+                              {option.highlightNote.length > 0 && (
+                                <>
+                                  <span>•</span>
+                                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                    <span>{option.highlightNote}</span>
+                                  </span>
+                                </>
+                              )}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
 
-              {/* Card 3: Recipient & Address Form + Payment Method */}
-              <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm md:p-5">
-                <div className="mb-3 hidden items-center gap-2 md:flex">
-                  <MapPin className="h-4.5 w-4.5 text-[#0d9488]" />
-                  <h2 className="text-[15.5px] font-extrabold text-slate-900">
-                    ข้อมูลผู้รับและที่อยู่จัดส่ง
-                  </h2>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="checkout-name"
-                      className="mb-1.5 block text-xs font-bold text-slate-800"
-                    >
-                      <span className="md:hidden">ชื่อผู้รับ</span>
-                      <span className="hidden md:inline">ชื่อ-นามสกุล</span>
-                    </label>
-                    <input
-                      ref={nameInputRef}
-                      id="checkout-name"
-                      type="text"
-                      value={customerName}
-                      onChange={(event) => {
-                        handleNameChange(event.target.value);
-                      }}
-                      placeholder="สมชาย โพธิ์ทอง"
-                      aria-invalid={nameError.length > 0}
-                      className={nameInputClass}
-                    />
-                    {nameError.length > 0 && (
-                      <p
-                        role="alert"
-                        className="mt-1 text-[11.5px] font-medium text-rose-600"
-                      >
-                        {nameError}
-                      </p>
-                    )}
+                {/* Card 3: Recipient & Address Form + Payment Method */}
+                <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm md:p-5">
+                  <div className="mb-3 hidden items-center gap-2 md:flex">
+                    <MapPin className="h-4.5 w-4.5 text-[#0d9488]" />
+                    <h2 className="text-[15.5px] font-extrabold text-slate-900">
+                      ข้อมูลผู้รับและที่อยู่จัดส่ง
+                    </h2>
                   </div>
 
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="checkout-phone"
-                      className="mb-1.5 block text-xs font-bold text-slate-800"
-                    >
-                      เบอร์โทรศัพท์
-                    </label>
-                    <div className="relative">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="checkout-name"
+                        className="mb-1.5 block text-xs font-bold text-slate-800"
+                      >
+                        <span className="md:hidden">ชื่อผู้รับ</span>
+                        <span className="hidden md:inline">ชื่อ-นามสกุล</span>
+                      </label>
                       <input
-                        ref={phoneInputRef}
-                        id="checkout-phone"
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="tel"
-                        maxLength={15}
-                        value={phone}
+                        ref={nameInputRef}
+                        id="checkout-name"
+                        type="text"
+                        value={customerName}
                         onChange={(event) => {
-                          handlePhoneChange(event.target.value);
+                          handleNameChange(event.target.value);
                         }}
-                        onBlur={() => {
-                          handlePhoneBlur();
-                        }}
-                        placeholder="081-234-5678"
-                        aria-invalid={phoneError.length > 0}
-                        aria-describedby="checkout-phone-error"
-                        className={phoneInputClass}
+                        placeholder="สมชาย โพธิ์ทอง"
+                        aria-invalid={nameError.length > 0}
+                        className={nameInputClass}
                       />
-                      {isPhoneValid && (
-                        <CheckCircle2
-                          aria-hidden="true"
-                          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-500"
-                        />
+                      {nameError.length > 0 && (
+                        <p
+                          role="alert"
+                          className="mt-1 text-[11.5px] font-medium text-rose-600"
+                        >
+                          {nameError}
+                        </p>
                       )}
                     </div>
-                    {phoneError.length > 0 && (
-                      <p
-                        id="checkout-phone-error"
-                        role="alert"
-                        className="mt-1 text-[11.5px] font-medium text-rose-600"
-                      >
-                        {phoneError}
-                      </p>
-                    )}
-                  </div>
 
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="checkout-area"
-                      className="mb-1.5 block text-xs font-bold text-slate-800"
-                    >
-                      ตำบล
-                    </label>
-                    <div className="relative">
-                      <select
-                        id="checkout-area"
-                        value={areaId}
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="checkout-phone"
+                        className="mb-1.5 block text-xs font-bold text-slate-800"
+                      >
+                        เบอร์โทรศัพท์
+                      </label>
+                      <div className="relative">
+                        <input
+                          ref={phoneInputRef}
+                          id="checkout-phone"
+                          type="tel"
+                          inputMode="tel"
+                          autoComplete="tel"
+                          maxLength={15}
+                          value={phone}
+                          onChange={(event) => {
+                            handlePhoneChange(event.target.value);
+                          }}
+                          onBlur={() => {
+                            handlePhoneBlur();
+                          }}
+                          placeholder="081-234-5678"
+                          aria-invalid={phoneError.length > 0}
+                          aria-describedby="checkout-phone-error"
+                          className={phoneInputClass}
+                        />
+                        {isPhoneValid && (
+                          <CheckCircle2
+                            aria-hidden="true"
+                            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-500"
+                          />
+                        )}
+                      </div>
+                      {phoneError.length > 0 && (
+                        <p
+                          id="checkout-phone-error"
+                          role="alert"
+                          className="mt-1 text-[11.5px] font-medium text-rose-600"
+                        >
+                          {phoneError}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="checkout-area"
+                        className="mb-1.5 block text-xs font-bold text-slate-800"
+                      >
+                        ตำบล
+                      </label>
+                      <div className="relative">
+                        <select
+                          id="checkout-area"
+                          value={areaId}
+                          onChange={(event) => {
+                            setAreaId(
+                              event.target.value as Exclude<
+                                SubDistrictId,
+                                "all"
+                              >,
+                            );
+                          }}
+                          className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm font-medium text-slate-900 focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15"
+                        >
+                          {checkoutAreas.map((area) => {
+                            return (
+                              <option key={area.id} value={area.id}>
+                                {area.shortName}
+                              </option>
+                            );
+                          })}
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                      </div>
+                    </div>
+
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="checkout-address"
+                        className="mb-1.5 block text-xs font-bold text-slate-800"
+                      >
+                        บ้านเลขที่ / จุดสังเกต
+                      </label>
+                      <input
+                        ref={addressInputRef}
+                        id="checkout-address"
+                        type="text"
+                        value={houseAddress}
                         onChange={(event) => {
-                          setAreaId(
-                            event.target.value as Exclude<SubDistrictId, "all">
-                          );
+                          handleAddressChange(event.target.value);
                         }}
-                        className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm font-medium text-slate-900 focus:border-[#0d9488] focus:outline-none focus:ring-2 focus:ring-teal-500/15"
-                      >
-                        {checkoutAreas.map((area) => {
-                          return (
-                            <option key={area.id} value={area.id}>
-                              {area.shortName}
-                            </option>
-                          );
-                        })}
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                        placeholder="45/2 หมู่ 1 ข้างตลาดเช้าแว้ง (ซอยมัสยิดกลาง)"
+                        aria-invalid={addressError.length > 0}
+                        className={addressInputClass}
+                      />
+                      {addressError.length > 0 && (
+                        <p
+                          role="alert"
+                          className="mt-1 text-[11.5px] font-medium text-rose-600"
+                        >
+                          {addressError}
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="checkout-address"
-                      className="mb-1.5 block text-xs font-bold text-slate-800"
-                    >
-                      บ้านเลขที่ / จุดสังเกต
-                    </label>
-                    <input
-                      ref={addressInputRef}
-                      id="checkout-address"
-                      type="text"
-                      value={houseAddress}
-                      onChange={(event) => {
-                        handleAddressChange(event.target.value);
-                      }}
-                      placeholder="45/2 หมู่ 1 ข้างตลาดเช้าแว้ง (ซอยมัสยิดกลาง)"
-                      aria-invalid={addressError.length > 0}
-                      className={addressInputClass}
-                    />
-                    {addressError.length > 0 && (
-                      <p
-                        role="alert"
-                        className="mt-1 text-[11.5px] font-medium text-rose-600"
+                  {/* Payment Method Selector */}
+                  <div className="mt-4">
+                    <p className="mb-2 hidden text-xs font-bold text-slate-800 md:block">
+                      วิธีชำระเงิน
+                    </p>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        aria-pressed={paymentMethod === "cod"}
+                        onClick={() => {
+                          setPaymentMethod("cod");
+                        }}
+                        className={codCardClass}
                       >
-                        {addressError}
-                      </p>
+                        <span className={codCircleClass}>
+                          {paymentMethod === "cod" && (
+                            <Check className="h-3 w-3" strokeWidth={3} />
+                          )}
+                        </span>
+                        <Banknote className="h-4 w-4 shrink-0 text-[#0d9488]" />
+                        <span className={codLabelClass}>
+                          เก็บเงินปลายทาง (COD)
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-pressed={paymentMethod === "promptpay"}
+                        onClick={() => {
+                          setPaymentMethod("promptpay");
+                        }}
+                        className={promptpayCardClass}
+                      >
+                        <span className={promptpayCircleClass}>
+                          {paymentMethod === "promptpay" && (
+                            <Check className="h-3 w-3" strokeWidth={3} />
+                          )}
+                        </span>
+                        <Smartphone className="h-4 w-4 shrink-0 text-slate-600" />
+                        <span className={promptpayLabelClass}>
+                          โอนผ่าน พร้อมเพย์ (PromptPay)
+                        </span>
+                      </button>
+                    </div>
+
+                    {paymentMethod === "promptpay" && (
+                      <div className="mt-2.5 rounded-xl border border-teal-200/80 bg-[#ecfdf5]/60 px-3.5 py-2.5 text-xs text-slate-700">
+                        <p className="font-bold text-[#0f766e]">
+                          พร้อมเพย์ชุมชนใกล้บ้าน: 081-234-5678
+                        </p>
+                        <p className="mt-0.5 text-slate-600">
+                          ชื่อบัญชี: กองทุนตลาดชุมชนแว้ง (ยอดโอน{" "}
+                          {formattedSubtotal} บาท) — สามารถแจ้งสลิปผ่าน LINE
+                          หลังยืนยันออเดอร์ได้ครับ
+                        </p>
+                      </div>
                     )}
                   </div>
-                </div>
+                </section>
+              </div>
 
-                {/* Payment Method Selector */}
-                <div className="mt-4">
-                  <p className="mb-2 hidden text-xs font-bold text-slate-800 md:block">
-                    วิธีชำระเงิน
-                  </p>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      aria-pressed={paymentMethod === "cod"}
-                      onClick={() => {
-                        setPaymentMethod("cod");
-                      }}
-                      className={codCardClass}
-                    >
-                      <span className={codCircleClass}>
-                        {paymentMethod === "cod" && (
-                          <Check className="h-3 w-3" strokeWidth={3} />
-                        )}
-                      </span>
-                      <Banknote className="h-4 w-4 shrink-0 text-[#0d9488]" />
-                      <span className={codLabelClass}>
-                        เก็บเงินปลายทาง (COD)
-                      </span>
-                    </button>
+              {/* Right Column (col-span-4): Sticky Order Summary (Desktop lg+) */}
+              <aside className="hidden lg:sticky lg:top-0 lg:col-span-4 lg:block">
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+                  <h2 className="text-[16px] font-extrabold text-slate-900">
+                    สรุปคำสั่งซื้อ
+                  </h2>
 
-                    <button
-                      type="button"
-                      aria-pressed={paymentMethod === "promptpay"}
-                      onClick={() => {
-                        setPaymentMethod("promptpay");
-                      }}
-                      className={promptpayCardClass}
-                    >
-                      <span className={promptpayCircleClass}>
-                        {paymentMethod === "promptpay" && (
-                          <Check className="h-3 w-3" strokeWidth={3} />
-                        )}
-                      </span>
-                      <Smartphone className="h-4 w-4 shrink-0 text-slate-600" />
-                      <span className={promptpayLabelClass}>
-                        โอนผ่าน พร้อมเพย์ (PromptPay)
-                      </span>
-                    </button>
+                  <div className="mt-3 flex items-center gap-1.5 rounded-xl border border-orange-100 bg-orange-50/70 px-2.5 py-2 text-[11px] font-bold tracking-tight text-slate-800">
+                    <Store className="h-3.5 w-3.5 shrink-0 text-[#f97316]" />
+                    <span>
+                      ร้าน{primaryShop.name} ({primaryShop.areaShortName})
+                    </span>
                   </div>
 
-                  {paymentMethod === "promptpay" && (
-                    <div className="mt-2.5 rounded-xl border border-teal-200/80 bg-[#ecfdf5]/60 px-3.5 py-2.5 text-xs text-slate-700">
-                      <p className="font-bold text-[#0f766e]">
-                        พร้อมเพย์ชุมชนใกล้บ้าน: 081-234-5678
-                      </p>
-                      <p className="mt-0.5 text-slate-600">
-                        ชื่อบัญชี: กองทุนตลาดชุมชนแว้ง (ยอดโอน {formattedSubtotal} บาท) — สามารถแจ้งสลิปผ่าน LINE หลังยืนยันออเดอร์ได้ครับ
-                      </p>
+                  <dl className="mt-4 space-y-2.5 text-[13.5px]">
+                    <div className="flex items-center justify-between gap-2 text-slate-600">
+                      <dt>ค่าสินค้า ({totalQuantity} รายการ)</dt>
+                      <dd className="font-bold text-slate-900">
+                        {formattedSubtotal} บาท
+                      </dd>
                     </div>
-                  )}
+                    <div className="flex items-center justify-between gap-2 text-slate-600">
+                      <dt>ค่าจัดส่ง</dt>
+                      <dd className="font-bold text-emerald-600">
+                        ฟรี (ในพื้นที่อำเภอ)
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="my-4 border-t border-slate-100" />
+
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[14.5px] font-extrabold text-slate-900">
+                      ยอดรวมทั้งสิ้น
+                    </span>
+                    <span className="text-[20px] font-extrabold text-slate-900">
+                      {formattedSubtotal} บาท
+                    </span>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmittingOrder}
+                    className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f97316] px-4 text-[15px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98] disabled:opacity-60"
+                  >
+                    {isSubmittingOrder && (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    )}
+                    <span>ยืนยันคำสั่งซื้อ</span>
+                  </button>
+
+                  <p className="mt-2.5 text-center text-[11.5px] text-slate-500">
+                    แอดมินและร้านค้าจะเตรียมจัดส่งตามรอบเวลา{" "}
+                    {selectedSlot.clockOnly}
+                  </p>
+                </div>
+              </aside>
+
+              {/* Tablet Order Summary Card (md..lg only) */}
+              <section className="hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm md:block lg:hidden">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">
+                      ยอดรวมทั้งสิ้น ({totalQuantity} รายการ) •
+                      ค่าจัดส่งฟรีในอำเภอ
+                    </p>
+                    <p className="text-[22px] font-extrabold text-slate-900">
+                      {formattedSubtotal} บาท
+                    </p>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingOrder}
+                    className="inline-flex h-12 min-w-[180px] items-center justify-center gap-2 rounded-xl bg-[#f97316] px-6 text-[15px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] disabled:opacity-60"
+                  >
+                    {isSubmittingOrder && (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    )}
+                    <span>ยืนยันคำสั่งซื้อ</span>
+                  </button>
                 </div>
               </section>
-            </div>
-
-            {/* Right Column (col-span-4): Sticky Order Summary (Desktop lg+) */}
-            <aside className="hidden lg:sticky lg:top-0 lg:col-span-4 lg:block">
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-                <h2 className="text-[16px] font-extrabold text-slate-900">
-                  สรุปคำสั่งซื้อ
-                </h2>
-
-                <div className="mt-3 flex items-center gap-1.5 rounded-xl border border-orange-100 bg-orange-50/70 px-2.5 py-2 text-[11px] font-bold tracking-tight text-slate-800">
-                  <Store className="h-3.5 w-3.5 shrink-0 text-[#f97316]" />
-                  <span>
-                    ร้าน{primaryShop.name} ({primaryShop.areaShortName})
-                  </span>
-                </div>
-
-                <dl className="mt-4 space-y-2.5 text-[13.5px]">
-                  <div className="flex items-center justify-between gap-2 text-slate-600">
-                    <dt>ค่าสินค้า ({totalQuantity} รายการ)</dt>
-                    <dd className="font-bold text-slate-900">
-                      {formattedSubtotal} บาท
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 text-slate-600">
-                    <dt>ค่าจัดส่ง</dt>
-                    <dd className="font-bold text-emerald-600">
-                      ฟรี (ในพื้นที่อำเภอ)
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="my-4 border-t border-slate-100" />
-
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[14.5px] font-extrabold text-slate-900">
-                    ยอดรวมทั้งสิ้น
-                  </span>
-                  <span className="text-[20px] font-extrabold text-slate-900">
-                    {formattedSubtotal} บาท
-                  </span>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmittingOrder}
-                  className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f97316] px-4 text-[15px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98] disabled:opacity-60"
-                >
-                  {isSubmittingOrder && (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  )}
-                  <span>ยืนยันคำสั่งซื้อ</span>
-                </button>
-
-                <p className="mt-2.5 text-center text-[11.5px] text-slate-500">
-                  แอดมินและร้านค้าจะเตรียมจัดส่งตามรอบเวลา {selectedSlot.clockOnly}
-                </p>
-              </div>
-            </aside>
-
-            {/* Tablet Order Summary Card (md..lg only) */}
-            <section className="hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm md:block lg:hidden">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-xs font-semibold text-slate-500">
-                    ยอดรวมทั้งสิ้น ({totalQuantity} รายการ) • ค่าจัดส่งฟรีในอำเภอ
-                  </p>
-                  <p className="text-[22px] font-extrabold text-slate-900">
-                    {formattedSubtotal} บาท
-                  </p>
-                </div>
-                <button
-                  type="submit"
-                  disabled={isSubmittingOrder}
-                  className="inline-flex h-12 min-w-[180px] items-center justify-center gap-2 rounded-xl bg-[#f97316] px-6 text-[15px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] disabled:opacity-60"
-                >
-                  {isSubmittingOrder && (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  )}
-                  <span>ยืนยันคำสั่งซื้อ</span>
-                </button>
-              </div>
-            </section>
-          </form>
-        )}
+            </form>
+          )}
         </div>
 
         {/* Mobile Sticky Bottom Checkout Bar (< md) */}

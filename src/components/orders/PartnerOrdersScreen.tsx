@@ -1,38 +1,43 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
 import {
-  AlertCircle,
-  ArrowLeft,
-  CalendarClock,
-  CheckCircle2,
-  ExternalLink,
-  Inbox,
-  Loader2,
-  MapPin,
+  X,
   Phone,
   Radio,
+  Inbox,
+  MapPin,
+  Loader2,
   Receipt,
-  X,
   XCircle,
+  ArrowLeft,
+  AlertCircle,
+  CheckCircle2,
+  ExternalLink,
+  CalendarClock,
 } from "lucide-react";
+
+import { OrderStatus } from "@/types/order";
+import type { OrderListingSummary, OrderRecord } from "@/types/order";
+
 import {
   getOrderSignedSlipUrlAction,
   getPartnerIncomingOrdersAction,
   updateOrderStatusByPartnerAction,
 } from "@/app/actions/orders";
+
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+
 import {
-  formatThaiOrderTimestamp,
-  getNextPartnerStatus,
-  getOrderStatusMeta,
   getOrderTypeLabel,
+  getOrderStatusMeta,
+  getNextPartnerStatus,
   getPaymentMethodLabel,
+  formatThaiOrderTimestamp,
 } from "@/lib/orders";
 import { createClient } from "@/lib/supabase/client";
-import { OrderStatus } from "@/types/order";
-import type { OrderListingSummary, OrderRecord } from "@/types/order";
 
 interface IncomingOrderEntry {
   order: OrderRecord;
@@ -58,7 +63,7 @@ export function PartnerOrdersScreen({
 
   const [entries, setEntries] = useState<IncomingOrderEntry[]>(initialOrders);
   const [ownedListingIds, setOwnedListingIds] = useState<string[]>(
-    initialOwnedListingIds
+    initialOwnedListingIds,
   );
   const [activeFilter, setActiveFilter] = useState<OrderFilterId>("all");
   const [errorMessage, setErrorMessage] = useState(initialError);
@@ -108,10 +113,13 @@ export function PartnerOrdersScreen({
           const prevRow = payload.old as Partial<OrderRecord>;
           const changedListingId =
             nextRow.listing_id ?? prevRow.listing_id ?? "";
-          if (changedListingId.length === 0 || ownedIdSet.has(changedListingId)) {
+          if (
+            changedListingId.length === 0 ||
+            ownedIdSet.has(changedListingId)
+          ) {
             void refreshOrders();
           }
-        }
+        },
       )
       .subscribe((status) => {
         setIsLive(status === "SUBSCRIBED");
@@ -304,7 +312,9 @@ export function PartnerOrdersScreen({
                 {tableMissing && (
                   <p className="mt-1 font-normal">
                     กรุณารันไฟล์{" "}
-                    <code>supabase/migrations/20261221_orders_realtime.sql</code>{" "}
+                    <code>
+                      supabase/migrations/20261221_orders_realtime.sql
+                    </code>{" "}
                     ใน Supabase SQL Editor ก่อนใช้งานครับ
                   </p>
                 )}
@@ -321,7 +331,8 @@ export function PartnerOrdersScreen({
               ยังไม่มีคำสั่งซื้อในหมวดนี้
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              เมื่อลูกค้ากดจองคิวหรือสั่งซื้อ รายการจะเด้งเข้ามาแสดงที่นี่ทันทีแบบเรียลไทม์
+              เมื่อลูกค้ากดจองคิวหรือสั่งซื้อ
+              รายการจะเด้งเข้ามาแสดงที่นี่ทันทีแบบเรียลไทม์
             </p>
           </div>
         )}
@@ -331,7 +342,7 @@ export function PartnerOrdersScreen({
           {filteredEntries.map(({ order, listing }) => {
             const statusMeta = getOrderStatusMeta(
               order.status,
-              order.order_type
+              order.order_type,
             );
             const nextStatus = getNextPartnerStatus(order.status);
             const isBusy = busyOrderId === order.id;
@@ -387,7 +398,8 @@ export function PartnerOrdersScreen({
                   <p className="flex items-start gap-1.5">
                     <Phone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0d9488]" />
                     <span>
-                      <strong>{order.customer_name}</strong> ({order.customer_phone})
+                      <strong>{order.customer_name}</strong> (
+                      {order.customer_phone})
                     </span>
                   </p>
                   <p className="flex items-start gap-1.5">
@@ -410,11 +422,12 @@ export function PartnerOrdersScreen({
                   </p>
                 </div>
 
-                {order.cancel_reason && order.status === OrderStatus.Cancelled && (
-                  <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-                    เหตุผลที่ยกเลิก: {order.cancel_reason}
-                  </p>
-                )}
+                {order.cancel_reason &&
+                  order.status === OrderStatus.Cancelled && (
+                    <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                      เหตุผลที่ยกเลิก: {order.cancel_reason}
+                    </p>
+                  )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -450,7 +463,9 @@ export function PartnerOrdersScreen({
                         }}
                         className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-4 text-xs font-extrabold text-white shadow-xs transition hover:brightness-105 disabled:opacity-60"
                       >
-                        {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        {isBusy && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        )}
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         <span>{statusMeta.partnerActionLabel}</span>
                       </button>

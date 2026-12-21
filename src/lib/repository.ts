@@ -1,47 +1,49 @@
-import {
-  AREAS,
-  BATCH_DELIVERY_GROUPS,
-  DEFAULT_EMERGENCY_ALERT,
-  INITIAL_LISTINGS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_QUESTIONS,
-  INITIAL_REVIEWS,
-} from "@/data/mockData";
-import { matchListingSearch, rankListings } from "@/lib/ranking";
-import { createClient } from "@/lib/supabase/client";
-import {
-  isUuid,
-  mapCategoryIdToThaiLabel,
-  mapCommentRowsToQuestions,
-  mapListingRowToItem,
-  mapModeToSupabase,
-  mapReviewRowToItem,
-  mapSubDistrictIdToThaiName,
-  mapSubDistrictRowToArea,
-} from "@/lib/supabase/types";
 import type {
-  AnnouncementFeedResult,
-  CommunityAnnouncementItem,
-  SupabaseAnnouncementRow,
+  SupabaseReviewRow,
   SupabaseCommentRow,
   SupabaseListingRow,
-  SupabaseReviewRow,
   SupabaseSubDistrictRow,
+  AnnouncementFeedResult,
+  SupabaseAnnouncementRow,
+  CommunityAnnouncementItem,
 } from "@/lib/supabase/types";
 import type {
-  AreaOption,
-  BatchDeliveryGroup,
-  CategoryId,
-  DeliveryOrderItem,
-  DeliverySlotId,
   FeedMode,
+  ReviewItem,
+  AreaOption,
+  CategoryId,
   ListingItem,
+  QuestionItem,
+  SubDistrictId,
+  DeliverySlotId,
   NotificationItem,
   PersistedAppState,
-  QuestionItem,
-  ReviewItem,
-  SubDistrictId,
+  DeliveryOrderItem,
+  BatchDeliveryGroup,
 } from "@/types/klaibaan";
+
+import {
+  AREAS,
+  INITIAL_REVIEWS,
+  INITIAL_LISTINGS,
+  INITIAL_QUESTIONS,
+  BATCH_DELIVERY_GROUPS,
+  INITIAL_NOTIFICATIONS,
+  DEFAULT_EMERGENCY_ALERT,
+} from "@/data/mockData";
+
+import {
+  isUuid,
+  mapModeToSupabase,
+  mapReviewRowToItem,
+  mapListingRowToItem,
+  mapSubDistrictRowToArea,
+  mapCategoryIdToThaiLabel,
+  mapCommentRowsToQuestions,
+  mapSubDistrictIdToThaiName,
+} from "@/lib/supabase/types";
+import { createClient } from "@/lib/supabase/client";
+import { matchListingSearch, rankListings } from "@/lib/ranking";
 
 /**
  * Data access repository designed to isolate mock data + localStorage state
@@ -79,7 +81,10 @@ export function getAllListings(state: PersistedAppState): ListingItem[] {
     }
 
     let nextPortfolio = listing.portfolio;
-    if (Array.isArray(override.extraPortfolio) && override.extraPortfolio.length > 0) {
+    if (
+      Array.isArray(override.extraPortfolio) &&
+      override.extraPortfolio.length > 0
+    ) {
       nextPortfolio = [...override.extraPortfolio, ...listing.portfolio];
     }
 
@@ -169,7 +174,7 @@ function getSlotLabelForId(slotId: DeliverySlotId): string {
 }
 
 export function getBatchDeliveryGroups(
-  state?: PersistedAppState
+  state?: PersistedAppState,
 ): BatchDeliveryGroup[] {
   const groups: BatchDeliveryGroup[] = BATCH_DELIVERY_GROUPS.map((group) => {
     return {
@@ -180,7 +185,11 @@ export function getBatchDeliveryGroups(
     };
   });
 
-  if (!state || !Array.isArray(state.marketOrders) || state.marketOrders.length === 0) {
+  if (
+    !state ||
+    !Array.isArray(state.marketOrders) ||
+    state.marketOrders.length === 0
+  ) {
     return groups;
   }
 
@@ -229,38 +238,40 @@ export function getBatchDeliveryGroups(
 }
 
 export function getAllNotifications(
-  state: PersistedAppState
+  state: PersistedAppState,
 ): NotificationItem[] {
   const readSet = new Set(state.readNotificationIds);
-  const notifications: NotificationItem[] = INITIAL_NOTIFICATIONS.map((item) => {
-    if (item.id === "notif-1") {
+  const notifications: NotificationItem[] = INITIAL_NOTIFICATIONS.map(
+    (item) => {
+      if (item.id === "notif-1") {
+        return {
+          ...item,
+          body: state.emergencyAlert.message,
+          createdAtLabel: state.emergencyAlert.updatedAtLabel,
+          isRead: readSet.has(item.id),
+        };
+      }
+
+      if (item.id === "notif-4") {
+        const pendingCount = state.pendingPartners.filter((partner) => {
+          return (
+            !state.approvedPartnerIds.includes(partner.id) &&
+            !state.rejectedPartnerIds.includes(partner.id)
+          );
+        }).length;
+        return {
+          ...item,
+          body: `พบรายการสมัครใหม่ ${pendingCount} รายการในระบบจัดการแอดมิน`,
+          isRead: readSet.has(item.id),
+        };
+      }
+
       return {
         ...item,
-        body: state.emergencyAlert.message,
-        createdAtLabel: state.emergencyAlert.updatedAtLabel,
         isRead: readSet.has(item.id),
       };
-    }
-
-    if (item.id === "notif-4") {
-      const pendingCount = state.pendingPartners.filter((partner) => {
-        return (
-          !state.approvedPartnerIds.includes(partner.id) &&
-          !state.rejectedPartnerIds.includes(partner.id)
-        );
-      }).length;
-      return {
-        ...item,
-        body: `พบรายการสมัครใหม่ ${pendingCount} รายการในระบบจัดการแอดมิน`,
-        isRead: readSet.has(item.id),
-      };
-    }
-
-    return {
-      ...item,
-      isRead: readSet.has(item.id),
-    };
-  });
+    },
+  );
 
   return notifications;
 }
@@ -285,7 +296,7 @@ export interface ListingDetailResult {
  * availability, and recency), with Thai fuzzy search and graceful mock fallback.
  */
 export async function getRankedListings(
-  filters?: RankedListingsFilter
+  filters?: RankedListingsFilter,
 ): Promise<{ items: ListingItem[]; source: "supabase" | "fallback" }> {
   let mode: FeedMode = "all";
   let subDistrictId: SubDistrictId = "all";
@@ -324,7 +335,7 @@ export async function getRankedListings(
     if (subDistrictId !== "all") {
       query = query.eq(
         "sub_district_name",
-        mapSubDistrictIdToThaiName(subDistrictId)
+        mapSubDistrictIdToThaiName(subDistrictId),
       );
     }
     if (categoryId !== null) {
@@ -441,7 +452,8 @@ export async function getAnnouncements(): Promise<
       type: "market",
       categoryTag: "ตลาดนัด",
       title: "ตลาดคนเดินแว้ง พรุ่งนี้ 16:00 น.",
-      content: "รวมของกินฮาลาล ผลไม้สดจากสวนบูเก๊ะตา และผ้าบาติกบ้านแว้งครบครัน",
+      content:
+        "รวมของกินฮาลาล ผลไม้สดจากสวนบูเก๊ะตา และผ้าบาติกบ้านแว้งครบครัน",
       isActive: true,
       severity: "amber",
       createdAt: "2 ชม. ที่แล้ว",
@@ -461,7 +473,8 @@ export async function getAnnouncements(): Promise<
       type: "event",
       categoryTag: "กิจกรรม",
       title: "อบรมแปรรูปสมุนไพรและชาดาหลา ต.โละจูด",
-      content: "เชิญสมาชิกกลุ่มแม่บ้านร่วมเรียนรู้การบรรจุภัณฑ์ ณ ศาลาชุมชนบ้านบาลา",
+      content:
+        "เชิญสมาชิกกลุ่มแม่บ้านร่วมเรียนรู้การบรรจุภัณฑ์ ณ ศาลาชุมชนบ้านบาลา",
       isActive: true,
       severity: "amber",
       createdAt: "เมื่อวาน",
@@ -509,9 +522,7 @@ export async function getSubDistricts(): Promise<{
 /**
  * Fetch listing details along with non-hidden reviews and comments.
  */
-export async function getListingById(
-  id: string
-): Promise<ListingDetailResult> {
+export async function getListingById(id: string): Promise<ListingDetailResult> {
   const supabase = createClient();
   if (supabase && isUuid(id)) {
     const listingResult = await supabase
@@ -522,7 +533,7 @@ export async function getListingById(
 
     if (!listingResult.error && listingResult.data) {
       const listing = mapListingRowToItem(
-        listingResult.data as SupabaseListingRow
+        listingResult.data as SupabaseListingRow,
       );
 
       const reviewsResult = await supabase
@@ -549,7 +560,7 @@ export async function getListingById(
       let mappedQuestions: QuestionItem[] = [];
       if (!commentsResult.error && Array.isArray(commentsResult.data)) {
         mappedQuestions = mapCommentRowsToQuestions(
-          commentsResult.data as SupabaseCommentRow[]
+          commentsResult.data as SupabaseCommentRow[],
         );
       }
 

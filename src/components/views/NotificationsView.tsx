@@ -1,32 +1,36 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useMemo, useState } from "react";
+
 import {
-  AlertTriangle,
-  ArrowLeft,
   Bell,
-  Check,
-  CheckCheck,
-  ChevronRight,
-  Clock,
   Home,
+  Clock,
   Inbox,
-  MessageSquare,
-  Newspaper,
-  Package,
-  ShieldCheck,
-  ShoppingBag,
   Store,
   Truck,
+  Check,
+  Package,
+  Newspaper,
+  ArrowLeft,
+  CheckCheck,
+  ShieldCheck,
+  ShoppingBag,
+  ChevronRight,
+  AlertTriangle,
+  MessageSquare,
 } from "lucide-react";
-import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
-import {
-  FlyingHornbillSilhouette,
-  HornbillIcon,
-} from "@/components/ui/HornbillIcon";
-import { getAreaById } from "@/lib/format";
+
 import type { NotificationItem } from "@/types/klaibaan";
+
+import {
+  HornbillIcon,
+  FlyingHornbillSilhouette,
+} from "@/components/ui/HornbillIcon";
+import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+
+import { getAreaById } from "@/lib/format";
 
 type FilterTabId = "all" | "unread" | NotificationItem["kind"];
 
@@ -218,8 +222,7 @@ export function NotificationsView() {
     "bg-white/15 text-emerald-50 ring-1 ring-white/25 backdrop-blur-sm";
   if (unreadNotificationCount > 0) {
     statusHeadline = `ยังไม่ได้อ่าน ${unreadNotificationCount} รายการ`;
-    statusBadgeClass =
-      "bg-white text-[#0f766e] shadow-sm ring-1 ring-white/80";
+    statusBadgeClass = "bg-white text-[#0f766e] shadow-sm ring-1 ring-white/80";
   }
 
   let emergencyBannerClass =
@@ -303,8 +306,8 @@ export function NotificationsView() {
                     </span>
                   </div>
                   <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-emerald-50/90 md:text-[13.5px]">
-                    ติดตามประกาศฉุกเฉิน คำตอบจากช่างและร้านค้า
-                    รอบส่งตลาดชุมชน 16:30 น. และสถานะคำขอทั้งหมดในที่เดียว
+                    ติดตามประกาศฉุกเฉิน คำตอบจากช่างและร้านค้า รอบส่งตลาดชุมชน
+                    16:30 น. และสถานะคำขอทั้งหมดในที่เดียว
                   </p>
                 </div>
               </div>
@@ -472,7 +475,8 @@ export function NotificationsView() {
               const meta = getKindMeta(item.kind);
               let cardClass =
                 "group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition hover:border-teal-200 hover:shadow-[0_10px_28px_rgba(15,118,110,0.09)] md:p-5";
-              let titleClass = "text-[14px] font-bold leading-snug text-slate-700 md:text-[15px]";
+              let titleClass =
+                "text-[14px] font-bold leading-snug text-slate-700 md:text-[15px]";
               if (!item.isRead) {
                 cardClass =
                   "group relative overflow-hidden rounded-2xl border border-teal-200/90 bg-gradient-to-r from-emerald-50/50 via-white to-white p-4 shadow-[0_6px_22px_rgba(13,148,136,0.09)] transition hover:-translate-y-0.5 hover:border-[#0d9488]/60 hover:shadow-[0_12px_30px_rgba(13,148,136,0.13)] md:p-5";
@@ -608,7 +612,10 @@ export function NotificationsView() {
                   {communityNews.map((news) => {
                     const tagClass = getNewsTagClass(news.categoryTag);
                     return (
-                      <div key={news.id} className="py-3.5 first:pt-3.5 last:pb-1">
+                      <div
+                        key={news.id}
+                        className="py-3.5 first:pt-3.5 last:pb-1"
+                      >
                         <span
                           className={`inline-flex rounded-md px-2 py-0.5 text-[10.5px] font-bold ${tagClass}`}
                         >

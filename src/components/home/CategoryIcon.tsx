@@ -1,13 +1,14 @@
 import {
-  AirVent,
-  Apple,
-  Droplets,
-  Gift,
-  Sprout,
-  Truck,
-  Utensils,
   Zap,
+  Gift,
+  Truck,
+  Apple,
+  Sprout,
+  AirVent,
+  Droplets,
+  Utensils,
 } from "lucide-react";
+
 import type { CategoryId } from "@/types/klaibaan";
 
 interface CategoryIconProps {

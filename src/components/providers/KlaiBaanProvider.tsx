@@ -1,70 +1,74 @@
 "use client";
 
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
   useMemo,
   useState,
+  useEffect,
+  useContext,
+  useCallback,
+  createContext,
 } from "react";
+
+import type {
+  FeedMode,
+  CartItem,
+  QuickTagId,
+  ReviewItem,
+  AreaOption,
+  CategoryId,
+  ListingItem,
+  QuestionItem,
+  SubDistrictId,
+  AlertSeverity,
+  PaymentMethod,
+  DeliverySlotId,
+  PendingPartner,
+  NotificationItem,
+  PersistedAppState,
+  BatchDeliveryGroup,
+  SubmittedMarketOrder,
+} from "@/types/klaibaan";
+import type { AuthUserInfo } from "@/lib/auth";
+import type { LiveSupabaseSnapshot } from "@/app/actions/klaibaan";
+import type { CommunityAnnouncementItem } from "@/lib/supabase/types";
+
 import {
-  approvePartnerAction,
-  createOrderAction,
-  deleteCommentAction,
-  deleteReviewAction,
-  fetchLiveSupabaseStateAction,
-  registerPartnerAction,
-  rejectPartnerAction,
   signOutAction,
-  submitCommentAction,
+  createOrderAction,
   submitReviewAction,
+  deleteReviewAction,
+  rejectPartnerAction,
+  submitCommentAction,
+  deleteCommentAction,
+  approvePartnerAction,
+  registerPartnerAction,
   toggleAvailabilityAction,
+  toggleReviewHiddenAction,
   toggleCommentHiddenAction,
   toggleEmergencyAlertAction,
-  toggleReviewHiddenAction,
+  fetchLiveSupabaseStateAction,
 } from "@/app/actions/klaibaan";
-import type { LiveSupabaseSnapshot } from "@/app/actions/klaibaan";
-import { AREAS, INITIAL_CART_ITEMS } from "@/data/mockData";
-import type { AuthUserInfo } from "@/lib/auth";
-import type { CommunityAnnouncementItem } from "@/lib/supabase/types";
+
 import {
-  formatCurrentClockLabel,
   getAreaById,
   getCategoryById,
   maskPhoneNumber,
+  formatCurrentClockLabel,
 } from "@/lib/format";
 import {
-  getAllListings,
-  getAllNotifications,
-  getAllQuestions,
-  getAllReviews,
-  getBatchDeliveryGroups,
-} from "@/lib/repository";
-import {
-  createDefaultPersistedState,
   loadPersistedState,
   savePersistedState,
+  createDefaultPersistedState,
 } from "@/lib/storage";
-import type {
-  AlertSeverity,
-  AreaOption,
-  BatchDeliveryGroup,
-  CartItem,
-  CategoryId,
-  DeliverySlotId,
-  FeedMode,
-  ListingItem,
-  NotificationItem,
-  PaymentMethod,
-  PendingPartner,
-  PersistedAppState,
-  QuestionItem,
-  QuickTagId,
-  ReviewItem,
-  SubDistrictId,
-  SubmittedMarketOrder,
-} from "@/types/klaibaan";
+import {
+  getAllReviews,
+  getAllListings,
+  getAllQuestions,
+  getAllNotifications,
+  getBatchDeliveryGroups,
+} from "@/lib/repository";
+
+import { AREAS, INITIAL_CART_ITEMS } from "@/data/mockData";
 
 interface AddReviewInput {
   listingId: string;
@@ -138,7 +142,7 @@ function dataUrlToFile(dataUrl: string, fileNameBase: string): File | null {
 async function uploadMediaIfDataUrl(
   rawUrl: string | null | undefined,
   slot: "avatar" | "cover" | "gallery",
-  fileNameBase: string
+  fileNameBase: string,
 ): Promise<{ ok: boolean; url: string | null; message: string }> {
   if (!rawUrl || rawUrl.trim().length === 0) {
     return { ok: true, url: null, message: "" };
@@ -173,7 +177,12 @@ async function uploadMediaIfDataUrl(
     };
   }
 
-  let payload: { ok?: boolean; mode?: string; url?: string | null; message?: string } = {};
+  let payload: {
+    ok?: boolean;
+    mode?: string;
+    url?: string | null;
+    message?: string;
+  } = {};
   try {
     payload = (await response.json()) as {
       ok?: boolean;
@@ -277,19 +286,23 @@ interface KlaiBaanContextValue {
   resetCategoryPreferences: () => void;
   addReview: (input: AddReviewInput) => void;
   addQuestion: (input: AddQuestionInput) => void;
-  addOwnerReply: (questionId: string, ownerName: string, message: string) => void;
+  addOwnerReply: (
+    questionId: string,
+    ownerName: string,
+    message: string,
+  ) => void;
   updatePartnerAvailability: (listingId: string, isAvailable: boolean) => void;
   addPartnerPortfolioPhoto: (
     listingId: string,
     imageUrl: string,
-    caption: string
+    caption: string,
   ) => void;
   toggleEmergencyAlert: (isEnabled: boolean) => void;
   updateEmergencyAlert: (message: string, severity: AlertSeverity) => void;
   approvePartner: (partnerId: string) => void;
   rejectPartner: (partnerId: string) => void;
   submitPartnerApplication: (
-    input: SubmitPartnerInput
+    input: SubmitPartnerInput,
   ) => Promise<{ ok: boolean; message: string }>;
   toggleBannerActive: (bannerId: string) => void;
   updateBannerWeight: (bannerId: string, weight: number) => void;
@@ -302,7 +315,9 @@ interface KlaiBaanContextValue {
   updateCartItemQty: (itemId: string, delta: number) => void;
   restoreDefaultCart: () => void;
   addListingToCart: (listing: ListingItem) => void;
-  submitMarketOrder: (input: SubmitMarketOrderInput) => SubmittedMarketOrder | null;
+  submitMarketOrder: (
+    input: SubmitMarketOrderInput,
+  ) => SubmittedMarketOrder | null;
   recordListingCall: (listingId: string) => void;
   toggleBookmarkListing: (listingId: string) => void;
   resetAllDemoData: () => void;
@@ -315,7 +330,9 @@ function makeInitials(thaiName: string): string {
   if (cleaned.length === 0) {
     return "ลค";
   }
-  const withoutPrefix = cleaned.replace(/^(คุณ|ป้า|ลุง|พี่|น้อง|ครู)/, "").trim();
+  const withoutPrefix = cleaned
+    .replace(/^(คุณ|ป้า|ลุง|พี่|น้อง|ครู)/, "")
+    .trim();
   if (withoutPrefix.length >= 2) {
     return withoutPrefix.slice(0, 2);
   }
@@ -372,7 +389,7 @@ function getDefaultImagesForCategory(categoryId: CategoryId): {
 
 function remapCartItemsToLiveMarket(
   cartItems: CartItem[],
-  snapshot: LiveSupabaseSnapshot | null
+  snapshot: LiveSupabaseSnapshot | null,
 ): { items: CartItem[]; changed: boolean } {
   if (!snapshot) {
     return { items: cartItems, changed: false };
@@ -412,7 +429,7 @@ export function KlaiBaanProvider({
     const initial = createDefaultPersistedState();
     const mapped = remapCartItemsToLiveMarket(
       initial.cartItems,
-      initialSupabaseSnapshot
+      initialSupabaseSnapshot,
     );
     if (!mapped.changed) {
       return initial;
@@ -423,8 +440,9 @@ export function KlaiBaanProvider({
     };
   });
   const [isHydrated, setIsHydrated] = useState(false);
-  const [liveSnapshot, setLiveSnapshot] =
-    useState<LiveSupabaseSnapshot | null>(initialSupabaseSnapshot);
+  const [liveSnapshot, setLiveSnapshot] = useState<LiveSupabaseSnapshot | null>(
+    initialSupabaseSnapshot,
+  );
   const [dataSource, setDataSource] = useState<"supabase" | "local">(() => {
     if (initialSupabaseSnapshot) {
       return "supabase";
@@ -433,7 +451,9 @@ export function KlaiBaanProvider({
   });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastVariant, setToastVariant] = useState<ToastVariant>("success");
-  const [authUser, setAuthUser] = useState<AuthUserInfo | null>(initialAuthUser);
+  const [authUser, setAuthUser] = useState<AuthUserInfo | null>(
+    initialAuthUser,
+  );
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -483,7 +503,7 @@ export function KlaiBaanProvider({
     const loaded = loadPersistedState();
     const mapped = remapCartItemsToLiveMarket(
       loaded.cartItems,
-      initialSupabaseSnapshot
+      initialSupabaseSnapshot,
     );
     if (mapped.changed) {
       setState({
@@ -683,7 +703,7 @@ export function KlaiBaanProvider({
       });
       showToast("บันทึกรีวิวขอบคุณที่ช่วยแบ่งปันในชุมชนครับ");
     },
-    [refreshFromSupabase, showToast]
+    [refreshFromSupabase, showToast],
   );
 
   const addQuestion = useCallback(
@@ -722,7 +742,7 @@ export function KlaiBaanProvider({
       });
       showToast("ส่งคำถามสาธารณะเรียบร้อยแล้ว");
     },
-    [refreshFromSupabase, showToast]
+    [refreshFromSupabase, showToast],
   );
 
   const addOwnerReply = useCallback(
@@ -783,7 +803,7 @@ export function KlaiBaanProvider({
       });
       showToast("บันทึกคำตอบจากเจ้าของร้าน/ช่างแล้ว");
     },
-    [liveSnapshot, refreshFromSupabase, state.questions, showToast]
+    [liveSnapshot, refreshFromSupabase, state.questions, showToast],
   );
 
   const updatePartnerAvailability = useCallback(
@@ -825,7 +845,7 @@ export function KlaiBaanProvider({
       });
       showToast(toastText);
     },
-    [refreshFromSupabase, showToast]
+    [refreshFromSupabase, showToast],
   );
 
   const addPartnerPortfolioPhoto = useCallback(
@@ -858,7 +878,7 @@ export function KlaiBaanProvider({
       });
       showToast("เพิ่มรูปผลงานล่าสุดขึ้นหน้าร้านเรียบร้อยแล้ว");
     },
-    [showToast]
+    [showToast],
   );
 
   const toggleEmergencyAlert = useCallback(
@@ -888,7 +908,12 @@ export function KlaiBaanProvider({
       }
       showToast("ปิดแถบแจ้งเตือนด่วนแล้ว");
     },
-    [activeEmergency.message, activeEmergency.severity, refreshFromSupabase, showToast]
+    [
+      activeEmergency.message,
+      activeEmergency.severity,
+      refreshFromSupabase,
+      showToast,
+    ],
   );
 
   const updateEmergencyAlert = useCallback(
@@ -919,7 +944,7 @@ export function KlaiBaanProvider({
       });
       showToast("อัปเดตข้อความแจ้งเตือนฉุกเฉินแล้ว");
     },
-    [activeEmergency.isEnabled, refreshFromSupabase, showToast]
+    [activeEmergency.isEnabled, refreshFromSupabase, showToast],
   );
 
   const approvePartner = useCallback(
@@ -1008,7 +1033,7 @@ export function KlaiBaanProvider({
       });
       showToast("อนุมัติพาร์ตเนอร์และเผยแพร่ขึ้นหน้าแรกแล้ว");
     },
-    [refreshFromSupabase, showToast]
+    [refreshFromSupabase, showToast],
   );
 
   const rejectPartner = useCallback(
@@ -1029,12 +1054,12 @@ export function KlaiBaanProvider({
       });
       showToast("ย้ายรายการไปสถานะขอเอกสารเพิ่มเติมแล้ว");
     },
-    [refreshFromSupabase, showToast]
+    [refreshFromSupabase, showToast],
   );
 
   const submitPartnerApplication = useCallback(
     async (
-      input: SubmitPartnerInput
+      input: SubmitPartnerInput,
     ): Promise<{ ok: boolean; message: string }> => {
       const category = getCategoryById(input.categoryId);
       const images = getDefaultImagesForCategory(input.categoryId);
@@ -1106,7 +1131,7 @@ export function KlaiBaanProvider({
         const avatarUpload = await uploadMediaIfDataUrl(
           input.avatarUrl,
           "avatar",
-          "partner-avatar"
+          "partner-avatar",
         );
         if (!avatarUpload.ok) {
           setState((prev) => {
@@ -1124,7 +1149,7 @@ export function KlaiBaanProvider({
         const coverUpload = await uploadMediaIfDataUrl(
           input.coverUrl,
           "cover",
-          "partner-cover"
+          "partner-cover",
         );
         if (!coverUpload.ok) {
           setState((prev) => {
@@ -1145,7 +1170,7 @@ export function KlaiBaanProvider({
           const itemUpload = await uploadMediaIfDataUrl(
             rawGallery[index],
             "gallery",
-            `partner-gallery-${index}`
+            `partner-gallery-${index}`,
           );
           if (!itemUpload.ok) {
             setState((prev) => {
@@ -1213,7 +1238,7 @@ export function KlaiBaanProvider({
       showToast("ส่งคำขอสมัครเรียบร้อย รอแอดมินอนุมัติครับ");
       return { ok: true, message: res.message };
     },
-    [authUser, refreshFromSupabase, showToast]
+    [authUser, refreshFromSupabase, showToast],
   );
 
   const toggleBannerActive = useCallback(
@@ -1235,7 +1260,7 @@ export function KlaiBaanProvider({
       });
       showToast("อัปเดตสถานะแบนเนอร์แล้ว");
     },
-    [showToast]
+    [showToast],
   );
 
   const updateBannerWeight = useCallback((bannerId: string, weight: number) => {
@@ -1293,7 +1318,7 @@ export function KlaiBaanProvider({
       });
       showToast("อัปเดตการแสดงผลรีวิวแล้ว");
     },
-    [liveSnapshot, refreshFromSupabase, state.hiddenReviewIds, showToast]
+    [liveSnapshot, refreshFromSupabase, state.hiddenReviewIds, showToast],
   );
 
   const deleteReview = useCallback(
@@ -1314,7 +1339,7 @@ export function KlaiBaanProvider({
       });
       showToast("ลบรีวิวออกจากระบบแล้ว");
     },
-    [refreshFromSupabase, showToast]
+    [refreshFromSupabase, showToast],
   );
 
   const toggleQuestionHidden = useCallback(
@@ -1346,14 +1371,16 @@ export function KlaiBaanProvider({
           hiddenQuestionIds: nextHidden,
         };
       });
-      void toggleCommentHiddenAction(questionId, nextHiddenValue).then((res) => {
-        if (res.mode === "supabase") {
-          void refreshFromSupabase();
-        }
-      });
+      void toggleCommentHiddenAction(questionId, nextHiddenValue).then(
+        (res) => {
+          if (res.mode === "supabase") {
+            void refreshFromSupabase();
+          }
+        },
+      );
       showToast("อัปเดตการแสดงผลคำถามแล้ว");
     },
-    [liveSnapshot, refreshFromSupabase, state.hiddenQuestionIds, showToast]
+    [liveSnapshot, refreshFromSupabase, state.hiddenQuestionIds, showToast],
   );
 
   const deleteQuestion = useCallback(
@@ -1374,7 +1401,7 @@ export function KlaiBaanProvider({
       });
       showToast("ลบคำถามออกจากระบบแล้ว");
     },
-    [refreshFromSupabase, showToast]
+    [refreshFromSupabase, showToast],
   );
 
   const markNotificationRead = useCallback((notificationId: string) => {
@@ -1464,7 +1491,7 @@ export function KlaiBaanProvider({
       });
       showToast(`เพิ่ม ${listing.shortTitle} ลงตะกร้าแล้ว`);
     },
-    [showToast]
+    [showToast],
   );
 
   const submitMarketOrder = useCallback(
@@ -1484,8 +1511,8 @@ export function KlaiBaanProvider({
         new Set(
           state.cartItems.map((item) => {
             return item.shopName;
-          })
-        )
+          }),
+        ),
       );
       let combinedShopName = "ตลาดชุมชนใกล้บ้าน";
       if (shopNames.length === 1) {
@@ -1549,7 +1576,12 @@ export function KlaiBaanProvider({
       showToast(`ยืนยันคำสั่งซื้อ ${newOrder.id} เรียบร้อยแล้ว`);
       return newOrder;
     },
-    [refreshFromSupabase, state.cartItems, state.marketOrders.length, showToast]
+    [
+      refreshFromSupabase,
+      state.cartItems,
+      state.marketOrders.length,
+      showToast,
+    ],
   );
 
   const recordListingCall = useCallback((listingId: string) => {
@@ -1591,7 +1623,7 @@ export function KlaiBaanProvider({
       }
       showToast("นำออกจากรายการโปรดแล้ว");
     },
-    [showToast]
+    [showToast],
   );
 
   const resetAllDemoData = useCallback(() => {
@@ -1626,7 +1658,8 @@ export function KlaiBaanProvider({
         type: "market",
         categoryTag: "ตลาดนัด",
         title: "ตลาดคนเดินแว้ง พรุ่งนี้ 16:00 น.",
-        content: "รวมของกินฮาลาล ผลไม้สดจากสวนบูเก๊ะตา และผ้าบาติกบ้านแว้งครบครัน",
+        content:
+          "รวมของกินฮาลาล ผลไม้สดจากสวนบูเก๊ะตา และผ้าบาติกบ้านแว้งครบครัน",
         isActive: true,
         severity: "amber",
         createdAt: "2 ชม. ที่แล้ว",
@@ -1658,7 +1691,11 @@ export function KlaiBaanProvider({
     if (liveSnapshot) {
       return liveSnapshot.listings.map((listing) => {
         const override = state.listingOverrides[listing.id];
-        if (!override || !Array.isArray(override.extraPortfolio) || override.extraPortfolio.length === 0) {
+        if (
+          !override ||
+          !Array.isArray(override.extraPortfolio) ||
+          override.extraPortfolio.length === 0
+        ) {
           return listing;
         }
         return {
@@ -1705,7 +1742,12 @@ export function KlaiBaanProvider({
         !state.rejectedPartnerIds.includes(partner.id)
       );
     });
-  }, [liveSnapshot, state.pendingPartners, state.approvedPartnerIds, state.rejectedPartnerIds]);
+  }, [
+    liveSnapshot,
+    state.pendingPartners,
+    state.approvedPartnerIds,
+    state.rejectedPartnerIds,
+  ]);
 
   const unreadNotificationCount = useMemo(() => {
     let count = 0;

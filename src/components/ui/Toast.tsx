@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircle, AlertTriangle, CheckCircle2, X } from "lucide-react";
+
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 
 export function Toast() {
@@ -44,7 +45,9 @@ export function Toast() {
         {toastVariant === "error" && (
           <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
         )}
-        <p className="flex-1 text-sm font-medium leading-snug">{toastMessage}</p>
+        <p className="flex-1 text-sm font-medium leading-snug">
+          {toastMessage}
+        </p>
         <button
           type="button"
           onClick={() => {
