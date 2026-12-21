@@ -47,6 +47,7 @@ export interface SupabaseAnnouncementRow {
 
 export interface SupabaseListingRow {
   id: string;
+  username?: string | null;
   owner_id?: string | null;
   mode: string;
   name: string;
@@ -376,8 +377,14 @@ export function mapListingRowToItem(row: SupabaseListingRow): ListingItem {
     ownerId = row.owner_id.trim();
   }
 
+  let username: string | null = null;
+  if (typeof row.username === "string" && row.username.trim().length > 0) {
+    username = row.username.trim();
+  }
+
   return {
     id: row.id,
+    username,
     ownerId,
     mode,
     categoryId,

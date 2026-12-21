@@ -26,6 +26,11 @@ import { ShopPreviewModal } from "@/components/partner/ShopPreviewModal";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import { validateThaiPhone } from "@/lib/format";
+import {
+  normalizeShopUsername,
+  normalizeShopUsernameInput,
+  validateShopUsername,
+} from "@/lib/username";
 import type { CategoryId, ListingMode, SubDistrictId } from "@/types/klaibaan";
 
 const MAX_PHOTOS = 5;
@@ -41,6 +46,9 @@ export function PartnerRegisterScreen() {
 
   const [mode, setMode] = useState<ListingMode>("service");
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [usernameError, setUsernameError] = useState("");
+  const [usernameTouched, setUsernameTouched] = useState(false);
   const [categoryId, setCategoryId] = useState<CategoryId>("electrician");
   const [areaId, setAreaId] = useState<Exclude<SubDistrictId, "all">>("waeng");
   const [startingPrice, setStartingPrice] = useState("");
@@ -322,6 +330,8 @@ export function PartnerRegisterScreen() {
   }
 
   const parsedPrice = parsePriceNumber(startingPrice);
+  const usernameCheck = validateShopUsername(normalizeShopUsername(username));
+  const isUsernameValid = usernameCheck.isValid;
   const isPhoneValid =
     phone.trim().length > 0 && validateThaiPhone(phone).isValid;
   let isDeliverySlotComplete = true;
@@ -330,6 +340,7 @@ export function PartnerRegisterScreen() {
   }
   const isFormComplete =
     name.trim().length > 0 &&
+    isUsernameValid &&
     categoryId.trim().length > 0 &&
     areaId.trim().length > 0 &&
     parsedPrice > 0 &&
@@ -337,16 +348,57 @@ export function PartnerRegisterScreen() {
     description.trim().length > 0 &&
     isDeliverySlotComplete;
 
+  function handleUsernameChange(rawValue: string) {
+    const normalizedInput = normalizeShopUsernameInput(rawValue);
+    setUsername(normalizedInput);
+    if (submitError.length > 0) {
+      setSubmitError("");
+    }
+    if (usernameTouched) {
+      const check = validateShopUsername(
+        normalizeShopUsername(normalizedInput)
+      );
+      if (check.isValid) {
+        setUsernameError("");
+      } else {
+        setUsernameError(check.errorMessage);
+      }
+    }
+  }
+
+  function handleUsernameBlur() {
+    setUsernameTouched(true);
+    const cleaned = normalizeShopUsername(username);
+    setUsername(cleaned);
+    const check = validateShopUsername(cleaned);
+    if (check.isValid) {
+      setUsernameError("");
+      return;
+    }
+    setUsernameError(check.errorMessage);
+  }
+
   async function submitApplication() {
     setSubmitError("");
 
     const cleanName = name.trim();
+    const cleanedUsername = normalizeShopUsername(username);
+    const submittedUsernameCheck = validateShopUsername(cleanedUsername);
     const cleanDescription = description.trim();
     const phoneCheck = validateThaiPhone(phone);
 
     if (cleanName.length === 0) {
       setIsPreviewOpen(false);
       setSubmitError("กรุณากรอกชื่อร้านหรือชื่อช่าง");
+      return;
+    }
+
+    if (!submittedUsernameCheck.isValid) {
+      setIsPreviewOpen(false);
+      setUsername(cleanedUsername);
+      setUsernameTouched(true);
+      setUsernameError(submittedUsernameCheck.errorMessage);
+      setSubmitError(submittedUsernameCheck.errorMessage);
       return;
     }
 
@@ -386,6 +438,7 @@ export function PartnerRegisterScreen() {
     setIsSubmitting(true);
     try {
       const result = await submitPartnerApplication({
+        username: submittedUsernameCheck.normalized,
         name: cleanName,
         categoryId,
         areaId,
@@ -408,6 +461,8 @@ export function PartnerRegisterScreen() {
 
       setPhoneError("");
       setPhoneTouched(false);
+      setUsernameError("");
+      setUsernameTouched(false);
       setIsPreviewOpen(false);
       setSubmittedName(cleanName);
       setIsSubmitted(true);
@@ -426,6 +481,9 @@ export function PartnerRegisterScreen() {
 
   function handleResetForm() {
     setName("");
+    setUsername("");
+    setUsernameError("");
+    setUsernameTouched(false);
     setStartingPrice("");
     setPhone("");
     setPhoneError("");
@@ -796,6 +854,51 @@ export function PartnerRegisterScreen() {
                           placeholder={namePlaceholder}
                           className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
                         />
+                      </div>
+
+                      {/* Shop Username / Public Link */}
+                      <div className="col-span-2 min-w-0">
+                        <label
+                          htmlFor="partner-username"
+                          className="mb-1.5 block text-xs font-bold text-slate-800"
+                        >
+                          ลิงก์หน้าร้านของคุณ{" "}
+                          <span className="text-rose-500">*</span>
+                        </label>
+                        <div className="flex h-11 w-full items-center overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-[#f97316] focus-within:ring-2 focus-within:ring-orange-500/15">
+                          <span className="flex h-full shrink-0 items-center border-r border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-500">
+                            klaibaan.com/service/
+                          </span>
+                          <input
+                            id="partner-username"
+                            type="text"
+                            required
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            value={username}
+                            onChange={(event) => {
+                              handleUsernameChange(event.target.value);
+                            }}
+                            onBlur={() => {
+                              handleUsernameBlur();
+                            }}
+                            placeholder="chang-decha"
+                            className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none"
+                          />
+                        </div>
+                        {usernameError.length > 0 && (
+                          <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                            {usernameError}
+                          </p>
+                        )}
+                        {usernameError.length === 0 && (
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            ใช้ตัวอักษรภาษาอังกฤษพิมพ์เล็ก (a-z) ตัวเลข (0-9)
+                            และขีดกลาง (-) ความยาว 3–40 ตัวอักษร เช่น
+                            chang-decha หรือ kasah-food
+                          </p>
+                        )}
                       </div>
 
                       {/* Category */}

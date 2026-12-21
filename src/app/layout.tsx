@@ -4,18 +4,19 @@ import type { LiveSupabaseSnapshot } from "@/app/actions/klaibaan";
 import { AppShell } from "@/components/layout/AppShell";
 import { KlaiBaanProvider } from "@/components/providers/KlaiBaanProvider";
 import type { AuthUserInfo } from "@/lib/auth";
-import { getSiteUrl } from "@/lib/site";
+import { getMetadataBaseUrl } from "@/lib/site";
 import { getCurrentAuthUser } from "@/lib/supabase/auth";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
 
-const DEFAULT_TITLE = "ใกล้บ้าน (KlaiBaan) | รวมช่างชุมชนและตลาดของกินใกล้คุณ";
+const DEFAULT_TITLE =
+  "ใกล้บ้าน (KlaiBaan) — รวมช่างชุมชนและตลาดของกิน อ.แว้ง จ.นราธิวาส";
 const DEFAULT_DESCRIPTION =
-  "แพลตฟอร์มรวมช่างฝีมือ บริการชุมชน และตลาดอาหารพื้นบ้าน สั่งง่าย รวมรอบส่ง ตรวจสอบสถานะว่างได้แบบเรียลไทม์";
+  "แพลตฟอร์มรวมช่างฝีมือ บริการชุมชน และตลาดอาหารพื้นบ้าน อ.แว้ง จ.นราธิวาส สั่งง่าย รวมรอบส่ง ตรวจสอบสถานะว่างได้แบบเรียลไทม์";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(getSiteUrl()),
+  metadataBase: new URL(getMetadataBaseUrl()),
   title: {
     default: DEFAULT_TITLE,
     template: "%s | ใกล้บ้าน",
@@ -27,11 +28,20 @@ export const metadata: Metadata = {
     siteName: "ใกล้บ้าน (KlaiBaan)",
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
+    images: [
+      {
+        url: "/og-default.jpg",
+        width: 1200,
+        height: 630,
+        alt: DEFAULT_TITLE,
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
+    images: ["/og-default.jpg"],
   },
 };
 

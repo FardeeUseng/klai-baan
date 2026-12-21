@@ -43,6 +43,7 @@ import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { CategoryIcon } from "@/components/home/CategoryIcon";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import { CATEGORIES } from "@/data/mockData";
+import { getServiceShopPath } from "@/lib/username";
 import { getRoleDisplayLabel } from "@/lib/auth";
 import {
   getAreaById,
@@ -912,7 +913,7 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
                           />
                           <div className="min-w-0 flex-1">
                             <Link
-                              href={`/service/${item.id}`}
+                              href={getServiceShopPath(item)}
                               className="block truncate text-sm font-extrabold text-slate-900 hover:text-[#0d9488]"
                             >
                               {item.name}

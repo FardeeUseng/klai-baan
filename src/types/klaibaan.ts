@@ -140,6 +140,7 @@ export interface PortfolioItem {
 
 export interface ListingItem {
   id: string;
+  username?: string | null;
   ownerId?: string | null;
   mode: ListingMode;
   categoryId: CategoryId;
@@ -185,6 +186,7 @@ export type PartnerApprovalStatus = "pending" | "approved" | "rejected";
 
 export interface PartnerListingRecord {
   id: string;
+  username?: string | null;
   ownerId: string | null;
   name: string;
   mode: ListingMode;
@@ -214,6 +216,7 @@ export interface PartnerListingRecord {
 
 export interface PendingPartner {
   id: string;
+  username?: string | null;
   ownerId?: string | null;
   name: string;
   categoryId: CategoryId;

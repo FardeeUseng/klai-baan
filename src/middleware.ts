@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isUuid } from "@/lib/supabase/types";
 
 function normalizeSupabaseUrl(rawUrl: string): string {
   try {
@@ -52,6 +53,29 @@ export async function middleware(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
   const user = data.user;
   const pathname = request.nextUrl.pathname;
+
+  if (pathname.startsWith("/service/")) {
+    const segment = pathname.slice("/service/".length).split("/")[0] ?? "";
+    if (isUuid(segment)) {
+      const { data: legacyListing, error: legacyError } = await supabase
+        .from("listings")
+        .select("username")
+        .eq("id", segment)
+        .eq("approval_status", "approved")
+        .maybeSingle();
+
+      if (
+        !legacyError &&
+        legacyListing &&
+        typeof legacyListing.username === "string" &&
+        legacyListing.username.trim().length > 0
+      ) {
+        const redirectUrl = request.nextUrl.clone();
+        redirectUrl.pathname = `/service/${legacyListing.username.trim()}`;
+        return NextResponse.redirect(redirectUrl, 308);
+      }
+    }
+  }
 
   const isAdminRoute = pathname.startsWith("/admin");
   const isPartnerRegisterRoute = pathname.startsWith("/partner/register");

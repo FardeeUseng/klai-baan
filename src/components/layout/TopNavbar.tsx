@@ -40,6 +40,8 @@ export function TopNavbar() {
   const {
     state,
     areas,
+    listings,
+    pendingPartners,
     authUser,
     signOut,
     setSelectedArea,
@@ -83,6 +85,17 @@ export function TopNavbar() {
   const isRegister = pathname.startsWith("/partner/register");
   const isPartnerDashboard = pathname.startsWith("/partner/dashboard");
   const isAdmin = pathname.startsWith("/admin");
+
+  let isRegisteredPartner = false;
+  if (authUser) {
+    const hasApprovedListing = listings.some((item) => {
+      return item.ownerId === authUser.id;
+    });
+    const hasPendingListing = pendingPartners.some((item) => {
+      return item.ownerId === authUser.id;
+    });
+    isRegisteredPartner = hasApprovedListing || hasPendingListing;
+  }
 
   let userDisplayLabel = "";
   if (authUser) {
@@ -306,13 +319,15 @@ export function TopNavbar() {
                 <span>หน้าแรก</span>
               </button>
 
-              <Link
-                href="/partner/register"
-                className={getNavPillClass(isRegister, "orange")}
-              >
-                <Sparkles className={getNavIconClass(isRegister, "orange")} />
-                <span>สมัครพาร์ทเนอร์</span>
-              </Link>
+              {!isRegisteredPartner && (
+                <Link
+                  href="/partner/register"
+                  className={getNavPillClass(isRegister, "orange")}
+                >
+                  <Sparkles className={getNavIconClass(isRegister, "orange")} />
+                  <span>สมัครพาร์ทเนอร์</span>
+                </Link>
+              )}
 
               <Link
                 href="/partner/dashboard"

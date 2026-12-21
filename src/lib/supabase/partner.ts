@@ -133,8 +133,14 @@ export async function getPartnerListingsForUser(
       rejectionReason = row.rejection_reason.trim();
     }
 
+    let username: string | null = null;
+    if (typeof row.username === "string" && row.username.trim().length > 0) {
+      username = row.username.trim();
+    }
+
     records.push({
       id: mapped.id,
+      username,
       ownerId: row.owner_id ?? null,
       name: mapped.name,
       mode: mapped.mode,

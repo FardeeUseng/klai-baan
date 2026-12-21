@@ -1,22 +1,42 @@
 import type { MetadataRoute } from "next";
-import { getSiteUrl } from "@/lib/site";
+import { getApprovedListingsForSitemap } from "@/lib/listings";
+import { getMetadataBaseUrl } from "@/lib/site";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const siteUrl = getSiteUrl();
-  const lastModified = new Date();
+export const dynamic = "force-dynamic";
 
-  return [
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const siteUrl = getMetadataBaseUrl();
+  const now = new Date();
+  const listings = await getApprovedListingsForSitemap();
+
+  const entries: MetadataRoute.Sitemap = [
     {
       url: `${siteUrl}/`,
-      lastModified,
+      lastModified: now,
       changeFrequency: "hourly",
       priority: 1,
     },
     {
       url: `${siteUrl}/partner/register`,
-      lastModified,
+      lastModified: now,
       changeFrequency: "weekly",
-      priority: 0.8,
+      priority: 0.7,
     },
   ];
+
+  for (const item of listings) {
+    const parsedDate = new Date(item.updatedAt);
+    let lastModified = now;
+    if (!Number.isNaN(parsedDate.getTime())) {
+      lastModified = parsedDate;
+    }
+    entries.push({
+      url: `${siteUrl}/service/${item.username}`,
+      lastModified,
+      changeFrequency: "daily",
+      priority: 0.9,
+    });
+  }
+
+  return entries;
 }

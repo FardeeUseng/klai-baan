@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth";
 import type { AuthUserInfo } from "@/lib/auth";
 import { formatThaiTimeLabel } from "@/lib/format";
+import { validateShopUsername } from "@/lib/username";
 import {
   getCurrentAuthUser,
   getUserRoleById,
@@ -101,6 +102,7 @@ export interface SubmitCommentActionInput {
 }
 
 export interface RegisterPartnerActionInput {
+  username: string;
   name: string;
   mode: ListingMode;
   categoryId: CategoryId;
@@ -366,7 +368,7 @@ async function uploadPartnerMediaItem(
  */
 export async function registerPartnerAction(
   input: RegisterPartnerActionInput
-): Promise<ActionResult<{ id: string; photoUrls: string[] }>> {
+): Promise<ActionResult<{ id: string; username: string; photoUrls: string[] }>> {
   const supabase = createAdminClient();
   if (!supabase) {
     return {
@@ -382,6 +384,34 @@ export async function registerPartnerAction(
       ok: false,
       mode: "supabase",
       message: "กรุณาเข้าสู่ระบบก่อนลงทะเบียนร้านค้าหรือบริการ",
+    };
+  }
+
+  const usernameCheck = validateShopUsername(input.username);
+  if (!usernameCheck.isValid) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: usernameCheck.errorMessage,
+    };
+  }
+
+  const { data: existingUsernameRows, error: usernameCheckError } =
+    await supabase
+      .from("listings")
+      .select("id")
+      .eq("username", usernameCheck.normalized)
+      .limit(1);
+
+  if (
+    !usernameCheckError &&
+    Array.isArray(existingUsernameRows) &&
+    existingUsernameRows.length > 0
+  ) {
+    return {
+      ok: false,
+      mode: "supabase",
+      message: "ชื่อลิงก์นี้ถูกใช้งานแล้ว กรุณาเปลี่ยนเป็นชื่ออื่น",
     };
   }
 
@@ -456,6 +486,7 @@ export async function registerPartnerAction(
     .from("listings")
     .insert({
       owner_id: currentUser.id,
+      username: usernameCheck.normalized,
       name: input.name.trim(),
       mode: mapModeToSupabase(input.mode),
       category: mapCategoryIdToThaiLabel(input.categoryId),
@@ -473,10 +504,17 @@ export async function registerPartnerAction(
       approval_status: "pending",
       last_active_at: new Date().toISOString(),
     })
-    .select("id")
+    .select("id, username")
     .single();
 
   if (error || !data) {
+    if (error && error.code === "23505") {
+      return {
+        ok: false,
+        mode: "supabase",
+        message: "ชื่อลิงก์นี้ถูกใช้งานแล้ว กรุณาเปลี่ยนเป็นชื่ออื่น",
+      };
+    }
     return {
       ok: false,
       mode: "supabase",
@@ -484,19 +522,31 @@ export async function registerPartnerAction(
     };
   }
 
+  let savedUsername = usernameCheck.normalized;
+  if (typeof data.username === "string" && data.username.trim().length > 0) {
+    savedUsername = data.username.trim();
+  }
+
   revalidatePath("/admin");
   revalidatePath("/partner/dashboard");
   revalidatePath("/partner/register");
+  revalidatePath(`/service/${savedUsername}`);
+  revalidatePath("/sitemap.xml");
   return {
     ok: true,
     mode: "supabase",
     message: "ส่งคำขอลงทะเบียนเรียบร้อยแล้ว",
-    data: { id: String(data.id), photoUrls: uploadedUrls },
+    data: {
+      id: String(data.id),
+      username: savedUsername,
+      photoUrls: uploadedUrls,
+    },
   };
 }
 
 export interface UpdatePartnerListingActionInput {
   listingId: string;
+  username?: string;
   name: string;
   mode: ListingMode;
   categoryId: CategoryId;
@@ -544,6 +594,56 @@ export async function updatePartnerListingAction(
     return typeof url === "string" && url.trim().length > 0;
   });
 
+  const { data: currentListingRow } = await supabase
+    .from("listings")
+    .select("username")
+    .eq("id", input.listingId)
+    .maybeSingle();
+
+  let previousUsername: string | null = null;
+  if (
+    currentListingRow &&
+    typeof currentListingRow.username === "string" &&
+    currentListingRow.username.trim().length > 0
+  ) {
+    previousUsername = currentListingRow.username.trim();
+  }
+
+  let nextUsername: string | null = previousUsername;
+  if (input.username !== undefined) {
+    const usernameCheck = validateShopUsername(input.username);
+    if (!usernameCheck.isValid) {
+      return {
+        ok: false,
+        mode: "supabase",
+        message: usernameCheck.errorMessage,
+      };
+    }
+
+    if (usernameCheck.normalized !== previousUsername) {
+      const { data: conflictRows, error: conflictError } = await supabase
+        .from("listings")
+        .select("id")
+        .eq("username", usernameCheck.normalized)
+        .neq("id", input.listingId)
+        .limit(1);
+
+      if (
+        !conflictError &&
+        Array.isArray(conflictRows) &&
+        conflictRows.length > 0
+      ) {
+        return {
+          ok: false,
+          mode: "supabase",
+          message: "ชื่อลิงก์นี้ถูกใช้งานแล้ว กรุณาเปลี่ยนเป็นชื่ออื่น",
+        };
+      }
+    }
+
+    nextUsername = usernameCheck.normalized;
+  }
+
   const updatePayload: Record<string, unknown> = {
     name: input.name.trim(),
     mode: mapModeToSupabase(input.mode),
@@ -560,6 +660,10 @@ export async function updatePartnerListingAction(
     last_active_at: new Date().toISOString(),
   };
 
+  if (nextUsername !== null) {
+    updatePayload.username = nextUsername;
+  }
+
   if (input.resubmit) {
     updatePayload.approval_status = "pending";
   }
@@ -570,6 +674,13 @@ export async function updatePartnerListingAction(
     .eq("id", input.listingId);
 
   if (error) {
+    if (error.code === "23505") {
+      return {
+        ok: false,
+        mode: "supabase",
+        message: "ชื่อลิงก์นี้ถูกใช้งานแล้ว กรุณาเปลี่ยนเป็นชื่ออื่น",
+      };
+    }
     return {
       ok: false,
       mode: "supabase",
@@ -579,6 +690,13 @@ export async function updatePartnerListingAction(
 
   revalidatePath("/");
   revalidatePath(`/service/${input.listingId}`);
+  if (previousUsername) {
+    revalidatePath(`/service/${previousUsername}`);
+  }
+  if (nextUsername) {
+    revalidatePath(`/service/${nextUsername}`);
+  }
+  revalidatePath("/sitemap.xml");
   revalidatePath("/partner/dashboard");
   revalidatePath("/partner/register");
   revalidatePath("/admin");
@@ -766,6 +884,7 @@ export async function approvePartnerAction(
 
   revalidatePath("/");
   revalidatePath("/admin");
+  revalidatePath("/sitemap.xml");
   return {
     ok: true,
     mode: "supabase",
@@ -933,6 +1052,7 @@ export async function fetchLiveSupabaseStateAction(): Promise<
     subsResult,
     announcementsResult,
     rankedResult,
+    listingUsernamesResult,
     pendingResult,
     reviewsResult,
     commentsResult,
@@ -947,6 +1067,7 @@ export async function fetchLiveSupabaseStateAction(): Promise<
       .from("ranked_listings")
       .select("*")
       .order("rank_score", { ascending: false }),
+    supabase.from("listings").select("id, username"),
     supabase
       .from("listings")
       .select("*")
@@ -984,11 +1105,31 @@ export async function fetchLiveSupabaseStateAction(): Promise<
     mappedAreas.push(mapped);
   }
 
+  const usernameById = new Map<string, string>();
+  if (
+    !listingUsernamesResult.error &&
+    Array.isArray(listingUsernamesResult.data)
+  ) {
+    for (const row of listingUsernamesResult.data) {
+      if (
+        typeof row.id === "string" &&
+        typeof row.username === "string" &&
+        row.username.trim().length > 0
+      ) {
+        usernameById.set(row.id, row.username.trim());
+      }
+    }
+  }
+
   const rankedRows = (rankedResult.data ?? []) as SupabaseListingRow[];
   const listings: ListingItem[] = [];
   const listingNameById = new Map<string, string>();
   for (const row of rankedRows) {
-    const item = mapListingRowToItem(row);
+    const resolvedUsername = usernameById.get(row.id) ?? row.username ?? null;
+    const item = mapListingRowToItem({
+      ...row,
+      username: resolvedUsername,
+    });
     listings.push(item);
     listingNameById.set(row.id, row.name);
   }
@@ -1006,6 +1147,7 @@ export async function fetchLiveSupabaseStateAction(): Promise<
     const item = mapListingRowToItem(enrichedRow);
     pendingPartners.push({
       id: item.id,
+      username: item.username ?? null,
       ownerId: row.owner_id ?? null,
       name: item.name,
       categoryId: item.categoryId,
@@ -1197,6 +1339,7 @@ export async function toggleReviewHiddenAction(
   }
   revalidatePath("/");
   revalidatePath("/admin");
+  revalidatePath("/sitemap.xml");
   return { ok: true, mode: "supabase", message: "อัปเดตสถานะรีวิวแล้ว" };
 }
 
@@ -1221,6 +1364,7 @@ export async function deleteReviewAction(
   }
   revalidatePath("/");
   revalidatePath("/admin");
+  revalidatePath("/sitemap.xml");
   return { ok: true, mode: "supabase", message: "ลบรีวิวเรียบร้อยแล้ว" };
 }
 

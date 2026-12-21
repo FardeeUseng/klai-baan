@@ -1,3 +1,11 @@
+export function getMetadataBaseUrl(): string {
+  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  if (configuredUrl && configuredUrl.trim().length > 0) {
+    return configuredUrl.trim().replace(/\/+$/, "");
+  }
+  return "https://klaibaan.com";
+}
+
 export function getSiteUrl(): string {
   const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL;
   if (configuredUrl && configuredUrl.trim().length > 0) {

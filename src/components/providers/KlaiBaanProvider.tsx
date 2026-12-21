@@ -82,6 +82,7 @@ interface AddQuestionInput {
 }
 
 interface SubmitPartnerInput {
+  username: string;
   name: string;
   categoryId: CategoryId;
   areaId: Exclude<SubDistrictId, "all">;
@@ -1073,6 +1074,7 @@ export function KlaiBaanProvider({
 
       const newPartner: PendingPartner = {
         id: `pending-user-${Date.now()}`,
+        username: input.username.trim().toLowerCase(),
         ownerId,
         name: input.name.trim(),
         categoryId: input.categoryId,
@@ -1162,6 +1164,7 @@ export function KlaiBaanProvider({
         }
 
         res = await registerPartnerAction({
+          username: input.username.trim().toLowerCase(),
           name: input.name.trim(),
           mode: category.mode,
           categoryId: input.categoryId,

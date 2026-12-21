@@ -18,6 +18,7 @@ import {
   ImagePlus,
   Leaf,
   Lightbulb,
+  Link2,
   Loader2,
   Lock,
   LogOut,
@@ -46,6 +47,7 @@ import {
   getCategoryById,
 } from "@/lib/format";
 import { isValidImageFile, uploadPartnerImageFile } from "@/lib/uploadMedia";
+import { getServiceShopPath } from "@/lib/username";
 import type { PartnerListingRecord } from "@/types/klaibaan";
 
 const MAX_GALLERY = 5;
@@ -112,6 +114,30 @@ export function PartnerDashboardScreen({
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [replyDraft, setReplyDraft] = useState("");
   const [isUploadingGallery, setIsUploadingGallery] = useState(false);
+  const [isShopLinkCopied, setIsShopLinkCopied] = useState(false);
+
+  function handleCopyShopLink(listing: PartnerListingRecord) {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const shareUrl = `${window.location.origin}${getServiceShopPath(listing)}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard
+        .writeText(shareUrl)
+        .then(() => {
+          setIsShopLinkCopied(true);
+          showToast("คัดลอกลิงก์ร้านเรียบร้อยแล้ว", "success");
+          window.setTimeout(() => {
+            setIsShopLinkCopied(false);
+          }, 2000);
+        })
+        .catch(() => {
+          showToast("ไม่สามารถคัดลอกลิงก์ได้", "error");
+        });
+      return;
+    }
+    showToast(`ลิงก์ร้าน: ${shareUrl}`, "success");
+  }
 
   const hasAnyPendingListing = useMemo(() => {
     return ownedListings.some((item) => {
@@ -1085,13 +1111,27 @@ export function PartnerDashboardScreen({
                     </p>
                   </div>
                 </div>
-                <Link
-                  href={`/service/${activeListing.id}`}
-                  className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-xs font-extrabold text-[#0f766e] shadow-sm transition hover:bg-emerald-50 sm:text-[13px]"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  <span>ดูหน้าร้านจริง</span>
-                </Link>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleCopyShopLink(activeListing);
+                    }}
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/40 bg-white/15 px-3.5 text-xs font-extrabold text-white backdrop-blur-sm transition hover:bg-white/25 sm:text-[13px]"
+                  >
+                    {isShopLinkCopied && <Check className="h-4 w-4" />}
+                    {!isShopLinkCopied && <Link2 className="h-4 w-4" />}
+                    {isShopLinkCopied && <span>คัดลอกแล้ว</span>}
+                    {!isShopLinkCopied && <span>คัดลอกลิงก์ร้าน</span>}
+                  </button>
+                  <Link
+                    href={getServiceShopPath(activeListing)}
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-xs font-extrabold text-[#0f766e] shadow-sm transition hover:bg-emerald-50 sm:text-[13px]"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    <span>ดูหน้าร้านจริง</span>
+                  </Link>
+                </div>
               </div>
             </section>
 

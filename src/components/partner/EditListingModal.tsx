@@ -16,6 +16,11 @@ import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import { CATEGORIES } from "@/data/mockData";
 import { validateThaiPhone } from "@/lib/format";
+import {
+  normalizeShopUsername,
+  normalizeShopUsernameInput,
+  validateShopUsername,
+} from "@/lib/username";
 import { isValidImageFile, uploadPartnerImageFile } from "@/lib/uploadMedia";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import type {
@@ -47,6 +52,7 @@ export function EditListingModal({
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
   const [name, setName] = useState(listing.name);
+  const [username, setUsername] = useState(listing.username ?? "");
   const [categoryId, setCategoryId] = useState<CategoryId>(listing.categoryId);
   const [areaId, setAreaId] = useState<Exclude<SubDistrictId, "all">>(
     listing.areaId
@@ -84,6 +90,7 @@ export function EditListingModal({
     }
     const current = listingRef.current;
     setName(current.name);
+    setUsername(current.username ?? "");
     setCategoryId(current.categoryId);
     setAreaId(current.areaId);
     setStartingPrice(String(current.startingPrice));
@@ -216,12 +223,19 @@ export function EditListingModal({
     setErrorMessage("");
 
     const cleanName = name.trim();
+    const cleanedUsername = normalizeShopUsername(username);
+    const usernameCheck = validateShopUsername(cleanedUsername);
     const cleanPrice = Number(startingPrice.replace(/\D/g, ""));
     const phoneCheck = validateThaiPhone(phone);
     const cleanDesc = description.trim();
 
     if (cleanName.length === 0) {
       setErrorMessage("กรุณากรอกชื่อร้านหรือชื่อช่าง");
+      return;
+    }
+    if (!usernameCheck.isValid) {
+      setUsername(cleanedUsername);
+      setErrorMessage(usernameCheck.errorMessage);
       return;
     }
     if (cleanPrice <= 0) {
@@ -246,6 +260,7 @@ export function EditListingModal({
     try {
       const result = await updatePartnerListingAction({
         listingId: listing.id,
+        username: usernameCheck.normalized,
         name: cleanName,
         mode: listing.mode,
         categoryId,
@@ -286,6 +301,7 @@ export function EditListingModal({
       showToast(result.message, "success");
       onSaved({
         ...listing,
+        username: usernameCheck.normalized,
         name: cleanName,
         categoryId,
         areaId,
@@ -516,6 +532,39 @@ export function EditListingModal({
                 }}
                 className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-[#f97316] focus:outline-none"
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="edit-listing-username"
+                className="mb-1 block text-xs font-bold text-slate-800"
+              >
+                ลิงก์หน้าร้านของคุณ *
+              </label>
+              <div className="flex h-10 w-full items-center overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-[#f97316]">
+                <span className="flex h-full shrink-0 items-center border-r border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-500">
+                  klaibaan.com/service/
+                </span>
+                <input
+                  id="edit-listing-username"
+                  type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={username}
+                  onChange={(event) => {
+                    setUsername(normalizeShopUsernameInput(event.target.value));
+                  }}
+                  onBlur={() => {
+                    setUsername(normalizeShopUsername(username));
+                  }}
+                  placeholder="chang-decha"
+                  className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none"
+                />
+              </div>
+              <p className="mt-1 text-[10.5px] text-slate-500">
+                ใช้ a-z, 0-9 และขีดกลาง (-) ความยาว 3–40 ตัวอักษร
+              </p>
             </div>
 
             <div>

@@ -12,13 +12,13 @@ import {
   Clock,
   Images,
   Leaf,
+  Link2,
   MapPin,
   MessageCircle,
   MessageSquare,
   PenLine,
   Phone,
   Send,
-  Share2,
   ShieldCheck,
   ShoppingCart,
   Sparkles,
@@ -36,6 +36,7 @@ import {
 } from "@/lib/format";
 import { getListingRatingMetrics } from "@/lib/ranking";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
+import { getServiceShopPath } from "@/lib/username";
 import type {
   ListingItem,
   ListingMode,
@@ -66,6 +67,17 @@ function resolveListing(
   });
   if (exact) {
     return exact;
+  }
+
+  const normalizedRaw = rawId.trim().toLowerCase();
+  const byUsername = listings.find((item) => {
+    return (
+      typeof item.username === "string" &&
+      item.username.toLowerCase() === normalizedRaw
+    );
+  });
+  if (byUsername) {
+    return byUsername;
   }
 
   const aliasTarget = SLUG_ALIASES[rawId];
@@ -151,6 +163,7 @@ export function PartnerDetailScreen({
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [singleLightboxPhoto, setSingleLightboxPhoto] =
     useState<PortfolioItem | null>(null);
+  const [isShopLinkCopied, setIsShopLinkCopied] = useState(false);
 
   useBodyScrollLock(lightboxIndex !== null || singleLightboxPhoto !== null);
 
@@ -404,12 +417,19 @@ export function PartnerDetailScreen({
     if (typeof window === "undefined") {
       return;
     }
-    const shareUrl = window.location.href;
+    let shareUrl = window.location.href;
+    if (listing) {
+      shareUrl = `${window.location.origin}${getServiceShopPath(listing)}`;
+    }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard
         .writeText(shareUrl)
         .then(() => {
-          showToast("คัดลอกลิงก์โปรไฟล์เรียบร้อยแล้ว");
+          setIsShopLinkCopied(true);
+          showToast("คัดลอกลิงก์ร้านเรียบร้อยแล้ว");
+          window.setTimeout(() => {
+            setIsShopLinkCopied(false);
+          }, 2000);
         })
         .catch(() => {
           showToast("ไม่สามารถคัดลอกลิงก์ได้");
@@ -529,10 +549,11 @@ export function PartnerDetailScreen({
           onClick={() => {
             handleShare();
           }}
-          aria-label="แชร์โปรไฟล์"
+          aria-label="คัดลอกลิงก์ร้าน"
           className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"
         >
-          <Share2 className="h-4.5 w-4.5" />
+          {isShopLinkCopied && <Check className="h-4.5 w-4.5 text-[#0d9488]" />}
+          {!isShopLinkCopied && <Link2 className="h-4.5 w-4.5" />}
         </button>
         <button
           type="button"
@@ -574,8 +595,10 @@ export function PartnerDetailScreen({
               }}
               className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 shadow-xs transition hover:border-teal-200 hover:bg-[#ecfdf5] hover:text-[#0f766e]"
             >
-              <Share2 className="h-3.5 w-3.5" />
-              <span>แชร์</span>
+              {isShopLinkCopied && <Check className="h-3.5 w-3.5 text-[#0d9488]" />}
+              {!isShopLinkCopied && <Link2 className="h-3.5 w-3.5" />}
+              {isShopLinkCopied && <span>คัดลอกแล้ว</span>}
+              {!isShopLinkCopied && <span>คัดลอกลิงก์ร้าน</span>}
             </button>
             <button
               type="button"

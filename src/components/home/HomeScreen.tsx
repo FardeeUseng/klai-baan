@@ -18,6 +18,7 @@ import {
   Settings,
   ShoppingCart,
   SlidersHorizontal,
+  Sparkles,
   Store,
   Truck,
   Wrench,
@@ -33,6 +34,7 @@ import { ListingCard } from "@/components/home/ListingCard";
 import { NotificationDropdown } from "@/components/layout/NotificationDropdown";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+import { HornbillIcon } from "@/components/ui/HornbillIcon";
 import { getAreaById, getCategoryById } from "@/lib/format";
 import {
   buildHomeUrl,
@@ -133,6 +135,7 @@ export function HomeScreen({
     communityNews,
     state,
     listings,
+    pendingPartners,
     reviews,
     deliveryGroups,
     setSelectedArea,
@@ -594,25 +597,25 @@ export function HomeScreen({
   function getAllPillClass(): string {
     const isActive = activeMode === "all";
     if (isActive) {
-      return "inline-flex h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1e293b] px-3 text-[13px] font-bold text-white shadow-sm transition active:scale-[0.98] sm:flex-none sm:px-5 md:h-[46px] md:text-[14px]";
+      return "inline-flex h-[42px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#1e293b] to-[#0f172a] px-3 text-[13px] font-bold text-white shadow-[0_6px_16px_rgba(15,23,42,0.20)] transition active:scale-[0.98] sm:flex-none sm:px-5 md:h-[44px] md:text-[13.5px]";
     }
-    return "inline-flex h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98] sm:flex-none sm:px-5 md:h-[46px] md:text-[14px]";
+    return "inline-flex h-[42px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 active:scale-[0.98] sm:flex-none sm:px-5 md:h-[44px] md:text-[13.5px]";
   }
 
   function getServicePillClass(): string {
     const isActive = activeMode === "service";
     if (isActive) {
-      return "inline-flex h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0d9488] px-3 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#0f766e] active:scale-[0.98] md:h-[46px] md:gap-2 md:text-[14px]";
+      return "inline-flex h-[42px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0d9488] to-[#0f766e] px-3 text-[13px] font-bold text-white shadow-[0_6px_16px_rgba(13,148,136,0.26)] transition hover:brightness-105 active:scale-[0.98] md:h-[44px] md:gap-2 md:text-[13.5px]";
     }
-    return "inline-flex h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98] md:h-[46px] md:gap-2 md:text-[14px]";
+    return "inline-flex h-[42px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-slate-600 transition hover:bg-emerald-50/70 hover:text-[#0f766e] active:scale-[0.98] md:h-[44px] md:gap-2 md:text-[13.5px]";
   }
 
   function getMarketPillClass(): string {
     const isActive = activeMode === "market";
     if (isActive) {
-      return "inline-flex h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#f97316] px-3 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98] md:h-[46px] md:gap-2 md:text-[14px]";
+      return "inline-flex h-[42px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-3 text-[13px] font-bold text-white shadow-[0_6px_16px_rgba(249,115,22,0.26)] transition hover:brightness-105 active:scale-[0.98] md:h-[44px] md:gap-2 md:text-[13.5px]";
     }
-    return "inline-flex h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98] md:h-[46px] md:gap-2 md:text-[14px]";
+    return "inline-flex h-[42px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-slate-600 transition hover:bg-orange-50/70 hover:text-[#ea580c] active:scale-[0.98] md:h-[44px] md:gap-2 md:text-[13.5px]";
   }
 
   const visibleCategories = useMemo(() => {
@@ -656,6 +659,17 @@ export function HomeScreen({
       }
       return 0;
     })();
+
+  let isRegisteredPartner = false;
+  if (authUser) {
+    const hasApprovedListing = listings.some((item) => {
+      return item.ownerId === authUser.id;
+    });
+    const hasPendingListing = pendingPartners.some((item) => {
+      return item.ownerId === authUser.id;
+    });
+    isRegisteredPartner = hasApprovedListing || hasPendingListing;
+  }
 
   let sectionHeadingText = "บริการและตลาดชุมชนแนะนำในพื้นที่";
   let headingIconWrapClass = "bg-slate-200/80 text-slate-800";
@@ -745,9 +759,11 @@ export function HomeScreen({
   }
 
   return (
-    <div className="bg-[#faf9f6] pb-8">
+    <div className="bg-[#faf9f6] pb-24 md:pb-10">
       {/* Mobile-only Header */}
-      <header className="sticky top-0 z-20 bg-[#faf9f6]/95 px-4 pb-2.5 pt-3.5 backdrop-blur-md md:hidden">
+      <header className="sticky top-0 z-20 border-b border-teal-100/70 bg-[#faf9f6]/92 backdrop-blur-xl md:hidden">
+        <div className="h-[2.5px] w-full bg-gradient-to-r from-[#0f766e] via-[#10b981] via-55% to-[#f97316]" />
+        <div className="px-4 pb-2.5 pt-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl shadow-sm ring-1 ring-teal-500/20">
@@ -1012,10 +1028,11 @@ export function HomeScreen({
             </div>
           </div>
         )}
+        </div>
       </header>
 
       {/* Responsive Workspace Wrapper */}
-      <div className="mx-auto max-w-[1440px] px-4 pt-1 md:px-5 md:pt-5 lg:px-6">
+      <div className="mx-auto max-w-[1440px] px-4 pt-3 md:px-5 md:pt-5 lg:px-6">
         {/* Tablet Search Bar (md..xl when TopNavbar hides center search box) */}
         <div className="mb-4 hidden items-center gap-3 md:flex xl:hidden">
           <div className="relative flex-1">
@@ -1058,16 +1075,23 @@ export function HomeScreen({
           {/* Desktop Left Filter Sidebar (Redesigned to match mockup) */}
           <aside
             aria-label="ตัวกรองพื้นที่และหมวดหมู่"
-            className="no-scrollbar sticky top-[84px] hidden max-h-[calc(100vh-100px)] w-[238px] shrink-0 overflow-y-auto pb-2 lg:block"
+            className="no-scrollbar sticky top-[86px] hidden max-h-[calc(100vh-102px)] w-[248px] shrink-0 overflow-y-auto pb-2 lg:block"
           >
-            <div className="kb-card rounded-2xl p-4">
+            <div className="kb-card rounded-3xl border border-slate-200/80 p-4 shadow-[0_6px_24px_rgba(15,23,42,0.04)]">
               {/* Header: ตัวกรอง | ล้างค่า */}
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
-                  <SlidersHorizontal className="h-4 w-4 text-slate-600" />
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#ecfdf5] text-[#0d9488]">
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                  </span>
                   <h2 className="text-[14.5px] font-extrabold text-slate-900">
                     ตัวกรอง
                   </h2>
+                  {activeFilterCount > 0 && (
+                    <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#0d9488] px-1.5 text-[10px] font-extrabold text-white">
+                      {activeFilterCount}
+                    </span>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -1242,11 +1266,11 @@ export function HomeScreen({
               }}
             />
 
-            {/* Mode Switcher: 3-Tab Single Row */}
+            {/* Mode Switcher: Elevated Segmented Tray */}
             <section
               role="tablist"
               aria-label="สลับโหมดการแสดงผล"
-              className="flex items-center gap-2 md:gap-2.5"
+              className="flex items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] md:gap-2"
             >
               <button
                 type="button"
@@ -1297,23 +1321,56 @@ export function HomeScreen({
               </button>
             </section>
 
+            {/* Quick Search Suggestions Strip (md+) */}
+            <div className="hidden flex-wrap items-center gap-1.5 px-0.5 md:flex">
+              <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-slate-500">
+                <Sparkles className="h-3.5 w-3.5 text-[#f97316]" />
+                <span>ค้นหายอดนิยม:</span>
+              </span>
+              {QUICK_SEARCH_SUGGESTIONS.map((term) => {
+                const isTermActive = searchQuery.trim() === term;
+                let pillClass =
+                  "rounded-full border border-slate-200/90 bg-white px-2.5 py-0.5 text-[11.5px] font-semibold text-slate-600 shadow-xs transition hover:border-teal-300 hover:bg-[#ecfdf5] hover:text-[#0f766e]";
+                if (isTermActive) {
+                  pillClass =
+                    "rounded-full border border-[#0d9488] bg-[#0d9488] px-2.5 py-0.5 text-[11.5px] font-bold text-white shadow-xs transition";
+                }
+                return (
+                  <button
+                    key={term}
+                    type="button"
+                    onClick={() => {
+                      if (isTermActive) {
+                        handleSearchChange("");
+                      } else {
+                        handleSearchChange(term);
+                      }
+                    }}
+                    className={pillClass}
+                  >
+                    {term}
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Category Quick Grid (Synced with active mode) */}
             <section aria-label="หมวดหมู่บริการและตลาด">
               <div className={categoryGridClass}>
                 {visibleCategories.map((category) => {
                   const isSelected = selectedCategories.includes(category.id);
                   let tileWrapClass =
-                    "md:border-slate-200/80 md:hover:border-teal-300";
+                    "md:border-slate-200/80 md:hover:-translate-y-0.5 md:hover:border-teal-300 md:hover:shadow-md";
                   let tileIconRingClass = "group-hover:scale-105";
                   let tileLabelClass =
                     "text-[11px] font-semibold leading-tight text-slate-700";
                   if (isSelected) {
                     tileWrapClass =
-                      "md:border-[#0d9488] md:bg-[#ecfdf5] md:ring-1 md:ring-[#0d9488]/30";
+                      "md:border-[#0d9488] md:bg-[#ecfdf5] md:shadow-sm md:ring-1 md:ring-[#0d9488]/30";
                     tileIconRingClass =
                       "ring-2 ring-[#0d9488] ring-offset-2 md:ring-0";
                     tileLabelClass =
-                      "text-[11px] font-bold leading-tight text-[#0d9488]";
+                      "text-[11px] font-bold leading-tight text-[#0f766e]";
                   }
                   return (
                     <button
@@ -1323,7 +1380,7 @@ export function HomeScreen({
                       onClick={() => {
                         handleCategoryToggle(category.id);
                       }}
-                      className={`group relative flex flex-col items-center gap-1 rounded-2xl p-1.5 text-center transition active:scale-95 md:border md:bg-white md:px-1.5 md:py-2.5 md:shadow-sm ${tileWrapClass}`}
+                      className={`group relative flex flex-col items-center gap-1.5 rounded-2xl p-1.5 text-center transition active:scale-95 md:border md:bg-white md:px-1.5 md:py-2.5 md:shadow-[0_2px_8px_rgba(15,23,42,0.03)] ${tileWrapClass}`}
                     >
                       {isSelected && (
                         <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#0d9488] text-white shadow-xs">
@@ -1331,7 +1388,7 @@ export function HomeScreen({
                         </span>
                       )}
                       <span
-                        className={`flex h-11 w-11 items-center justify-center rounded-full shadow-sm transition md:h-10 md:w-10 md:rounded-xl md:shadow-none ${category.bgClass} ${category.textClass} ${tileIconRingClass}`}
+                        className={`flex h-11 w-11 items-center justify-center rounded-2xl shadow-sm transition md:h-10 md:w-10 md:rounded-xl md:shadow-none ${category.bgClass} ${category.textClass} ${tileIconRingClass}`}
                       >
                         <CategoryIcon
                           iconKey={category.iconKey}
@@ -1348,20 +1405,22 @@ export function HomeScreen({
             </section>
 
             {/* Section Heading & View Toggle (Synced with active mode) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 pt-0.5">
-              <div className="flex min-w-0 items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 pt-1">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <span
-                  className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${headingIconWrapClass}`}
+                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${headingIconWrapClass}`}
                 >
                   {activeMode === "market" && <Store className="h-4 w-4" />}
                   {activeMode === "service" && <Wrench className="h-4 w-4" />}
                   {activeMode === "all" && <Home className="h-4 w-4" />}
                 </span>
-                <h2 className="truncate text-[13.5px] font-extrabold text-slate-900 md:text-[16px]">
-                  <span className="md:hidden">{mobileSectionHeading}</span>
-                  <span className="hidden md:inline">{sectionHeadingText}</span>
-                  <span className="ml-1.5 text-xs font-medium text-slate-500">
-                    ({rankedListings.length})
+                <h2 className="flex min-w-0 items-center gap-2 truncate text-[14px] font-extrabold text-slate-900 md:text-[16.5px]">
+                  <span className="truncate md:hidden">{mobileSectionHeading}</span>
+                  <span className="hidden truncate md:inline">
+                    {sectionHeadingText}
+                  </span>
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                    {rankedListings.length}
                   </span>
                 </h2>
               </div>
@@ -1539,16 +1598,18 @@ export function HomeScreen({
             </div>
           </div>
 
-          {/* Desktop Right Sidebar (Redesigned to match mockup) */}
+          {/* Desktop Right Sidebar */}
           <aside
             aria-label="ข่าวสารและรอบจัดส่งชุมชน"
-            className="no-scrollbar sticky top-[84px] hidden max-h-[calc(100vh-100px)] w-[264px] shrink-0 flex-col gap-4 overflow-y-auto pb-2 xl:flex"
+            className="no-scrollbar sticky top-[86px] hidden max-h-[calc(100vh-102px)] w-[274px] shrink-0 flex-col gap-4 overflow-y-auto pb-2 xl:flex"
           >
             {/* Card 1: ข่าวสารชุมชน */}
-            <div className="kb-card rounded-2xl p-4">
+            <div className="kb-card rounded-3xl border border-slate-200/80 p-4 shadow-[0_6px_24px_rgba(15,23,42,0.04)]">
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
-                  <Newspaper className="h-4 w-4 text-slate-600" />
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#ecfdf5] text-[#0d9488]">
+                    <Newspaper className="h-3.5 w-3.5" />
+                  </span>
                   <h2 className="text-[14.5px] font-extrabold text-slate-900">
                     ข่าวสารชุมชน
                   </h2>
@@ -1556,7 +1617,7 @@ export function HomeScreen({
                 {authUser && (
                   <Link
                     href="/notifications"
-                    className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0d9488] hover:underline"
+                    className="inline-flex items-center gap-0.5 text-xs font-bold text-[#0d9488] hover:underline"
                   >
                     <span>ทั้งหมด</span>
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -1583,7 +1644,7 @@ export function HomeScreen({
                         <p className="mt-1.5 text-[13px] font-bold leading-snug text-slate-900">
                           {item.title}
                         </p>
-                        <p className="mt-1 line-clamp-1 text-[11px] font-medium text-slate-400">
+                        <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-500">
                           {item.content}
                         </p>
                       </div>
@@ -1603,7 +1664,7 @@ export function HomeScreen({
                       <p className="mt-1.5 text-[13px] font-bold leading-snug text-slate-900">
                         {item.title}
                       </p>
-                      <p className="mt-1 line-clamp-1 text-[11px] font-medium text-slate-400">
+                      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-500">
                         {item.content}
                       </p>
                     </Link>
@@ -1613,20 +1674,22 @@ export function HomeScreen({
             </div>
 
             {/* Card 2: รอบส่งวันนี้ */}
-            <div className="kb-card rounded-2xl p-4">
+            <div className="kb-card rounded-3xl border border-slate-200/80 p-4 shadow-[0_6px_24px_rgba(15,23,42,0.04)]">
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-1.5">
-                  <Truck className="h-4 w-4 text-[#f97316]" />
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-orange-50 text-[#f97316]">
+                    <Truck className="h-3.5 w-3.5" />
+                  </span>
                   <h2 className="text-[14.5px] font-extrabold text-slate-900">
                     รอบส่งวันนี้
                   </h2>
                 </div>
-                <span className="inline-flex rounded-full bg-orange-50 px-2.5 py-0.5 text-[10.5px] font-bold text-[#f97316]">
+                <span className="inline-flex rounded-full bg-orange-50 px-2.5 py-0.5 text-[10.5px] font-bold text-[#ea580c] ring-1 ring-orange-200/70">
                   รอบ 16:30 น.
                 </span>
               </div>
 
-              <div className="mt-3 space-y-2.5">
+              <div className="mt-3 space-y-2">
                 {deliveryGroups.length === 0 && (
                   <p className="rounded-xl border border-dashed border-slate-200 bg-[#faf9f6] px-3 py-4 text-center text-xs text-slate-500">
                     ยังไม่มีออเดอร์ในรอบจัดส่งวันนี้
@@ -1662,29 +1725,73 @@ export function HomeScreen({
                 จัดส่งโดยวินรถชุมชน • รวม {totalBatchOrders} ออเดอร์
               </p>
 
-              <Link
-                href="/admin"
-                className="mt-2.5 inline-flex min-h-[38px] w-full items-center justify-center rounded-xl bg-[#ecfdf5] text-xs font-bold text-[#0d9488] transition hover:bg-emerald-100"
+              <button
+                type="button"
+                onClick={() => {
+                  handleModePillClick("market");
+                }}
+                className="mt-2.5 inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-3 text-xs font-bold text-white shadow-[0_6px_16px_rgba(249,115,22,0.24)] transition hover:brightness-105"
               >
-                จัดการในระบบแอดมิน →
-              </Link>
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
-                <Link
-                  href="/partner/register"
-                  className="inline-flex min-h-[34px] items-center justify-center rounded-lg border border-orange-200 bg-orange-50 px-2 text-[11px] font-bold text-[#ea580c] transition hover:bg-orange-100"
-                >
-                  + สมัครช่าง/ร้าน
-                </Link>
-                <Link
-                  href="/partner/dashboard"
-                  className="inline-flex min-h-[34px] items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 transition hover:border-teal-300 hover:text-[#0d9488]"
-                >
-                  จัดการหน้าร้าน
-                </Link>
+                <ShoppingCart className="h-3.5 w-3.5" />
+                <span>สั่งของรอบเย็น 16:30</span>
+              </button>
+
+              <div className="mt-2 flex flex-col gap-1.5">
+                {!isRegisteredPartner && (
+                  <Link
+                    href="/partner/register"
+                    className="inline-flex min-h-[36px] items-center justify-center rounded-xl border border-orange-200 bg-orange-50 px-2 text-[11.5px] font-bold text-[#ea580c] transition hover:bg-orange-100"
+                  >
+                    + สมัครช่าง / เปิดร้านค้า
+                  </Link>
+                )}
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Link
+                    href="/partner/dashboard"
+                    className="inline-flex min-h-[34px] items-center justify-center rounded-xl border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 transition hover:border-teal-300 hover:text-[#0d9488]"
+                  >
+                    จัดการหน้าร้าน
+                  </Link>
+                  <Link
+                    href="/admin"
+                    className="inline-flex min-h-[34px] items-center justify-center rounded-xl bg-[#ecfdf5] px-2 text-[11px] font-bold text-[#0f766e] transition hover:bg-emerald-100"
+                  >
+                    ระบบแอดมิน
+                  </Link>
+                </div>
               </div>
             </div>
           </aside>
         </div>
+
+        {/* Community Footer */}
+        <footer className="mt-8 hidden items-center justify-between gap-4 border-t border-slate-200/70 pt-5 text-xs text-slate-500 md:flex">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ecfdf5] text-[#0d9488]">
+              <HornbillIcon className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="font-bold text-slate-700">
+                ใกล้บ้าน (KlaiBaan) • อ.แว้ง จ.นราธิวาส
+              </p>
+              <p className="text-[11px] text-slate-400">
+                ศูนย์รวมช่างฝีมือและตลาดของกินชุมชนในดินแดนนกเงือก
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 font-semibold text-slate-600">
+            <Link href="/partner/dashboard" className="hover:text-[#0d9488]">
+              จัดการร้านค้า
+            </Link>
+            <Link href="/notifications" className="hover:text-[#0d9488]">
+              ข่าวสารชุมชน
+            </Link>
+            <Link href="/admin" className="hover:text-[#0d9488]">
+              แอดมิน
+            </Link>
+          </div>
+        </footer>
       </div>
     </div>
   );
