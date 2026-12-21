@@ -8,6 +8,7 @@ import {
   ArrowRight,
   BadgeCheck,
   Banknote,
+  Camera,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -21,9 +22,9 @@ import {
   Link2,
   Loader2,
   Lock,
-  LogOut,
   MessageCircle,
   MessageSquare,
+  Package,
   Pencil,
   Phone,
   PhoneCall,
@@ -41,6 +42,8 @@ import { ShopPreviewModal } from "@/components/partner/ShopPreviewModal";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import { HornbillIcon } from "@/components/ui/HornbillIcon";
+import { LoadingOverlay } from "@/components/ui/LoadingOverlay";
+import { ShopCoverPlaceholder } from "@/components/ui/ShopCoverPlaceholder";
 import {
   formatThaiTimeLabel,
   getAreaById,
@@ -86,7 +89,6 @@ export function PartnerDashboardScreen({
   const router = useRouter();
   const {
     authUser,
-    signOut,
     state,
     reviews,
     questions,
@@ -97,6 +99,7 @@ export function PartnerDashboardScreen({
   } = useKlaiBaan();
 
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
 
   const [ownedListings, setOwnedListings] = useState<PartnerListingRecord[]>(
     initialOwnedListings
@@ -114,6 +117,7 @@ export function PartnerDashboardScreen({
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [replyDraft, setReplyDraft] = useState("");
   const [isUploadingGallery, setIsUploadingGallery] = useState(false);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [isShopLinkCopied, setIsShopLinkCopied] = useState(false);
 
   function handleCopyShopLink(listing: PartnerListingRecord) {
@@ -209,14 +213,6 @@ export function PartnerDashboardScreen({
       headerBadgeLabel = "ต้องแก้ไข";
       headerBadgeClass =
         "inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10.5px] font-bold text-rose-700";
-    }
-  }
-
-  async function handleSignOutClick() {
-    const ok = await signOut();
-    if (ok) {
-      router.push("/");
-      router.refresh();
     }
   }
 
@@ -321,6 +317,70 @@ export function PartnerDashboardScreen({
       void refreshFromSupabase();
     } finally {
       setIsUploadingGallery(false);
+    }
+  }
+
+  async function handleQuickCoverUpload(
+    event: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !activeListing) {
+      return;
+    }
+    if (!isValidImageFile(file)) {
+      showToast(
+        "รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 4 MB ต่อรูป",
+        "warning"
+      );
+      return;
+    }
+
+    setIsUploadingCover(true);
+    try {
+      const uploaded = await uploadPartnerImageFile(file, "cover");
+      if (!uploaded.ok || !uploaded.url) {
+        showToast(uploaded.message, "error");
+        return;
+      }
+      const saveResult = await updatePartnerListingAction({
+        listingId: activeListing.id,
+        name: activeListing.name,
+        mode: activeListing.mode,
+        categoryId: activeListing.categoryId,
+        subDistrictId: activeListing.areaId,
+        phone: activeListing.phone,
+        lineId: activeListing.lineId,
+        startingPrice: activeListing.startingPrice,
+        priceUnitLabel: activeListing.priceUnitLabel,
+        deliverySlot: activeListing.deliverySlot,
+        description: activeListing.description,
+        avatarUrl: activeListing.rawAvatarUrl,
+        coverUrl: uploaded.url,
+        galleryUrls: activeListing.galleryUrls,
+        resubmit: false,
+      });
+      if (!saveResult.ok) {
+        showToast(saveResult.message, "error");
+        return;
+      }
+      setOwnedListings((prev) => {
+        return prev.map((item) => {
+          if (item.id !== activeListing.id) {
+            return item;
+          }
+          return {
+            ...item,
+            rawCoverUrl: uploaded.url ?? null,
+            coverUrl: uploaded.url ?? "",
+          };
+        });
+      });
+      showToast("อัปโหลดรูปปกหน้าร้านเรียบร้อยแล้ว", "success");
+      void refreshFromSupabase();
+      router.refresh();
+    } finally {
+      setIsUploadingCover(false);
     }
   }
 
@@ -451,6 +511,15 @@ export function PartnerDashboardScreen({
         }}
         className="hidden"
       />
+      <input
+        ref={coverInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(event) => {
+          void handleQuickCoverUpload(event);
+        }}
+        className="hidden"
+      />
 
       {/* Mobile Header */}
       <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-teal-100/90 bg-white/95 px-4 py-3 shadow-xs backdrop-blur-md md:hidden">
@@ -485,16 +554,6 @@ export function PartnerDashboardScreen({
               iconClassName="h-4 w-4"
             />
           </Link>
-          <button
-            type="button"
-            onClick={() => {
-              void handleSignOutClick();
-            }}
-            aria-label="ออกจากระบบ"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-600"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-          </button>
         </div>
       </header>
 
@@ -807,16 +866,36 @@ export function PartnerDashboardScreen({
               <div className="space-y-4 lg:col-span-4">
                 <article className="overflow-hidden rounded-3xl border border-amber-200/70 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
                   <div className="relative h-[178px] w-full overflow-hidden bg-gradient-to-br from-amber-200 via-orange-100 to-teal-100">
-                    <img
-                      src={activeListing.coverUrl}
-                      alt={activeListing.name}
-                      className="h-full w-full object-cover object-center"
-                    />
+                    {activeListing.rawCoverUrl && (
+                      <img
+                        src={activeListing.rawCoverUrl}
+                        alt={activeListing.name}
+                        className="h-full w-full object-cover object-center"
+                      />
+                    )}
+                    {!activeListing.rawCoverUrl && (
+                      <ShopCoverPlaceholder
+                        isMarket={activeListing.mode === "market"}
+                        compact={true}
+                      />
+                    )}
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-slate-900/10 to-transparent" />
                     <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100/95 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 shadow-sm backdrop-blur-xs">
                       <Hourglass className="h-3 w-3 text-amber-600" />
                       <span>รอตรวจสอบ</span>
                     </span>
+                    <button
+                      type="button"
+                      disabled={isUploadingCover}
+                      onClick={() => {
+                        coverInputRef.current?.click();
+                      }}
+                      className="absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-full border border-white/40 bg-slate-950/60 px-3 text-[11px] font-bold text-white shadow-sm backdrop-blur-xs transition hover:bg-slate-950/80 disabled:opacity-60"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      {activeListing.rawCoverUrl && <span>เปลี่ยนรูปปก</span>}
+                      {!activeListing.rawCoverUrl && <span>อัปโหลดรูปปก</span>}
+                    </button>
                   </div>
 
                   <div className="relative px-5 pb-5 pt-11">
@@ -1112,6 +1191,13 @@ export function PartnerDashboardScreen({
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Link
+                    href="/partner/dashboard/orders"
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-4 text-xs font-extrabold text-white shadow-sm transition hover:brightness-105 sm:text-[13px]"
+                  >
+                    <Package className="h-4 w-4" />
+                    <span>ออเดอร์เข้า</span>
+                  </Link>
                   <button
                     type="button"
                     onClick={() => {
@@ -1140,16 +1226,36 @@ export function PartnerDashboardScreen({
               <div className="space-y-4 lg:col-span-4">
                 <article className="overflow-hidden rounded-3xl border border-emerald-200/70 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
                   <div className="relative h-[178px] w-full overflow-hidden bg-gradient-to-br from-emerald-200 via-teal-100 to-amber-100">
-                    <img
-                      src={activeListing.coverUrl}
-                      alt={activeListing.name}
-                      className="h-full w-full object-cover object-center"
-                    />
+                    {activeListing.rawCoverUrl && (
+                      <img
+                        src={activeListing.rawCoverUrl}
+                        alt={activeListing.name}
+                        className="h-full w-full object-cover object-center"
+                      />
+                    )}
+                    {!activeListing.rawCoverUrl && (
+                      <ShopCoverPlaceholder
+                        isMarket={activeListing.mode === "market"}
+                        compact={true}
+                      />
+                    )}
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-slate-900/10 to-transparent" />
                     <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/95 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 shadow-sm backdrop-blur-xs">
                       <Check className="h-3 w-3" strokeWidth={3} />
                       <span>อนุมัติแล้ว</span>
                     </span>
+                    <button
+                      type="button"
+                      disabled={isUploadingCover}
+                      onClick={() => {
+                        coverInputRef.current?.click();
+                      }}
+                      className="absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-full border border-white/40 bg-slate-950/60 px-3 text-[11px] font-bold text-white shadow-sm backdrop-blur-xs transition hover:bg-slate-950/80 disabled:opacity-60"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      {activeListing.rawCoverUrl && <span>เปลี่ยนรูปปก</span>}
+                      {!activeListing.rawCoverUrl && <span>อัปโหลดรูปปก</span>}
+                    </button>
                   </div>
 
                   <div className="relative px-5 pb-5 pt-11">
@@ -1554,16 +1660,36 @@ export function PartnerDashboardScreen({
               <div className="space-y-4 lg:col-span-4">
                 <article className="overflow-hidden rounded-3xl border border-rose-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
                   <div className="relative h-[178px] w-full overflow-hidden bg-slate-200">
-                    <img
-                      src={activeListing.coverUrl}
-                      alt={activeListing.name}
-                      className="h-full w-full object-cover object-center"
-                    />
+                    {activeListing.rawCoverUrl && (
+                      <img
+                        src={activeListing.rawCoverUrl}
+                        alt={activeListing.name}
+                        className="h-full w-full object-cover object-center"
+                      />
+                    )}
+                    {!activeListing.rawCoverUrl && (
+                      <ShopCoverPlaceholder
+                        isMarket={activeListing.mode === "market"}
+                        compact={true}
+                      />
+                    )}
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-slate-900/10 to-transparent" />
                     <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50/95 px-2.5 py-1 text-[11px] font-extrabold text-rose-700 shadow-sm">
                       <AlertCircle className="h-3 w-3" />
                       <span>ต้องแก้ไข</span>
                     </span>
+                    <button
+                      type="button"
+                      disabled={isUploadingCover}
+                      onClick={() => {
+                        coverInputRef.current?.click();
+                      }}
+                      className="absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-full border border-white/40 bg-slate-950/60 px-3 text-[11px] font-bold text-white shadow-sm backdrop-blur-xs transition hover:bg-slate-950/80 disabled:opacity-60"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      {activeListing.rawCoverUrl && <span>เปลี่ยนรูปปก</span>}
+                      {!activeListing.rawCoverUrl && <span>อัปโหลดรูปปก</span>}
+                    </button>
                   </div>
 
                   <div className="relative px-5 pb-5 pt-11">
@@ -1738,6 +1864,12 @@ export function PartnerDashboardScreen({
         © 2026 ใกล้บ้าน (KlaiBaan) — ระบบจัดการพาร์ทเนอร์ • อ.แว้ง จ.นราธิวาส •
         ดินแดนนกเงือก
       </footer>
+
+      <LoadingOverlay
+        isOpen={isUploadingCover}
+        message="กำลังอัปโหลดรูปปกหน้าร้าน..."
+        subMessage="ระบบกำลังบันทึกภาพปกใหม่ กรุณารอสักครู่"
+      />
     </div>
   );
 }

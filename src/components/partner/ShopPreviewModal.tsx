@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+import { ShopCoverPlaceholder } from "@/components/ui/ShopCoverPlaceholder";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import type { ListingMode } from "@/types/klaibaan";
 
@@ -93,21 +94,16 @@ export function ShopPreviewModal({
     return null;
   }
 
-  let fallbackPhoto = "/images/service-electrician.jpg";
   let callPrefix = "โทรหาช่าง";
   let statusBadgeText = "ว่าง • พร้อมรับงาน";
   let emptyNameText = "ชื่อช่างของคุณ";
   if (mode === "market") {
-    fallbackPhoto = "/images/market-food.jpg";
     callPrefix = "โทรหาร้าน";
     statusBadgeText = `เปิดรับออเดอร์ • ${deliverySlot}`;
     emptyNameText = "ชื่อร้านค้าของคุณ";
   }
 
-  let resolvedCoverPhoto = fallbackPhoto;
-  if (photos.length > 0) {
-    resolvedCoverPhoto = photos[0];
-  }
+  let resolvedCoverPhoto: string | null = null;
   if (coverPhoto && coverPhoto.trim().length > 0) {
     resolvedCoverPhoto = coverPhoto.trim();
   }
@@ -226,11 +222,19 @@ export function ShopPreviewModal({
           <article className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
             {/* Cover Photo + Overlay Profile Info */}
             <div className="relative h-[220px] w-full overflow-hidden bg-slate-200 sm:h-[250px]">
-              <img
-                src={resolvedCoverPhoto}
-                alt={displayShopName}
-                className="h-full w-full object-cover object-center"
-              />
+              {resolvedCoverPhoto && (
+                <img
+                  src={resolvedCoverPhoto}
+                  alt={displayShopName}
+                  className="h-full w-full object-cover object-center"
+                />
+              )}
+              {!resolvedCoverPhoto && (
+                <ShopCoverPlaceholder
+                  isMarket={mode === "market"}
+                  compact={true}
+                />
+              )}
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/35 to-slate-900/10" />
 
               {/* Top-left Avatar */}

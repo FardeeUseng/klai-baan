@@ -1,4 +1,4 @@
-export type UserRole = "admin" | "partner";
+export type UserRole = "user" | "partner" | "admin";
 
 export interface AuthUserInfo {
   id: string;
@@ -7,6 +7,7 @@ export interface AuthUserInfo {
   displayName?: string | null;
   nickname?: string | null;
   phone?: string | null;
+  tambon?: string | null;
   lineId?: string | null;
   avatarUrl?: string | null;
 }
@@ -33,11 +34,22 @@ export function sanitizeNextPath(
   return trimmed;
 }
 
+export function getSafeNextUrl(rawNext: string | null | undefined): string {
+  const sanitized = sanitizeNextPath(rawNext);
+  if (sanitized) {
+    return sanitized;
+  }
+  return "/";
+}
+
 export function normalizeUserRole(rawRole: string | null | undefined): UserRole {
   if (rawRole === "admin") {
     return "admin";
   }
-  return "partner";
+  if (rawRole === "partner") {
+    return "partner";
+  }
+  return "user";
 }
 
 export function mapSupabaseAuthErrorToThai(rawMessage: string): string {
@@ -70,6 +82,16 @@ export function mapSupabaseAuthErrorToThai(rawMessage: string): string {
     return "รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง";
   }
   if (
+    lower.includes("profiles_role_check") ||
+    lower.includes("violates check constraint") ||
+    lower.includes("database error saving new user")
+  ) {
+    return "ระบบฐานข้อมูลยังไม่อนุญาตสิทธิ์สมาชิกใหม่ (profiles_role_check) กรุณาอัปเดต SQL constraint ใน Supabase";
+  }
+  if (lower.includes("signups not allowed")) {
+    return "ระบบปิดการสมัครสมาชิกชั่วคราว กรุณาติดต่อผู้ดูแลระบบ";
+  }
+  if (
     lower.includes("too many requests") ||
     lower.includes("rate limit")
   ) {
@@ -82,5 +104,8 @@ export function getRoleDisplayLabel(role: UserRole): string {
   if (role === "admin") {
     return "แอดมิน";
   }
-  return "พาร์ทเนอร์";
+  if (role === "partner") {
+    return "พาร์ทเนอร์";
+  }
+  return "สมาชิก";
 }

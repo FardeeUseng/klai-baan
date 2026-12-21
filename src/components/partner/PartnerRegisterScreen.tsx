@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -25,6 +25,7 @@ import { CATEGORIES } from "@/data/mockData";
 import { ShopPreviewModal } from "@/components/partner/ShopPreviewModal";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+import { LoadingOverlay } from "@/components/ui/LoadingOverlay";
 import { validateThaiPhone } from "@/lib/format";
 import {
   normalizeShopUsername,
@@ -38,7 +39,8 @@ const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
 export function PartnerRegisterScreen() {
   const router = useRouter();
-  const { areas, submitPartnerApplication, showToast } = useKlaiBaan();
+  const { authUser, setAuthUser, areas, submitPartnerApplication, showToast } =
+    useKlaiBaan();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
@@ -67,19 +69,8 @@ export function PartnerRegisterScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
   const [submittedName, setSubmittedName] = useState("");
-
-  useEffect(() => {
-    if (!isSubmitted) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      router.push("/partner/dashboard");
-    }, 1800);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [isSubmitted, router]);
 
   const filteredCategories = useMemo(() => {
     return CATEGORIES.filter((category) => {
@@ -466,6 +457,15 @@ export function PartnerRegisterScreen() {
       setIsPreviewOpen(false);
       setSubmittedName(cleanName);
       setIsSubmitted(true);
+      setIsRedirecting(true);
+      if (authUser && authUser.role === "user") {
+        setAuthUser({
+          ...authUser,
+          role: "partner",
+        });
+      }
+      router.replace("/partner/dashboard");
+      router.refresh();
     } catch {
       setIsPreviewOpen(false);
       setSubmitError("เกิดข้อผิดพลาดในการส่งใบสมัคร กรุณาลองใหม่อีกครั้ง");
@@ -591,6 +591,11 @@ export function PartnerRegisterScreen() {
       "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#f97316] text-white ring-4 ring-orange-100";
     stepThreeLabelClass = "text-[13.5px] font-extrabold text-[#ea580c]";
     stepThreeText = "3. รอแอดมินอนุมัติ (กำลังตรวจสอบ)";
+  }
+
+  let partnerLoadingMessage = "กำลังส่งข้อมูลลงทะเบียนร้านค้า...";
+  if (isRedirecting) {
+    partnerLoadingMessage = "สมัครสำเร็จ กำลังเปิดแดชบอร์ดร้านค้า...";
   }
 
   return (
@@ -1450,6 +1455,12 @@ export function PartnerRegisterScreen() {
       <footer className="hidden border-t border-orange-100/70 bg-white/70 py-4 text-center text-[11.5px] text-slate-500 lg:block">
         © 2026 ใกล้บ้าน (KlaiBaan) — รวมช่างชุมชนและตลาดของกิน • อ.แว้ง จ.นราธิวาส
       </footer>
+
+      <LoadingOverlay
+        isOpen={isSubmitting || isRedirecting}
+        message={partnerLoadingMessage}
+        subMessage="ระบบกำลังอัปโหลดรูปภาพและบันทึกข้อมูล กรุณารอสักครู่"
+      />
     </div>
   );
 }

@@ -5,12 +5,27 @@ import type { PartnerListingRecord } from "@/types/klaibaan";
 
 export const dynamic = "force-dynamic";
 
-export default async function ProfilePage() {
+interface ProfilePageProps {
+  searchParams: Promise<{ tab?: string }>;
+}
+
+export default async function ProfilePage({ searchParams }: ProfilePageProps) {
+  const resolvedParams = await searchParams;
   const user = await getCurrentAuthUser();
   let initialOwnedListings: PartnerListingRecord[] = [];
   if (user) {
     initialOwnedListings = await getPartnerListingsForUser(user);
   }
 
-  return <ProfileView initialOwnedListings={initialOwnedListings} />;
+  let initialTab: string | null = null;
+  if (typeof resolvedParams.tab === "string") {
+    initialTab = resolvedParams.tab;
+  }
+
+  return (
+    <ProfileView
+      initialOwnedListings={initialOwnedListings}
+      initialTab={initialTab}
+    />
+  );
 }

@@ -12,7 +12,6 @@ import {
   LayoutGrid,
   List,
   LogIn,
-  LogOut,
   Newspaper,
   Search,
   Settings,
@@ -130,7 +129,6 @@ export function HomeScreen({
     isHydrated,
     dataSource,
     authUser,
-    signOut,
     areas,
     communityNews,
     state,
@@ -661,6 +659,12 @@ export function HomeScreen({
     })();
 
   let isRegisteredPartner = false;
+  let isAdminUser = false;
+  let isPartnerMode = false;
+  let mobileAvatarRingClass = "h-8 w-8 border-2 border-teal-400 shadow-sm";
+  let mobileRoleChipLabel = "";
+  let mobileRoleChipClass = "";
+
   if (authUser) {
     const hasApprovedListing = listings.some((item) => {
       return item.ownerId === authUser.id;
@@ -669,6 +673,21 @@ export function HomeScreen({
       return item.ownerId === authUser.id;
     });
     isRegisteredPartner = hasApprovedListing || hasPendingListing;
+    isAdminUser = authUser.role === "admin";
+    isPartnerMode =
+      !isAdminUser && (authUser.role === "partner" || isRegisteredPartner);
+
+    if (isAdminUser) {
+      mobileAvatarRingClass = "h-8 w-8 border-2 border-slate-900 shadow-sm";
+      mobileRoleChipLabel = "แอดมิน";
+      mobileRoleChipClass =
+        "rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white";
+    } else if (isPartnerMode) {
+      mobileAvatarRingClass = "h-8 w-8 border-2 border-[#f97316] shadow-sm";
+      mobileRoleChipLabel = "ร้านค้า";
+      mobileRoleChipClass =
+        "rounded-full bg-[#f97316] px-2 py-0.5 text-[10px] font-extrabold text-white";
+    }
   }
 
   let sectionHeadingText = "บริการและตลาดชุมชนแนะนำในพื้นที่";
@@ -816,21 +835,11 @@ export function HomeScreen({
             )}
             {authUser && (
               <>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const ok = await signOut();
-                    if (ok) {
-                      router.push("/");
-                      router.refresh();
-                    }
-                  }}
-                  aria-label="ออกจากระบบ"
-                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-teal-200 bg-white px-2.5 text-[11px] font-bold text-[#0f766e] shadow-sm transition hover:bg-rose-50 hover:text-rose-600"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span>ออก</span>
-                </button>
+                {mobileRoleChipLabel.length > 0 && (
+                  <span className={mobileRoleChipClass}>
+                    {mobileRoleChipLabel}
+                  </span>
+                )}
                 <Link
                   href="/profile"
                   className="shrink-0 rounded-full"
@@ -839,7 +848,7 @@ export function HomeScreen({
                   <DefaultAvatar
                     src={authUser.avatarUrl}
                     alt="โปรไฟล์ผู้ใช้งาน"
-                    className="h-8 w-8 border-2 border-white shadow-sm"
+                    className={mobileAvatarRingClass}
                     iconClassName="h-4 w-4"
                   />
                 </Link>
@@ -1354,8 +1363,11 @@ export function HomeScreen({
               })}
             </div>
 
-            {/* Category Quick Grid (Synced with active mode) */}
-            <section aria-label="หมวดหมู่บริการและตลาด">
+            {/* Category Quick Grid (Mobile & Tablet only — Desktop uses left sidebar to avoid duplicate category filters) */}
+            <section
+              aria-label="หมวดหมู่บริการและตลาด"
+              className="lg:hidden"
+            >
               <div className={categoryGridClass}>
                 {visibleCategories.map((category) => {
                   const isSelected = selectedCategories.includes(category.id);
@@ -1737,7 +1749,16 @@ export function HomeScreen({
               </button>
 
               <div className="mt-2 flex flex-col gap-1.5">
-                {!isRegisteredPartner && (
+                {authUser && !isPartnerMode && !isAdminUser && (
+                  <Link
+                    href="/profile?tab=orders"
+                    className="inline-flex min-h-[36px] items-center justify-center rounded-xl border border-teal-200 bg-[#ecfdf5] px-2 text-[11.5px] font-bold text-[#0f766e] transition hover:bg-emerald-100"
+                  >
+                    คำสั่งซื้อของฉัน
+                  </Link>
+                )}
+
+                {!isRegisteredPartner && !isPartnerMode && !isAdminUser && (
                   <Link
                     href="/partner/register"
                     className="inline-flex min-h-[36px] items-center justify-center rounded-xl border border-orange-200 bg-orange-50 px-2 text-[11.5px] font-bold text-[#ea580c] transition hover:bg-orange-100"
@@ -1745,20 +1766,40 @@ export function HomeScreen({
                     + สมัครช่าง / เปิดร้านค้า
                   </Link>
                 )}
-                <div className="grid grid-cols-2 gap-1.5">
-                  <Link
-                    href="/partner/dashboard"
-                    className="inline-flex min-h-[34px] items-center justify-center rounded-xl border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 transition hover:border-teal-300 hover:text-[#0d9488]"
-                  >
-                    จัดการหน้าร้าน
-                  </Link>
-                  <Link
-                    href="/admin"
-                    className="inline-flex min-h-[34px] items-center justify-center rounded-xl bg-[#ecfdf5] px-2 text-[11px] font-bold text-[#0f766e] transition hover:bg-emerald-100"
-                  >
-                    ระบบแอดมิน
-                  </Link>
-                </div>
+
+                {isPartnerMode && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Link
+                      href="/partner/dashboard"
+                      className="inline-flex min-h-[36px] items-center justify-center rounded-xl bg-orange-50 px-2 text-[11px] font-extrabold text-[#c2410c] ring-1 ring-orange-200 transition hover:bg-orange-100"
+                    >
+                      จัดการหน้าร้าน
+                    </Link>
+                    <Link
+                      href="/partner/dashboard/orders"
+                      className="inline-flex min-h-[36px] items-center justify-center rounded-xl border border-orange-200 bg-white px-2 text-[11px] font-bold text-[#ea580c] transition hover:bg-orange-50"
+                    >
+                      ออเดอร์เข้า
+                    </Link>
+                  </div>
+                )}
+
+                {isAdminUser && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Link
+                      href="/partner/dashboard"
+                      className="inline-flex min-h-[34px] items-center justify-center rounded-xl border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 transition hover:border-teal-300 hover:text-[#0d9488]"
+                    >
+                      จัดการหน้าร้าน
+                    </Link>
+                    <Link
+                      href="/admin"
+                      className="inline-flex min-h-[34px] items-center justify-center rounded-xl bg-slate-900 px-2 text-[11px] font-bold text-white transition hover:bg-slate-800"
+                    >
+                      ระบบแอดมิน
+                    </Link>
+                  </div>
+                )}
               </div>
             </div>
           </aside>

@@ -13,6 +13,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isDedicatedShell =
     pathname.startsWith("/admin") ||
     pathname === "/login" ||
+    pathname === "/register" ||
     isCheckoutRoute;
 
   if (isDedicatedShell) {

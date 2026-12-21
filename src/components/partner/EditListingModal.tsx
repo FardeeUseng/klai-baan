@@ -314,7 +314,7 @@ export function EditListingModal({
         rawAvatarUrl: avatarUrl,
         rawCoverUrl: coverUrl,
         avatarUrl: avatarUrl ?? listing.avatarUrl,
-        coverUrl: coverUrl ?? listing.coverUrl,
+        coverUrl: coverUrl ?? "",
         galleryUrls,
         approvalStatus: nextStatus,
         rejectionReason: nextRejectionReason,

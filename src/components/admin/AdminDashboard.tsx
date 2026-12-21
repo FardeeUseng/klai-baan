@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -12,7 +11,6 @@ import {
   Eye,
   EyeOff,
   LayoutDashboard,
-  LogOut,
   Megaphone,
   MessageSquareWarning,
   Package,
@@ -28,6 +26,7 @@ import {
 } from "lucide-react";
 import { BASE_ONLINE_PROVIDERS_OFFSET } from "@/data/mockData";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import { Sparkline } from "@/components/ui/Sparkline";
 import { getRoleDisplayLabel } from "@/lib/auth";
@@ -59,11 +58,9 @@ const ALERT_PRESETS = [
 ];
 
 export function AdminDashboard() {
-  const router = useRouter();
   const {
     dataSource,
     authUser,
-    signOut,
     state,
     listings,
     reviews,
@@ -97,6 +94,10 @@ export function AdminDashboard() {
   const [moderationTab, setModerationTab] = useState<"reviews" | "qa">(
     "reviews"
   );
+  const [pendingDelete, setPendingDelete] = useState<{
+    kind: "review" | "question";
+    id: string;
+  } | null>(null);
 
   useBodyScrollLock(Boolean(inspectPartner || activeBatchModal));
 
@@ -389,23 +390,6 @@ export function AdminDashboard() {
               </p>
             </div>
           </div>
-
-          {authUser && (
-            <button
-              type="button"
-              onClick={async () => {
-                const ok = await signOut();
-                if (ok) {
-                  router.push("/login");
-                  router.refresh();
-                }
-              }}
-              className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-rose-500/20 px-3 text-xs font-bold text-rose-100 ring-1 ring-rose-300/30 transition hover:bg-rose-500/35"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>ออกจากระบบ</span>
-            </button>
-          )}
 
           <Link
             href="/"
@@ -788,9 +772,18 @@ export function AdminDashboard() {
             {/* Batch Delivery Summary */}
             {showDelivery && (
               <section className="kb-card rounded-2xl p-4 md:p-5">
-                <h2 className="mb-3 text-[14.5px] font-extrabold text-slate-900">
-                  สรุปรอบจัดส่งตลาดชุมชน (Batch Delivery)
-                </h2>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-[14.5px] font-extrabold text-slate-900">
+                    สรุปรอบจัดส่งตลาดชุมชน (Batch Delivery)
+                  </h2>
+                  <Link
+                    href="/partner/dashboard/orders"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-3 text-xs font-bold text-white shadow-xs transition hover:brightness-105"
+                  >
+                    <Package className="h-3.5 w-3.5" />
+                    <span>จัดการออเดอร์ทั้งหมดแบบเรียลไทม์ →</span>
+                  </Link>
+                </div>
 
                 <div className="space-y-2.5">
                   {deliveryGroups.length === 0 && (
@@ -1012,7 +1005,10 @@ export function AdminDashboard() {
                             <button
                               type="button"
                               onClick={() => {
-                                deleteReview(review.id);
+                                setPendingDelete({
+                                  kind: "review",
+                                  id: review.id,
+                                });
                               }}
                               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100"
                               aria-label="ลบรีวิว"
@@ -1069,7 +1065,10 @@ export function AdminDashboard() {
                             <button
                               type="button"
                               onClick={() => {
-                                deleteQuestion(question.id);
+                                setPendingDelete({
+                                  kind: "question",
+                                  id: question.id,
+                                });
                               }}
                               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100"
                               aria-label="ลบคำถาม"
@@ -1320,6 +1319,29 @@ export function AdminDashboard() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={pendingDelete !== null}
+        title="ยืนยันการลบรายการ"
+        description="เมื่อลบแล้วจะไม่สามารถกู้คืนข้อมูลนี้ได้ คุณต้องการลบรายการนี้ใช่หรือไม่?"
+        confirmLabel="ยืนยันลบ"
+        cancelLabel="ยกเลิก"
+        variant="danger"
+        onCancel={() => {
+          setPendingDelete(null);
+        }}
+        onConfirm={() => {
+          if (!pendingDelete) {
+            return;
+          }
+          if (pendingDelete.kind === "review") {
+            deleteReview(pendingDelete.id);
+          } else {
+            deleteQuestion(pendingDelete.id);
+          }
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }

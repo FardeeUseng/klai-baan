@@ -15,6 +15,7 @@ import {
   Loader2,
   Lock,
   Mail,
+  Phone,
   ShieldCheck,
   TrendingUp,
   User,
@@ -23,41 +24,93 @@ import {
 } from "lucide-react";
 import { signInAction, signUpAction } from "@/app/actions/klaibaan";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
+import { LoadingOverlay } from "@/components/ui/LoadingOverlay";
 import { sanitizeNextPath } from "@/lib/auth";
+import {
+  getFirstZodErrorMessage,
+  loginSchema,
+  registerSchema,
+} from "@/lib/validations/auth";
 
-type AuthTabMode = "signin" | "signup";
+export type AuthScreenMode = "login" | "register";
 
-export function LoginScreen() {
+interface LoginScreenProps {
+  initialMode?: AuthScreenMode;
+}
+
+type FieldErrorMap = Partial<
+  Record<
+    "full_name" | "phone" | "email" | "password" | "confirm_password",
+    string
+  >
+>;
+
+function extractFieldErrors(
+  issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }>
+): FieldErrorMap {
+  const errors: FieldErrorMap = {};
+  for (const issue of issues) {
+    const firstKey = issue.path[0];
+    if (
+      firstKey === "full_name" ||
+      firstKey === "phone" ||
+      firstKey === "email" ||
+      firstKey === "password" ||
+      firstKey === "confirm_password"
+    ) {
+      if (!errors[firstKey]) {
+        errors[firstKey] = issue.message;
+      }
+    }
+  }
+  return errors;
+}
+
+function buildAuthRouteWithNext(
+  basePath: "/login" | "/register",
+  nextParam: string | null
+): string {
+  if (nextParam) {
+    return `${basePath}?next=${encodeURIComponent(nextParam)}`;
+  }
+  return basePath;
+}
+
+export function LoginScreen({ initialMode = "login" }: LoginScreenProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setAuthUser, showToast } = useKlaiBaan();
 
+  const mode: AuthScreenMode = initialMode;
+  const isRegister = mode === "register";
   const nextParam = sanitizeNextPath(searchParams.get("next"));
-  const initialTabParam = searchParams.get("tab");
-  let initialTab: AuthTabMode = "signin";
-  if (initialTabParam === "signup") {
-    initialTab = "signup";
-  }
+  const loginHref = buildAuthRouteWithNext("/login", nextParam);
+  const registerHref = buildAuthRouteWithNext("/register", nextParam);
 
-  const [tab, setTab] = useState<AuthTabMode>(initialTab);
-  const [displayName, setDisplayName] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(true);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({});
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [infoMessage, setInfoMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleTabChange(nextTab: AuthTabMode) {
-    setTab(nextTab);
-    setErrorMessage("");
-    setSuccessMessage("");
-    setInfoMessage("");
+  function clearFieldError(key: keyof FieldErrorMap) {
+    if (fieldErrors[key]) {
+      setFieldErrors((prev) => {
+        const nextErrors = { ...prev };
+        delete nextErrors[key];
+        return nextErrors;
+      });
+    }
+    if (errorMessage.length > 0) {
+      setErrorMessage("");
+    }
   }
 
   function handleForgotPasswordClick() {
@@ -68,49 +121,29 @@ export function LoginScreen() {
     showToast("กรุณาติดต่อแอดมินชุมชนเพื่อรีเซ็ตรหัสผ่าน");
   }
 
-  function handleTermsLinkClick() {
-    setInfoMessage(
-      "ข้อตกลงเบื้องต้น: ให้ข้อมูลจริงที่ติดต่อได้ ไม่ลงโฆษณาหลอกลวง และเคารพมาตรฐานชุมชนใกล้บ้าน อ.แว้ง"
-    );
-  }
-
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage("");
     setSuccessMessage("");
     setInfoMessage("");
+    setFieldErrors({});
 
-    const cleanEmail = email.trim();
-    if (cleanEmail.length === 0 || !cleanEmail.includes("@")) {
-      setErrorMessage("กรุณากรอกอีเมลให้ถูกต้อง");
-      return;
-    }
-    if (password.length < 6) {
-      setErrorMessage("รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร");
-      return;
-    }
-
-    if (tab === "signup") {
-      if (displayName.trim().length === 0) {
-        setErrorMessage("กรุณากรอกชื่อ-นามสกุล หรือชื่อที่ใช้ในระบบ");
+    if (!isRegister) {
+      const parsedLogin = loginSchema.safeParse({
+        email,
+        password,
+      });
+      if (!parsedLogin.success) {
+        setFieldErrors(extractFieldErrors(parsedLogin.error.issues));
+        setErrorMessage(getFirstZodErrorMessage(parsedLogin.error));
         return;
       }
-      if (password !== confirmPassword) {
-        setErrorMessage("รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน");
-        return;
-      }
-      if (!acceptedTerms) {
-        setErrorMessage("กรุณายอมรับข้อตกลงและเงื่อนไขการใช้งานก่อนสมัครบัญชี");
-        return;
-      }
-    }
 
-    setIsSubmitting(true);
-    try {
-      if (tab === "signin") {
+      setIsSubmitting(true);
+      try {
         const result = await signInAction({
-          email: cleanEmail,
-          password,
+          email: parsedLogin.data.email,
+          password: parsedLogin.data.password,
           nextPath: nextParam,
         });
         if (!result.ok || !result.data) {
@@ -118,16 +151,38 @@ export function LoginScreen() {
           return;
         }
         setAuthUser(result.data.user);
-        showToast("เข้าสู่ระบบเรียบร้อยแล้ว");
+        showToast("เข้าสู่ระบบเรียบร้อยแล้ว", "success");
         router.push(result.data.redirectTo);
         router.refresh();
-        return;
+      } catch {
+        setErrorMessage("เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง");
+      } finally {
+        setIsSubmitting(false);
       }
+      return;
+    }
 
+    const parsedRegister = registerSchema.safeParse({
+      full_name: fullName,
+      phone,
+      email,
+      password,
+      confirm_password: confirmPassword,
+    });
+    if (!parsedRegister.success) {
+      setFieldErrors(extractFieldErrors(parsedRegister.error.issues));
+      setErrorMessage(getFirstZodErrorMessage(parsedRegister.error));
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
       const result = await signUpAction({
-        displayName: displayName.trim(),
-        email: cleanEmail,
-        password,
+        fullName: parsedRegister.data.full_name,
+        phone: parsedRegister.data.phone,
+        email: parsedRegister.data.email,
+        password: parsedRegister.data.password,
+        confirmPassword: parsedRegister.data.confirm_password,
         nextPath: nextParam,
       });
       if (!result.ok || !result.data) {
@@ -142,7 +197,7 @@ export function LoginScreen() {
       }
       if (result.data.user && result.data.redirectTo) {
         setAuthUser(result.data.user);
-        showToast("สมัครบัญชีพาร์ทเนอร์เรียบร้อยแล้ว");
+        showToast("สมัครสมาชิกเรียบร้อยแล้ว", "success");
         router.push(result.data.redirectTo);
         router.refresh();
       }
@@ -153,54 +208,33 @@ export function LoginScreen() {
     }
   }
 
-  const cleanEmailForCheck = email.trim();
-  const isEmailShapeValid =
-    cleanEmailForCheck.length > 0 && cleanEmailForCheck.includes("@");
-  const isPasswordShapeValid = password.length >= 6;
-
-  let isFormComplete = false;
-  if (tab === "signin") {
-    isFormComplete = isEmailShapeValid && isPasswordShapeValid;
-  } else {
-    isFormComplete =
-      displayName.trim().length > 0 &&
-      isEmailShapeValid &&
-      isPasswordShapeValid &&
-      confirmPassword.length >= 6 &&
-      confirmPassword === password &&
-      acceptedTerms;
-  }
-  const isSubmitDisabled = isSubmitting || !isFormComplete;
-
   let submitButtonClass =
     "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f97316] px-4 text-[14.5px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98]";
-  if (!isFormComplete && !isSubmitting) {
-    submitButtonClass =
-      "inline-flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-200 px-4 text-[14.5px] font-extrabold text-slate-400 transition";
-  }
   if (isSubmitting) {
     submitButtonClass =
       "inline-flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-[#f97316] px-4 text-[14.5px] font-extrabold text-white opacity-75 shadow-sm transition";
   }
 
-  let welcomePrefix = "ยินดีต้อนรับสู่ระบบพาร์ทเนอร์ ";
+  let welcomePrefix = "ยินดีต้อนรับสู่ ";
   let welcomeSubtitle =
-    "จัดการคิวงาน อัปเดตสถานะว่าง และติดตามคำสั่งซื้อจากลูกค้าใน อ.แว้ง จ.นราธิวาส ได้ในที่เดียว";
-  if (tab === "signup") {
-    welcomePrefix = "ร่วมเป็นส่วนหนึ่งกับ ";
-    welcomeSubtitle =
-      "สร้างบัญชีพาร์ทเนอร์วันนี้ เพื่อลงทะเบียนช่างฝีมือและร้านค้าในพื้นที่ตำบลของคุณ รับงานง่าย มีรายได้เพิ่มขึ้น";
-  }
-
-  let cardHeading = "เข้าสู่ระบบพาร์ทเนอร์";
+    "เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน เพื่อจองคิวช่าง สั่งซื้อสินค้า และติดตามสถานะคำสั่งซื้อใน อ.แว้ง จ.นราธิวาส ได้แบบเรียลไทม์";
+  let cardHeading = "เข้าสู่ระบบ";
   let cardSubtitle =
-    "เข้าสู่ระบบเพื่อจัดการร้านค้า รับงาน และตรวจสอบคำสั่งซื้อ";
-  let submitButtonLabel = "เข้าสู่ระบบพาร์ทเนอร์";
-  if (tab === "signup") {
-    cardHeading = "สมัครบัญชีพาร์ทเนอร์";
+    "ใช้อีเมลและรหัสผ่านของคุณเพื่อเข้าสู่ระบบใกล้บ้าน";
+  let submitButtonLabel = "เข้าสู่ระบบ";
+  let passwordAutoComplete = "current-password";
+  let passwordPlaceholder = "กรอกรหัสผ่านของคุณ";
+
+  if (isRegister) {
+    welcomePrefix = "ร่วมเป็นสมาชิก ";
+    welcomeSubtitle =
+      "สมัครสมาชิกฟรีวันนี้ เพื่อจองคิวบริการ สั่งอาหารและสินค้าชุมชน ติดตามออเดอร์แบบเรียลไทม์ หรือลงทะเบียนเปิดร้านพาร์ทเนอร์";
+    cardHeading = "สมัครสมาชิกใหม่";
     cardSubtitle =
-      "สร้างบัญชีผู้ใช้งานเพื่อลงทะเบียนข้อมูลร้านค้าและบริการของคุณ";
-    submitButtonLabel = "สมัครบัญชีพาร์ทเนอร์";
+      "กรอกข้อมูลด้านล่างเพื่อสร้างบัญชีผู้ใช้งานใกล้บ้าน";
+    submitButtonLabel = "สมัครสมาชิกใหม่";
+    passwordAutoComplete = "new-password";
+    passwordPlaceholder = "อย่างน้อย 6 ตัวอักษร";
   }
 
   let passwordInputType = "password";
@@ -211,19 +245,16 @@ export function LoginScreen() {
   if (showConfirmPassword) {
     confirmPasswordInputType = "text";
   }
-
-  let passwordAutoComplete = "current-password";
-  let passwordPlaceholder = "กรอกรหัสผ่านของคุณ";
-  if (tab === "signup") {
-    passwordAutoComplete = "new-password";
-    passwordPlaceholder = "อย่างน้อย 6 ตัวอักษร";
+  let loadingMessage = "กำลังเข้าสู่ระบบ...";
+  if (isRegister) {
+    loadingMessage = "กำลังสมัครสมาชิกใหม่...";
   }
 
   let desktopSignInTabClass =
     "inline-flex h-[52px] flex-1 items-center justify-center border-b-2 border-transparent text-[14px] font-semibold text-slate-500 transition hover:text-slate-800";
   let desktopSignUpTabClass =
     "inline-flex h-[52px] flex-1 items-center justify-center border-b-2 border-transparent text-[14px] font-semibold text-slate-500 transition hover:text-slate-800";
-  if (tab === "signin") {
+  if (!isRegister) {
     desktopSignInTabClass =
       "inline-flex h-[52px] flex-1 items-center justify-center border-b-2 border-[#f97316] bg-orange-50/30 text-[14px] font-extrabold text-[#f97316] transition";
   } else {
@@ -235,7 +266,7 @@ export function LoginScreen() {
     "inline-flex h-10 flex-1 items-center justify-center rounded-xl text-[13.5px] font-semibold text-slate-600 transition hover:text-slate-900";
   let mobileSignUpPillClass =
     "inline-flex h-10 flex-1 items-center justify-center rounded-xl text-[13.5px] font-semibold text-slate-600 transition hover:text-slate-900";
-  if (tab === "signin") {
+  if (!isRegister) {
     mobileSignInPillClass =
       "inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-[#f97316] text-[13.5px] font-bold text-white shadow-sm transition";
   } else {
@@ -244,18 +275,25 @@ export function LoginScreen() {
   }
 
   let nextNoticeText = "";
-  if (nextParam === "/admin") {
-    nextNoticeText = "กรุณาเข้าสู่ระบบด้วยบัญชีแอดมินเพื่อเข้าหน้าจัดการระบบ";
-  } else if (nextParam === "/partner/register") {
-    nextNoticeText =
-      "กรุณาเข้าสู่ระบบหรือสมัครบัญชีพาร์ทเนอร์ เพื่อไปกรอกข้อมูลร้านค้าและบริการ";
-  } else if (nextParam === "/partner/dashboard") {
-    nextNoticeText =
-      "กรุณาเข้าสู่ระบบเพื่อจัดการสถานะรับงานและข้อมูลร้านค้าของคุณ";
-  } else if (nextParam === "/profile") {
-    nextNoticeText = "กรุณาเข้าสู่ระบบเพื่อดูและจัดการโปรไฟล์ของคุณ";
-  } else if (nextParam === "/notifications") {
-    nextNoticeText = "กรุณาเข้าสู่ระบบเพื่อดูการแจ้งเตือนของคุณ";
+  if (nextParam) {
+    if (nextParam === "/admin" || nextParam.startsWith("/admin/")) {
+      nextNoticeText = "กรุณาเข้าสู่ระบบด้วยบัญชีแอดมินเพื่อเข้าหน้าจัดการระบบ";
+    } else if (nextParam.includes("openOrder=1")) {
+      nextNoticeText =
+        "หลังเข้าสู่ระบบหรือสมัครสมาชิก ระบบจะพากลับไปยังหน้าร้านและเปิดแบบฟอร์มสั่งซื้อ / จองคิวให้ทันทีครับ";
+    } else if (nextParam.startsWith("/partner/register")) {
+      nextNoticeText =
+        "กรุณาเข้าสู่ระบบหรือสมัครสมาชิก เพื่อไปกรอกข้อมูลร้านค้าและบริการ";
+    } else if (nextParam.startsWith("/partner/dashboard")) {
+      nextNoticeText =
+        "กรุณาเข้าสู่ระบบเพื่อจัดการสถานะรับงานและข้อมูลร้านค้าของคุณ";
+    } else if (nextParam.startsWith("/orders/")) {
+      nextNoticeText = "กรุณาเข้าสู่ระบบเพื่อดูสถานะคำสั่งซื้อแบบเรียลไทม์";
+    } else if (nextParam.startsWith("/profile")) {
+      nextNoticeText = "กรุณาเข้าสู่ระบบเพื่อดูและจัดการโปรไฟล์ของคุณ";
+    } else if (nextParam.startsWith("/notifications")) {
+      nextNoticeText = "กรุณาเข้าสู่ระบบเพื่อดูการแจ้งเตือนของคุณ";
+    }
   }
 
   return (
@@ -301,32 +339,13 @@ export function LoginScreen() {
               ตลาดของกิน
             </Link>
           </nav>
-
-          <div className="flex shrink-0 items-center gap-2.5">
-            <Link
-              href="/partner/register"
-              className="inline-flex h-9 items-center justify-center rounded-xl border border-[#f97316] bg-orange-50 px-3.5 text-xs font-bold text-[#ea580c] transition hover:bg-[#f97316] hover:text-white"
-            >
-              สมัครเป็นพาร์ทเนอร์
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                handleTabChange("signin");
-              }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
-            >
-              <User className="h-4 w-4 text-slate-500" />
-              <span>เข้าสู่ระบบ</span>
-            </button>
-          </div>
         </div>
       </header>
 
       {/* Main Content */}
       <main className="mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-8 md:px-6 lg:py-10">
         <div className="grid w-full max-w-[440px] grid-cols-1 gap-6 lg:max-w-none lg:grid-cols-12 lg:items-center lg:gap-12">
-          {/* Desktop Left Column: Welcome + Visual + 3 Value Props */}
+          {/* Desktop Left Column */}
           <section className="hidden space-y-6 lg:col-span-6 lg:block">
             <div className="space-y-3">
               <h1 className="text-[34px] font-extrabold leading-tight tracking-tight text-slate-900">
@@ -338,7 +357,6 @@ export function LoginScreen() {
               </p>
             </div>
 
-            {/* Community Visual Block */}
             <div className="overflow-hidden rounded-3xl border border-amber-200/70 bg-white shadow-sm">
               <img
                 src="/images/klaibaan-community.jpg"
@@ -356,7 +374,6 @@ export function LoginScreen() {
               </div>
             </div>
 
-            {/* 3 Value Props */}
             <ul className="space-y-4">
               <li className="flex items-start gap-3.5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#0d9488] shadow-sm ring-1 ring-slate-200/80">
@@ -364,10 +381,10 @@ export function LoginScreen() {
                 </span>
                 <div>
                   <p className="text-[14.5px] font-extrabold text-slate-900">
-                    สมัครฟรี ไม่มีค่าใช้จ่ายแรกเข้า
+                    จองคิวช่างชุมชนง่ายและปลอดภัย
                   </p>
                   <p className="text-[13px] text-slate-500">
-                    เปิดรับงานช่าง ซ่อมไฟฟ้า แอร์ ปั๊มน้ำ ตัดหญ้า และงานฝีมือ
+                    ซ่อมไฟฟ้า แอร์ ปั๊มน้ำ ตัดหญ้า และงานฝีมือในพื้นที่ใกล้บ้าน
                   </p>
                 </div>
               </li>
@@ -377,7 +394,7 @@ export function LoginScreen() {
                 </span>
                 <div>
                   <p className="text-[14.5px] font-extrabold text-slate-900">
-                    เพิ่มช่องทางขายอาหารและบริการ
+                    สั่งของกินและสินค้าท้องถิ่น
                   </p>
                   <p className="text-[13px] text-slate-500">
                     แกงถุง ขนมพื้นบ้าน ผลไม้สด และสินค้าชุมชนรอบส่งเย็น 16:30 น.
@@ -390,10 +407,10 @@ export function LoginScreen() {
                 </span>
                 <div>
                   <p className="text-[14.5px] font-extrabold text-slate-900">
-                    ระบบจัดการร้านค้าในมือถือ
+                    ติดตามสถานะคำสั่งซื้อเรียลไทม์
                   </p>
                   <p className="text-[13px] text-slate-500">
-                    อัปเดตสถานะว่าง/ไม่ว่าง รับออเดอร์ และตอบคำถามลูกค้าทันที
+                    ดูความคืบหน้าตั้งแต่รับออเดอร์จนส่งถึงหน้าบ้าน พร้อมแนบสลิปปลอดภัย
                   </p>
                 </div>
               </li>
@@ -415,9 +432,6 @@ export function LoginScreen() {
               <p className="mt-0.5 text-[13px] text-slate-600">
                 รวมช่างชุมชนและตลาดของกินใกล้คุณ
               </p>
-              <span className="mt-2 inline-flex rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-[11.5px] font-bold text-[#ea580c]">
-                พื้นที่สำหรับช่าง &amp; ร้านค้าชุมชน
-              </span>
             </div>
 
             {/* Mobile Pill Tab Switcher */}
@@ -426,28 +440,22 @@ export function LoginScreen() {
               aria-label="เลือกรูปแบบการใช้งานบัญชี"
               className="mb-4 flex gap-1 rounded-2xl border border-slate-200 bg-slate-100/90 p-1 lg:hidden"
             >
-              <button
-                type="button"
+              <Link
+                href={loginHref}
                 role="tab"
-                aria-selected={tab === "signin"}
-                onClick={() => {
-                  handleTabChange("signin");
-                }}
+                aria-selected={!isRegister}
                 className={mobileSignInPillClass}
               >
                 เข้าสู่ระบบ
-              </button>
-              <button
-                type="button"
+              </Link>
+              <Link
+                href={registerHref}
                 role="tab"
-                aria-selected={tab === "signup"}
-                onClick={() => {
-                  handleTabChange("signup");
-                }}
+                aria-selected={isRegister}
                 className={mobileSignUpPillClass}
               >
-                สมัครบัญชีใหม่
-              </button>
+                สมัครสมาชิกใหม่
+              </Link>
             </div>
 
             {/* White Auth Card */}
@@ -458,28 +466,22 @@ export function LoginScreen() {
                 aria-label="เลือกรูปแบบการใช้งานบัญชีเดสก์ท็อป"
                 className="hidden border-b border-slate-200 lg:flex"
               >
-                <button
-                  type="button"
+                <Link
+                  href={loginHref}
                   role="tab"
-                  aria-selected={tab === "signin"}
-                  onClick={() => {
-                    handleTabChange("signin");
-                  }}
+                  aria-selected={!isRegister}
                   className={desktopSignInTabClass}
                 >
                   เข้าสู่ระบบ
-                </button>
-                <button
-                  type="button"
+                </Link>
+                <Link
+                  href={registerHref}
                   role="tab"
-                  aria-selected={tab === "signup"}
-                  onClick={() => {
-                    handleTabChange("signup");
-                  }}
+                  aria-selected={isRegister}
                   className={desktopSignUpTabClass}
                 >
-                  สมัครบัญชีใหม่
-                </button>
+                  สมัครสมาชิกใหม่
+                </Link>
               </div>
 
               <div className="p-5 sm:p-6 lg:p-7">
@@ -536,30 +538,71 @@ export function LoginScreen() {
                   className="mt-5 space-y-4"
                   noValidate
                 >
-                  {tab === "signup" && (
-                    <div>
-                      <label
-                        htmlFor="auth-display-name"
-                        className="mb-1.5 block text-xs font-bold text-slate-800"
-                      >
-                        ชื่อ-นามสกุล หรือ ชื่อที่ใช้ในระบบ
-                      </label>
-                      <div className="relative">
-                        <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                        <input
-                          id="auth-display-name"
-                          type="text"
-                          autoComplete="name"
-                          required
-                          value={displayName}
-                          onChange={(event) => {
-                            setDisplayName(event.target.value);
-                          }}
-                          placeholder="เช่น ช่างอับดุล, กะซะห์ แกงถุงปักษ์ใต้"
-                          className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
-                        />
+                  {isRegister && (
+                    <>
+                      <div>
+                        <label
+                          htmlFor="auth-full-name"
+                          className="mb-1.5 block text-xs font-bold text-slate-800"
+                        >
+                          ชื่อ-นามสกุล *
+                        </label>
+                        <div className="relative">
+                          <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <input
+                            id="auth-full-name"
+                            name="full_name"
+                            type="text"
+                            autoComplete="name"
+                            required
+                            value={fullName}
+                            onChange={(event) => {
+                              setFullName(event.target.value);
+                              clearFieldError("full_name");
+                            }}
+                            placeholder="เช่น สมชาย ใจดี หรือ คุณนูร"
+                            className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
+                          />
+                        </div>
+                        {fieldErrors.full_name && (
+                          <p className="mt-1 text-[11.5px] font-medium text-rose-600">
+                            {fieldErrors.full_name}
+                          </p>
+                        )}
                       </div>
-                    </div>
+
+                      <div>
+                        <label
+                          htmlFor="auth-phone"
+                          className="mb-1.5 block text-xs font-bold text-slate-800"
+                        >
+                          เบอร์โทรศัพท์ (10 หลัก) *
+                        </label>
+                        <div className="relative">
+                          <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <input
+                            id="auth-phone"
+                            name="phone"
+                            type="tel"
+                            inputMode="tel"
+                            autoComplete="tel"
+                            required
+                            value={phone}
+                            onChange={(event) => {
+                              setPhone(event.target.value);
+                              clearFieldError("phone");
+                            }}
+                            placeholder="08X-XXX-XXXX"
+                            className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
+                          />
+                        </div>
+                        {fieldErrors.phone && (
+                          <p className="mt-1 text-[11.5px] font-medium text-rose-600">
+                            {fieldErrors.phone}
+                          </p>
+                        )}
+                      </div>
+                    </>
                   )}
 
                   <div>
@@ -567,26 +610,30 @@ export function LoginScreen() {
                       htmlFor="auth-email"
                       className="mb-1.5 block text-xs font-bold text-slate-800"
                     >
-                      อีเมล
+                      อีเมล *
                     </label>
                     <div className="relative">
                       <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
                         id="auth-email"
+                        name="email"
                         type="email"
                         autoComplete="email"
                         required
                         value={email}
                         onChange={(event) => {
                           setEmail(event.target.value);
-                          if (errorMessage.length > 0) {
-                            setErrorMessage("");
-                          }
+                          clearFieldError("email");
                         }}
                         placeholder="example@email.com"
                         className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
                       />
                     </div>
+                    {fieldErrors.email && (
+                      <p className="mt-1 text-[11.5px] font-medium text-rose-600">
+                        {fieldErrors.email}
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -594,12 +641,13 @@ export function LoginScreen() {
                       htmlFor="auth-password"
                       className="mb-1.5 block text-xs font-bold text-slate-800"
                     >
-                      รหัสผ่าน
+                      รหัสผ่าน *
                     </label>
                     <div className="relative">
                       <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
                         id="auth-password"
+                        name="password"
                         type={passwordInputType}
                         autoComplete={passwordAutoComplete}
                         required
@@ -607,9 +655,7 @@ export function LoginScreen() {
                         value={password}
                         onChange={(event) => {
                           setPassword(event.target.value);
-                          if (errorMessage.length > 0) {
-                            setErrorMessage("");
-                          }
+                          clearFieldError("password");
                         }}
                         placeholder={passwordPlaceholder}
                         className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-11 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
@@ -628,21 +674,15 @@ export function LoginScreen() {
                         {!showPassword && <Eye className="h-4 w-4" />}
                       </button>
                     </div>
+                    {fieldErrors.password && (
+                      <p className="mt-1 text-[11.5px] font-medium text-rose-600">
+                        {fieldErrors.password}
+                      </p>
+                    )}
                   </div>
 
-                  {tab === "signin" && (
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={rememberMe}
-                          onChange={(event) => {
-                            setRememberMe(event.target.checked);
-                          }}
-                          className="h-4 w-4 rounded border-slate-300 accent-[#f97316]"
-                        />
-                        <span>จดจำฉัน</span>
-                      </label>
+                  {!isRegister && (
+                    <div className="flex items-center justify-end text-xs">
                       <button
                         type="button"
                         onClick={() => {
@@ -655,84 +695,58 @@ export function LoginScreen() {
                     </div>
                   )}
 
-                  {tab === "signup" && (
-                    <>
-                      <div>
-                        <label
-                          htmlFor="auth-confirm-password"
-                          className="mb-1.5 block text-xs font-bold text-slate-800"
-                        >
-                          ยืนยันรหัสผ่าน
-                        </label>
-                        <div className="relative">
-                          <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                          <input
-                            id="auth-confirm-password"
-                            type={confirmPasswordInputType}
-                            autoComplete="new-password"
-                            required
-                            minLength={6}
-                            value={confirmPassword}
-                            onChange={(event) => {
-                              setConfirmPassword(event.target.value);
-                              if (errorMessage.length > 0) {
-                                setErrorMessage("");
-                              }
-                            }}
-                            placeholder="กรอกรหัสผ่านอีกครั้งเพื่อยืนยัน"
-                            className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-11 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowConfirmPassword((prev) => {
-                                return !prev;
-                              });
-                            }}
-                            aria-label="แสดงหรือซ่อนยืนยันรหัสผ่าน"
-                            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                          >
-                            {showConfirmPassword && (
-                              <EyeOff className="h-4 w-4" />
-                            )}
-                            {!showConfirmPassword && (
-                              <Eye className="h-4 w-4" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-
-                      <label className="flex cursor-pointer items-start gap-2.5 text-xs font-medium text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={acceptedTerms}
-                          onChange={(event) => {
-                            setAcceptedTerms(event.target.checked);
-                            if (errorMessage.length > 0) {
-                              setErrorMessage("");
-                            }
-                          }}
-                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#f97316]"
-                        />
-                        <span>
-                          ฉันยอมรับ{" "}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleTermsLinkClick();
-                            }}
-                            className="font-bold text-slate-900 underline decoration-slate-400 underline-offset-2 hover:text-[#ea580c]"
-                          >
-                            ข้อตกลงและเงื่อนไขการใช้งาน
-                          </button>
-                        </span>
+                  {isRegister && (
+                    <div>
+                      <label
+                        htmlFor="auth-confirm-password"
+                        className="mb-1.5 block text-xs font-bold text-slate-800"
+                      >
+                        ยืนยันรหัสผ่าน *
                       </label>
-                    </>
+                      <div className="relative">
+                        <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                          id="auth-confirm-password"
+                          name="confirm_password"
+                          type={confirmPasswordInputType}
+                          autoComplete="new-password"
+                          required
+                          minLength={6}
+                          value={confirmPassword}
+                          onChange={(event) => {
+                            setConfirmPassword(event.target.value);
+                            clearFieldError("confirm_password");
+                          }}
+                          placeholder="กรอกรหัสผ่านอีกครั้งเพื่อยืนยัน"
+                          className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-11 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-orange-500/15"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowConfirmPassword((prev) => {
+                              return !prev;
+                            });
+                          }}
+                          aria-label="แสดงหรือซ่อนยืนยันรหัสผ่าน"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                        >
+                          {showConfirmPassword && (
+                            <EyeOff className="h-4 w-4" />
+                          )}
+                          {!showConfirmPassword && <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                      {fieldErrors.confirm_password && (
+                        <p className="mt-1 text-[11.5px] font-medium text-rose-600">
+                          {fieldErrors.confirm_password}
+                        </p>
+                      )}
+                    </div>
                   )}
 
                   <button
                     type="submit"
-                    disabled={isSubmitDisabled}
+                    disabled={isSubmitting}
                     className={submitButtonClass}
                   >
                     {isSubmitting && (
@@ -741,50 +755,48 @@ export function LoginScreen() {
                     <span>{submitButtonLabel}</span>
                     {!isSubmitting && <ArrowRight className="h-4 w-4" />}
                   </button>
+
+                  {isRegister && (
+                    <p className="text-center text-[11px] text-slate-500">
+                      การสมัครสมาชิกถือว่าคุณยอมรับข้อตกลงการใช้งานชุมชนใกล้บ้าน อ.แว้ง
+                    </p>
+                  )}
                 </form>
 
-                {/* Tab-specific Callout / Info Banner */}
-                {tab === "signin" && (
+                {!isRegister && (
                   <div className="mt-5 rounded-2xl border border-orange-100 bg-orange-50/60 px-4 py-3.5 text-center">
                     <p className="text-xs font-semibold text-slate-700">
-                      ยังไม่มีบัญชีพาร์ทเนอร์ใช่ไหม?
+                      ยังไม่มีบัญชีใช่ไหม?
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleTabChange("signup");
-                      }}
+                    <Link
+                      href={registerHref}
                       className="mt-1.5 inline-flex items-center gap-1 text-xs font-extrabold text-[#ea580c] hover:underline"
                     >
-                      <span>สมัครบัญชีใหม่เพื่อเริ่มรับงาน</span>
+                      <span>สมัครสมาชิกใหม่</span>
                       <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
+                    </Link>
                   </div>
                 )}
 
-                {tab === "signup" && (
+                {isRegister && (
                   <div className="mt-4 flex items-start gap-2 rounded-2xl border border-teal-100 bg-[#ecfdf5]/80 px-3.5 py-2.5 text-[11.5px] font-medium text-[#0f766e]">
                     <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#0d9488]" />
                     <span>
-                      เมื่อสมัครบัญชีเสร็จแล้ว ระบบจะพาคุณไปกรอกข้อมูลร้านค้าและบริการในหน้าถัดไปทันที
+                      เมื่อสมัครสมาชิกเรียบร้อย ระบบจะเข้าสู่ระบบและพากลับไปหน้าที่ต้องการโดยอัตโนมัติ (หากระบบส่งอีเมลยืนยัน กรุณาคลิกลิงก์ในกล่องข้อความก่อนเข้าสู่ระบบ)
                     </span>
                   </div>
                 )}
 
-                {/* Desktop Footer Links inside card */}
                 <div className="mt-5 hidden space-y-2 border-t border-slate-100 pt-4 text-center text-xs text-slate-500 lg:block">
-                  {tab === "signup" && (
+                  {isRegister && (
                     <p>
-                      มีบัญชีพาร์ทเนอร์อยู่แล้ว?{" "}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleTabChange("signin");
-                        }}
+                      มีบัญชีอยู่แล้ว?{" "}
+                      <Link
+                        href={loginHref}
                         className="font-bold text-[#ea580c] hover:underline"
                       >
                         เข้าสู่ระบบที่นี่
-                      </button>
+                      </Link>
                     </p>
                   )}
                   <Link
@@ -800,18 +812,15 @@ export function LoginScreen() {
 
             {/* Mobile Footer Links below card */}
             <div className="mt-5 space-y-2.5 text-center text-xs text-slate-500 lg:hidden">
-              {tab === "signup" && (
+              {isRegister && (
                 <p>
-                  มีบัญชีพาร์ทเนอร์อยู่แล้ว?{" "}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleTabChange("signin");
-                    }}
+                  มีบัญชีอยู่แล้ว?{" "}
+                  <Link
+                    href={loginHref}
                     className="font-bold text-[#0f766e] underline underline-offset-2"
                   >
                     เข้าสู่ระบบที่นี่
-                  </button>
+                  </Link>
                 </p>
               )}
               <Link
@@ -830,6 +839,12 @@ export function LoginScreen() {
       <footer className="hidden border-t border-orange-100/70 bg-white/70 py-4 text-center text-[11.5px] text-slate-500 lg:block">
         © 2026 ใกล้บ้าน (KlaiBaan) — รวมช่างชุมชนและตลาดของกิน • อ.แว้ง จ.นราธิวาส
       </footer>
+
+      <LoadingOverlay
+        isOpen={isSubmitting}
+        message={loadingMessage}
+        subMessage="ระบบกำลังตรวจสอบข้อมูล กรุณารอสักครู่"
+      />
     </div>
   );
 }

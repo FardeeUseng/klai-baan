@@ -106,6 +106,7 @@ interface SubmitMarketOrderInput {
   phone: string;
   paymentMethod: PaymentMethod;
   note: string;
+  serverOrderCode?: string;
 }
 
 function dataUrlToFile(dataUrl: string, fileNameBase: string): File | null {
@@ -1495,8 +1496,15 @@ export function KlaiBaanProvider({
       }
 
       const orderNumber = 201 + state.marketOrders.length;
+      let resolvedOrderId = `ORD-${orderNumber}`;
+      if (
+        typeof input.serverOrderCode === "string" &&
+        input.serverOrderCode.trim().length > 0
+      ) {
+        resolvedOrderId = input.serverOrderCode.trim();
+      }
       const newOrder: SubmittedMarketOrder = {
-        id: `ORD-${orderNumber}`,
+        id: resolvedOrderId,
         slotId: input.slotId,
         slotLabel: input.slotLabel,
         areaId: input.areaId,
@@ -1521,21 +1529,23 @@ export function KlaiBaanProvider({
           marketOrders: [newOrder, ...prev.marketOrders],
         };
       });
-      void createOrderAction({
-        listingId: state.cartItems[0].listingId,
-        subDistrictId: input.areaId,
-        customerName: input.customerName.trim(),
-        customerPhone: input.phone.trim(),
-        deliveryAddress: input.houseAddress.trim(),
-        deliverySlot: input.slotLabel,
-        itemsSummary: summaryParts.join(", "),
-        totalAmount: subtotal,
-        paymentMethod: input.paymentMethod,
-      }).then((res) => {
-        if (res.mode === "supabase") {
-          void refreshFromSupabase();
-        }
-      });
+      if (!input.serverOrderCode) {
+        void createOrderAction({
+          listingId: state.cartItems[0].listingId,
+          subDistrictId: input.areaId,
+          customerName: input.customerName.trim(),
+          customerPhone: input.phone.trim(),
+          deliveryAddress: input.houseAddress.trim(),
+          deliverySlot: input.slotLabel,
+          itemsSummary: summaryParts.join(", "),
+          totalAmount: subtotal,
+          paymentMethod: input.paymentMethod,
+        }).then((res) => {
+          if (res.mode === "supabase") {
+            void refreshFromSupabase();
+          }
+        });
+      }
       showToast(`ยืนยันคำสั่งซื้อ ${newOrder.id} เรียบร้อยแล้ว`);
       return newOrder;
     },

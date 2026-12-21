@@ -3,15 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { AREAS, DEFAULT_EMERGENCY_ALERT } from "@/data/mockData";
 import {
+  getSafeNextUrl,
   mapSupabaseAuthErrorToThai,
-  sanitizeNextPath,
 } from "@/lib/auth";
 import type { AuthUserInfo } from "@/lib/auth";
 import { formatThaiTimeLabel } from "@/lib/format";
+import { generateOrderCode } from "@/lib/orders";
 import { validateShopUsername } from "@/lib/username";
+import { getFirstZodErrorMessage, loginSchema, registerSchema } from "@/lib/validations/auth";
 import {
   getCurrentAuthUser,
-  getUserRoleById,
+  getProfileSnapshotById,
   requireAdminUser,
   requireListingOwnerOrAdmin,
 } from "@/lib/supabase/auth";
@@ -25,6 +27,7 @@ import {
   mapModeToSupabase,
   mapReviewRowToItem,
   mapSubDistrictIdToThaiName,
+  mapSubDistrictNameToId,
   mapSubDistrictRowToArea,
 } from "@/lib/supabase/types";
 import type {
@@ -65,15 +68,20 @@ export interface LiveSupabaseSnapshot {
 
 interface SupabaseOrderRow {
   id: string;
+  order_code?: string | null;
   listing_id: string;
-  sub_district_id: string;
+  customer_id?: string | null;
+  order_type?: string | null;
+  status: string;
+  payment_method?: string | null;
+  items_summary: string;
+  note?: string | null;
+  scheduled_at?: string | null;
+  service_address?: string | null;
+  sub_district?: string | null;
   customer_name: string;
   customer_phone: string;
-  delivery_address: string;
-  delivery_slot: string;
-  items_summary: string;
   total_amount: number;
-  status: string;
   created_at: string;
 }
 
@@ -527,9 +535,21 @@ export async function registerPartnerAction(
     savedUsername = data.username.trim();
   }
 
+  if (currentUser.role !== "admin") {
+    try {
+      await supabase
+        .from("profiles")
+        .update({ role: "partner" })
+        .eq("id", currentUser.id)
+        .eq("role", "user");
+    } catch {
+      // Keep listing creation successful even if profile role promotion fails
+    }
+  }
+
   revalidatePath("/admin");
   revalidatePath("/partner/dashboard");
-  revalidatePath("/partner/register");
+  revalidatePath("/", "layout");
   revalidatePath(`/service/${savedUsername}`);
   revalidatePath(`/market/${savedUsername}`);
   revalidatePath("/sitemap.xml");
@@ -777,7 +797,7 @@ export async function toggleAvailabilityAction(
  */
 export async function createOrderAction(
   input: CreateOrderActionInput
-): Promise<ActionResult<{ id: string }>> {
+): Promise<ActionResult<{ id: string; orderCode: string }>> {
   const supabase = createAdminClient();
   if (!supabase) {
     return {
@@ -794,32 +814,41 @@ export async function createOrderAction(
     };
   }
 
-  const subDistrictUuid = await resolveSubDistrictUuid(
-    supabase,
-    input.subDistrictId
-  );
-  if (!subDistrictUuid) {
+  const currentUser = await getCurrentAuthUser();
+  if (!currentUser) {
     return {
       ok: false,
       mode: "supabase",
-      message: "ไม่พบข้อมูลตำบลในฐานข้อมูล",
+      message: "กรุณาเข้าสู่ระบบก่อนยืนยันคำสั่งซื้อเพื่อติดตามสถานะได้",
     };
   }
+
+  let normalizedPayment: "cash" | "promptpay" = "cash";
+  if (input.paymentMethod === "promptpay") {
+    normalizedPayment = "promptpay";
+  }
+
+  const subDistrictLabel = mapSubDistrictIdToThaiName(input.subDistrictId);
+  const orderCode = generateOrderCode();
 
   const { data, error } = await supabase
     .from("orders")
     .insert({
+      order_code: orderCode,
       listing_id: input.listingId,
-      sub_district_id: subDistrictUuid,
+      customer_id: currentUser.id,
+      order_type: "market",
+      status: "pending",
+      payment_method: normalizedPayment,
+      items_summary: input.itemsSummary,
+      scheduled_at: input.deliverySlot,
+      service_address: input.deliveryAddress.trim(),
+      sub_district: subDistrictLabel,
       customer_name: input.customerName.trim(),
       customer_phone: input.customerPhone.trim(),
-      delivery_address: input.deliveryAddress.trim(),
-      delivery_slot: input.deliverySlot,
-      items_summary: input.itemsSummary,
       total_amount: input.totalAmount,
-      status: "pending",
     })
-    .select("id")
+    .select("id, order_code")
     .single();
 
   if (error || !data) {
@@ -831,11 +860,17 @@ export async function createOrderAction(
   }
 
   revalidatePath("/admin");
+  revalidatePath("/profile");
+  revalidatePath("/partner/dashboard/orders");
+  revalidatePath(`/orders/${String(data.order_code)}`);
   return {
     ok: true,
     mode: "supabase",
     message: "บันทึกคำสั่งซื้อเรียบร้อยแล้ว",
-    data: { id: String(data.id) },
+    data: {
+      id: String(data.id),
+      orderCode: String(data.order_code),
+    },
   };
 }
 
@@ -1233,12 +1268,18 @@ export async function fetchLiveSupabaseStateAction(): Promise<
   const orderRows = (ordersResult.data ?? []) as SupabaseOrderRow[];
   const groupMap = new Map<string, BatchDeliveryGroup>();
   for (const order of orderRows) {
-    const areaOption = areaByUuid.get(order.sub_district_id);
-    let areaId: Exclude<SubDistrictId, "all"> = "waeng";
-    if (areaOption && areaOption.id !== "all") {
-      areaId = areaOption.id;
+    if (order.order_type === "service") {
+      continue;
     }
-    const slotId = mapDeliverySlotStringToId(order.delivery_slot);
+    if (order.status === "cancelled") {
+      continue;
+    }
+    let areaId: Exclude<SubDistrictId, "all"> = "waeng";
+    if (typeof order.sub_district === "string" && order.sub_district.trim().length > 0) {
+      areaId = mapSubDistrictNameToId(order.sub_district.trim());
+    }
+    const slotLabel = order.scheduled_at ?? "รอบส่งเย็น 16:30 น.";
+    const slotId = mapDeliverySlotStringToId(slotLabel);
     const key = `${slotId}:${areaId}`;
 
     let shopName = "ตลาดชุมชนใกล้บ้าน";
@@ -1247,16 +1288,21 @@ export async function fetchLiveSupabaseStateAction(): Promise<
       shopName = matchedShop;
     }
 
+    let displayOrderId = order.id.slice(0, 8).toUpperCase();
+    if (typeof order.order_code === "string" && order.order_code.trim().length > 0) {
+      displayOrderId = order.order_code.trim();
+    }
+
     const orderItem: DeliveryOrderItem = {
-      id: order.id.slice(0, 8).toUpperCase(),
+      id: displayOrderId,
       customerName: order.customer_name,
-      houseAddress: order.delivery_address,
+      houseAddress: order.service_address ?? "",
       phone: order.customer_phone,
       shopName,
       itemsSummary: order.items_summary,
       totalPrice: Number(order.total_amount),
-      isCod: true,
-      note: "",
+      isCod: order.payment_method !== "promptpay",
+      note: order.note ?? "",
     };
 
     const existing = groupMap.get(key);
@@ -1268,7 +1314,7 @@ export async function fetchLiveSupabaseStateAction(): Promise<
     groupMap.set(key, {
       id: `batch-${slotId}-${areaId}`,
       slotId,
-      slotLabel: order.delivery_slot,
+      slotLabel,
       areaId,
       riderName: getRiderForLiveArea(areaId),
       orders: [orderItem],
@@ -1428,7 +1474,9 @@ export async function deleteCommentAction(
 export interface AuthFormActionInput {
   email: string;
   password: string;
-  displayName?: string;
+  confirmPassword?: string;
+  fullName?: string;
+  phone?: string;
   nextPath?: string | null;
 }
 
@@ -1443,26 +1491,82 @@ export interface SignUpResultData {
   redirectTo: string | null;
 }
 
+async function ensureProfileRowSafe(input: {
+  userId: string;
+  email: string;
+  fullName?: string | null;
+  phone?: string | null;
+}): Promise<void> {
+  const adminClient = createAdminClient();
+  if (!adminClient) {
+    return;
+  }
+
+  const fullPayload: {
+    id: string;
+    email: string;
+    role: string;
+    full_name?: string;
+    phone?: string;
+  } = {
+    id: input.userId,
+    email: input.email,
+    role: "user",
+  };
+  if (typeof input.fullName === "string" && input.fullName.trim().length > 0) {
+    fullPayload.full_name = input.fullName.trim();
+  }
+  if (typeof input.phone === "string" && input.phone.trim().length > 0) {
+    fullPayload.phone = input.phone.trim();
+  }
+
+  const { error } = await adminClient
+    .from("profiles")
+    .upsert(fullPayload, { onConflict: "id", ignoreDuplicates: true });
+
+  if (!error) {
+    return;
+  }
+
+  await adminClient.from("profiles").upsert(
+    {
+      id: input.userId,
+      email: input.email,
+      role: "user",
+    },
+    { onConflict: "id", ignoreDuplicates: true }
+  );
+}
+
+function readOptionalMetaField(rawMeta: unknown, key: string): string | null {
+  if (!rawMeta || typeof rawMeta !== "object") {
+    return null;
+  }
+  const value = (rawMeta as Record<string, unknown>)[key];
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value.trim();
+  }
+  return null;
+}
+
 export async function signInAction(
   input: AuthFormActionInput
 ): Promise<ActionResult<SignInResultData>> {
-  const cleanEmail = input.email.trim().toLowerCase();
-  const cleanPassword = input.password;
+  const parsed = loginSchema.safeParse({
+    email: input.email,
+    password: input.password,
+  });
 
-  if (cleanEmail.length === 0 || !cleanEmail.includes("@")) {
+  if (!parsed.success) {
     return {
       ok: false,
       mode: "supabase",
-      message: "กรุณากรอกอีเมลให้ถูกต้อง",
+      message: getFirstZodErrorMessage(parsed.error),
     };
   }
-  if (cleanPassword.length < 6) {
-    return {
-      ok: false,
-      mode: "supabase",
-      message: "รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร",
-    };
-  }
+
+  const cleanEmail = parsed.data.email.toLowerCase();
+  const cleanPassword = parsed.data.password;
 
   const supabase = await createClient();
   if (!supabase) {
@@ -1483,6 +1587,7 @@ export async function signInAction(
     if (error && error.message) {
       rawError = error.message;
     }
+    console.error("[auth] signIn failed:", rawError);
     return {
       ok: false,
       mode: "supabase",
@@ -1490,49 +1595,41 @@ export async function signInAction(
     };
   }
 
-  const adminClient = createAdminClient();
-  if (adminClient) {
-    await adminClient.from("profiles").upsert(
-      {
-        id: data.user.id,
-        email: cleanEmail,
-        role: "partner",
-      },
-      { onConflict: "id", ignoreDuplicates: true }
-    );
-  }
-
-  const role = await getUserRoleById(data.user.id);
-  let displayName: string | null = null;
   const rawMeta = data.user.user_metadata;
-  if (
-    rawMeta &&
-    typeof rawMeta === "object" &&
-    typeof rawMeta.display_name === "string" &&
-    rawMeta.display_name.trim().length > 0
-  ) {
-    displayName = rawMeta.display_name.trim();
+  const metaFullName =
+    readOptionalMetaField(rawMeta, "full_name") ??
+    readOptionalMetaField(rawMeta, "display_name");
+  const metaPhone = readOptionalMetaField(rawMeta, "phone");
+
+  await ensureProfileRowSafe({
+    userId: data.user.id,
+    email: cleanEmail,
+    fullName: metaFullName,
+    phone: metaPhone,
+  });
+
+  const profile = await getProfileSnapshotById(data.user.id);
+  let displayName: string | null = profile.fullName;
+  if (!displayName) {
+    displayName = metaFullName;
+  }
+  let phone: string | null = profile.phone;
+  if (!phone) {
+    phone = metaPhone;
   }
 
   const authUser: AuthUserInfo = {
     id: data.user.id,
     email: cleanEmail,
-    role,
+    role: profile.role,
     displayName,
+    phone,
+    tambon: profile.tambon,
   };
 
-  let redirectTo = "/partner/dashboard";
-  if (role === "admin") {
-    redirectTo = "/admin";
-  }
-
-  const safeNext = sanitizeNextPath(input.nextPath);
-  if (safeNext) {
-    if (safeNext.startsWith("/admin") && role !== "admin") {
-      redirectTo = "/";
-    } else {
-      redirectTo = safeNext;
-    }
+  let redirectTo = getSafeNextUrl(input.nextPath);
+  if (redirectTo.startsWith("/admin") && profile.role !== "admin") {
+    redirectTo = "/";
   }
 
   revalidatePath("/", "layout");
@@ -1550,27 +1647,39 @@ export async function signInAction(
 export async function signUpAction(
   input: AuthFormActionInput
 ): Promise<ActionResult<SignUpResultData>> {
-  const cleanEmail = input.email.trim().toLowerCase();
-  const cleanPassword = input.password;
-  let cleanDisplayName = "";
-  if (typeof input.displayName === "string") {
-    cleanDisplayName = input.displayName.trim();
+  let rawFullName = "";
+  if (typeof input.fullName === "string") {
+    rawFullName = input.fullName;
+  }
+  let rawPhone = "";
+  if (typeof input.phone === "string") {
+    rawPhone = input.phone;
+  }
+  let rawConfirmPassword = "";
+  if (typeof input.confirmPassword === "string") {
+    rawConfirmPassword = input.confirmPassword;
   }
 
-  if (cleanEmail.length === 0 || !cleanEmail.includes("@")) {
+  const parsed = registerSchema.safeParse({
+    full_name: rawFullName,
+    phone: rawPhone,
+    email: input.email,
+    password: input.password,
+    confirm_password: rawConfirmPassword,
+  });
+
+  if (!parsed.success) {
     return {
       ok: false,
       mode: "supabase",
-      message: "กรุณากรอกอีเมลให้ถูกต้อง",
+      message: getFirstZodErrorMessage(parsed.error),
     };
   }
-  if (cleanPassword.length < 6) {
-    return {
-      ok: false,
-      mode: "supabase",
-      message: "รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร",
-    };
-  }
+
+  const cleanEmail = parsed.data.email.toLowerCase();
+  const cleanPassword = parsed.data.password;
+  const cleanFullName = parsed.data.full_name;
+  const cleanPhone = parsed.data.phone;
 
   const supabase = await createClient();
   if (!supabase) {
@@ -1581,29 +1690,19 @@ export async function signUpAction(
     };
   }
 
-  let signUpPayload: {
-    email: string;
-    password: string;
-    options?: { data: { display_name: string } };
-  } = {
+  const { data, error } = await supabase.auth.signUp({
     email: cleanEmail,
     password: cleanPassword,
-  };
-  if (cleanDisplayName.length > 0) {
-    signUpPayload = {
-      email: cleanEmail,
-      password: cleanPassword,
-      options: {
-        data: {
-          display_name: cleanDisplayName,
-        },
+    options: {
+      data: {
+        full_name: cleanFullName,
+        phone: cleanPhone,
       },
-    };
-  }
-
-  const { data, error } = await supabase.auth.signUp(signUpPayload);
+    },
+  });
 
   if (error) {
+    console.error("[auth] signUp failed:", error.message);
     return {
       ok: false,
       mode: "supabase",
@@ -1619,24 +1718,19 @@ export async function signUpAction(
     };
   }
 
-  const adminClient = createAdminClient();
-  if (adminClient) {
-    await adminClient.from("profiles").upsert(
-      {
-        id: data.user.id,
-        email: cleanEmail,
-        role: "partner",
-      },
-      { onConflict: "id", ignoreDuplicates: true }
-    );
-  }
+  await ensureProfileRowSafe({
+    userId: data.user.id,
+    email: cleanEmail,
+    fullName: cleanFullName,
+    phone: cleanPhone,
+  });
 
   if (!data.session) {
     return {
       ok: true,
       mode: "supabase",
       message:
-        "สมัครบัญชีพาร์ทเนอร์เรียบร้อยแล้ว กรุณายืนยันอีเมลในกล่องข้อความก่อนเข้าสู่ระบบ",
+        "สมัครสมาชิกเรียบร้อยแล้ว กรุณาตรวจสอบกล่องข้อความอีเมลเพื่อยืนยันบัญชีก่อนเข้าสู่ระบบ",
       data: {
         user: null,
         needsEmailConfirm: true,
@@ -1645,44 +1739,35 @@ export async function signUpAction(
     };
   }
 
-  const role = await getUserRoleById(data.user.id);
-  let displayName: string | null = null;
-  const rawMeta = data.user.user_metadata;
-  if (
-    rawMeta &&
-    typeof rawMeta === "object" &&
-    typeof rawMeta.display_name === "string" &&
-    rawMeta.display_name.trim().length > 0
-  ) {
-    displayName = rawMeta.display_name.trim();
+  const profile = await getProfileSnapshotById(data.user.id);
+  let displayName: string | null = profile.fullName;
+  if (!displayName) {
+    displayName = cleanFullName;
+  }
+  let phone: string | null = profile.phone;
+  if (!phone) {
+    phone = cleanPhone;
   }
 
   const authUser: AuthUserInfo = {
     id: data.user.id,
     email: cleanEmail,
-    role,
+    role: profile.role,
     displayName,
+    phone,
+    tambon: profile.tambon,
   };
 
-  let redirectTo = "/partner/register";
-  if (role === "admin") {
-    redirectTo = "/admin";
-  }
-
-  const safeNext = sanitizeNextPath(input.nextPath);
-  if (safeNext) {
-    if (safeNext.startsWith("/admin") && role !== "admin") {
-      redirectTo = "/";
-    } else {
-      redirectTo = safeNext;
-    }
+  let redirectTo = getSafeNextUrl(input.nextPath);
+  if (redirectTo.startsWith("/admin") && profile.role !== "admin") {
+    redirectTo = "/";
   }
 
   revalidatePath("/", "layout");
   return {
     ok: true,
     mode: "supabase",
-    message: "สมัครบัญชีพาร์ทเนอร์และเข้าสู่ระบบเรียบร้อยแล้ว",
+    message: "สมัครสมาชิกและเข้าสู่ระบบเรียบร้อยแล้ว",
     data: {
       user: authUser,
       needsEmailConfirm: false,
@@ -1722,6 +1807,7 @@ export interface UpdateUserProfileActionInput {
   displayName: string;
   nickname: string;
   phone: string;
+  tambon?: string | null;
   lineId: string;
   avatarUrl: string | null;
 }
@@ -1751,6 +1837,10 @@ export async function updateUserProfileAction(
   const nextNickname = input.nickname.trim();
   const nextPhone = input.phone.trim();
   const nextLineId = input.lineId.trim();
+  let nextTambon: string | null = null;
+  if (typeof input.tambon === "string" && input.tambon.trim().length > 0) {
+    nextTambon = input.tambon.trim();
+  }
   let nextAvatarUrl: string | null = null;
   if (input.avatarUrl && input.avatarUrl.trim().length > 0) {
     nextAvatarUrl = input.avatarUrl.trim();
@@ -1758,15 +1848,18 @@ export async function updateUserProfileAction(
 
   const { error } = await supabase.auth.updateUser({
     data: {
+      full_name: nextDisplayName,
       display_name: nextDisplayName,
       nickname: nextNickname,
       phone: nextPhone,
+      tambon: nextTambon,
       line_id: nextLineId,
       avatar_url: nextAvatarUrl,
     },
   });
 
   if (error) {
+    console.error("[auth] updateUserProfile failed:", error.message);
     return {
       ok: false,
       mode: "supabase",
@@ -1774,11 +1867,35 @@ export async function updateUserProfileAction(
     };
   }
 
+  const adminClient = createAdminClient();
+  const profileClient = adminClient ?? supabase;
+  try {
+    let profilePhoneValue: string | null = null;
+    if (nextPhone.length > 0) {
+      profilePhoneValue = nextPhone.replace(/\D/g, "");
+    }
+    let profileFullNameValue: string | null = null;
+    if (nextDisplayName.length > 0) {
+      profileFullNameValue = nextDisplayName;
+    }
+    await profileClient
+      .from("profiles")
+      .update({
+        full_name: profileFullNameValue,
+        phone: profilePhoneValue,
+        tambon: nextTambon,
+      })
+      .eq("id", currentUser.id);
+  } catch {
+    // Keep auth metadata update successful even if profiles update fails
+  }
+
   const updatedUser: AuthUserInfo = {
     ...currentUser,
     displayName: nextDisplayName || null,
     nickname: nextNickname || null,
     phone: nextPhone || null,
+    tambon: nextTambon,
     lineId: nextLineId || null,
     avatarUrl: nextAvatarUrl,
   };
@@ -1826,6 +1943,7 @@ export async function updateUserPasswordAction(
   });
 
   if (error) {
+    console.error("[auth] updateUserPassword failed:", error.message);
     return {
       ok: false,
       mode: "supabase",

@@ -24,6 +24,7 @@ import {
   Mail,
   MapPin,
   MessageCircle,
+  Package,
   Phone,
   RotateCcw,
   ShieldCheck,
@@ -33,7 +34,6 @@ import {
   Store,
   Trash2,
   User,
-  Wrench,
 } from "lucide-react";
 import {
   updateUserPasswordAction,
@@ -41,7 +41,10 @@ import {
 } from "@/app/actions/klaibaan";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { CategoryIcon } from "@/components/home/CategoryIcon";
+import { CustomerOrdersTab } from "@/components/orders/CustomerOrdersTab";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+import { LoadingOverlay } from "@/components/ui/LoadingOverlay";
 import { CATEGORIES } from "@/data/mockData";
 import { getShopPath } from "@/lib/username";
 import { getRoleDisplayLabel } from "@/lib/auth";
@@ -53,13 +56,32 @@ import {
 import { isValidImageFile, uploadPartnerImageFile } from "@/lib/uploadMedia";
 import type { PartnerListingRecord, SubDistrictId } from "@/types/klaibaan";
 
-type ProfileTabId = "personal" | "saved" | "security" | "preferences";
+type ProfileTabId = "personal" | "orders" | "saved" | "security" | "preferences";
 
 interface ProfileViewProps {
   initialOwnedListings?: PartnerListingRecord[];
+  initialTab?: string | null;
 }
 
-export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
+function resolveInitialProfileTab(rawTab: string | null | undefined): ProfileTabId {
+  switch (rawTab) {
+    case "orders":
+      return "orders";
+    case "saved":
+      return "saved";
+    case "security":
+      return "security";
+    case "preferences":
+      return "preferences";
+    default:
+      return "personal";
+  }
+}
+
+export function ProfileView({
+  initialOwnedListings = [],
+  initialTab = null,
+}: ProfileViewProps) {
   const router = useRouter();
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const {
@@ -75,10 +97,19 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
     showToast,
   } = useKlaiBaan();
 
-  const [activeTab, setActiveTab] = useState<ProfileTabId>("personal");
+  const [activeTab, setActiveTab] = useState<ProfileTabId>(() => {
+    return resolveInitialProfileTab(initialTab);
+  });
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(resolveInitialProfileTab(initialTab));
+    }
+  }, [initialTab]);
   const [displayName, setDisplayName] = useState(authUser?.displayName ?? "");
   const [nickname, setNickname] = useState(authUser?.nickname ?? "");
   const [phone, setPhone] = useState(authUser?.phone ?? "");
+  const [tambon, setTambon] = useState(authUser?.tambon ?? "");
   const [lineId, setLineId] = useState(authUser?.lineId ?? "");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
     authUser?.avatarUrl ?? null
@@ -91,11 +122,14 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSavingPassword, setIsSavingPassword] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   useEffect(() => {
     setDisplayName(authUser?.displayName ?? "");
     setNickname(authUser?.nickname ?? "");
     setPhone(authUser?.phone ?? "");
+    setTambon(authUser?.tambon ?? "");
     setLineId(authUser?.lineId ?? "");
     setAvatarUrl(authUser?.avatarUrl ?? null);
   }, [authUser]);
@@ -162,15 +196,47 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
     profileCardName = displayName.trim();
   }
 
+  const isAdminUser = Boolean(authUser && authUser.role === "admin");
+  const hasAnyShop = initialOwnedListings.length > 0;
+  const isPartnerUser = Boolean(
+    !isAdminUser && (hasAnyShop || (authUser && authUser.role === "partner"))
+  );
+
   let roleSubtitle = "สมาชิกชุมชน ประจำอำเภอแว้ง (ดินแดนนกเงือก)";
   let verifiedBadgeText = "บัญชีสมาชิกชุมชน อ.แว้ง";
-  if (authUser && authUser.role === "admin") {
+  let profileBannerGradient =
+    "relative h-[126px] w-full overflow-hidden bg-gradient-to-br from-emerald-900 via-[#0d9488] to-teal-500";
+  let profileCardBorderClass =
+    "overflow-hidden rounded-3xl border border-teal-200/70 bg-white shadow-[0_8px_30px_rgba(15,118,110,0.07)]";
+  let roleBadgeWrapClass =
+    "inline-flex items-center gap-1.5 rounded-full bg-[#ecfdf5] px-3 py-1 text-[11.5px] font-bold text-[#0f766e] ring-1 ring-teal-200";
+  let cameraBtnClass =
+    "absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#0d9488] text-white shadow-sm transition hover:bg-[#0f766e] disabled:opacity-60";
+
+  if (isAdminUser) {
     roleSubtitle = "ผู้ดูแลระบบ ประจำอำเภอแว้ง (ดินแดนนกเงือก)";
-    verifiedBadgeText = "ผู้ดูแลระบบชุมชน อ.แว้ง";
-  } else if (approvedShops.length > 0) {
-    roleSubtitle = "พาร์ทเนอร์ผู้ให้บริการ ประจำอำเภอแว้ง (ดินแดนนกเงือก)";
-    verifiedBadgeText = "ยืนยันตัวตนพาร์ทเนอร์ อ.แว้ง";
-  } else if (pendingShops.length > 0) {
+    verifiedBadgeText = "ผู้ดูแลระบบชุมชน (Admin)";
+    profileBannerGradient =
+      "relative h-[126px] w-full overflow-hidden bg-gradient-to-br from-slate-950 via-slate-800 to-[#0f766e]";
+    profileCardBorderClass =
+      "overflow-hidden rounded-3xl border border-slate-300/80 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.09)]";
+    roleBadgeWrapClass =
+      "inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-[11.5px] font-bold text-white ring-1 ring-slate-700";
+    cameraBtnClass =
+      "absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-900 text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60";
+  } else if (approvedShops.length > 0 || isPartnerUser) {
+    roleSubtitle = "โหมดพาร์ทเนอร์ / เจ้าของร้าน ประจำอำเภอแว้ง (ดินแดนนกเงือก)";
+    verifiedBadgeText = "พาร์ทเนอร์ร้านค้า • อ.แว้ง";
+    profileBannerGradient =
+      "relative h-[126px] w-full overflow-hidden bg-gradient-to-br from-[#c2410c] via-[#f97316] to-amber-400";
+    profileCardBorderClass =
+      "overflow-hidden rounded-3xl border border-orange-200/90 bg-white shadow-[0_8px_30px_rgba(234,88,12,0.09)]";
+    roleBadgeWrapClass =
+      "inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1 text-[11.5px] font-extrabold text-[#c2410c] ring-1 ring-orange-200";
+    cameraBtnClass =
+      "absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#f97316] text-white shadow-sm transition hover:bg-[#ea580c] disabled:opacity-60";
+  }
+  if (pendingShops.length > 0 && approvedShops.length === 0 && !isAdminUser) {
     roleSubtitle = "พาร์ทเนอร์ (รอการอนุมัติ) ประจำอำเภอแว้ง (ดินแดนนกเงือก)";
     verifiedBadgeText = "กำลังรอแอดมินตรวจสอบ อ.แว้ง";
   }
@@ -210,6 +276,7 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
         displayName,
         nickname,
         phone,
+        tambon,
         lineId,
         avatarUrl: uploadRes.url,
       });
@@ -244,6 +311,7 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
         displayName,
         nickname,
         phone: cleanPhone,
+        tambon,
         lineId,
         avatarUrl,
       });
@@ -285,17 +353,29 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
     }
   }
 
-  async function handleSignOutClick() {
-    const ok = await signOut();
-    if (ok) {
-      router.push("/");
-      router.refresh();
+  async function handleConfirmSignOut() {
+    setIsSigningOut(true);
+    try {
+      const ok = await signOut();
+      if (ok) {
+        setShowLogoutConfirm(false);
+        router.push("/");
+        router.refresh();
+      }
+    } finally {
+      setIsSigningOut(false);
     }
   }
 
   function getTabButtonClass(tabId: ProfileTabId): string {
     if (activeTab === tabId) {
-      return "flex w-full items-center gap-2.5 rounded-xl bg-orange-50 px-3.5 py-2.5 text-left text-[13px] font-extrabold text-[#ea580c] ring-1 ring-orange-200/80 transition";
+      if (isAdminUser) {
+        return "flex w-full items-center gap-2.5 rounded-xl bg-slate-100 px-3.5 py-2.5 text-left text-[13px] font-extrabold text-slate-900 ring-1 ring-slate-300/80 transition";
+      }
+      if (isPartnerUser) {
+        return "flex w-full items-center gap-2.5 rounded-xl bg-orange-50 px-3.5 py-2.5 text-left text-[13px] font-extrabold text-[#ea580c] ring-1 ring-orange-200/80 transition";
+      }
+      return "flex w-full items-center gap-2.5 rounded-xl bg-[#ecfdf5] px-3.5 py-2.5 text-left text-[13px] font-extrabold text-[#0f766e] ring-1 ring-teal-200/80 transition";
     }
     return "flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50";
   }
@@ -382,14 +462,14 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
     userEmailDisplay = authUser.email;
   }
 
-  let partnerBannerLabel = "สมัครเป็นพาร์ทเนอร์กับใกล้บ้าน";
-  let partnerBannerTitle = "เปิดร้านค้าหรือลงทะเบียนช่างชุมชน อ.แว้ง";
+  let partnerBannerLabel = "บัญชีสมาชิก • คำสั่งซื้อของฉัน";
+  let partnerBannerTitle = "ติดตามสถานะออเดอร์และการจองคิวของคุณ";
   let partnerBannerDesc =
-    "รับงานตรงจากลูกค้าในพื้นที่ ไม่มีค่าธรรมเนียม พร้อมระบบจัดการคิวงานและรอบส่ง";
-  let partnerBannerCta = "ลงทะเบียนเปิดร้าน";
+    "เช็กความคืบหน้าแบบเรียลไทม์ แนบสลิปโอนเงิน หรือจัดการรายการที่จองไว้ได้ในที่เดียว";
+  let partnerBannerCta = "ดูคำสั่งซื้อของฉัน";
   let partnerBannerHref = "/partner/register";
   let partnerBannerBg =
-    "bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#f59e0b]";
+    "bg-gradient-to-r from-[#0f766e] via-[#0d9488] to-[#10b981]";
 
   if (primaryShop) {
     const shopArea = getAreaById(primaryShop.areaId);
@@ -397,6 +477,8 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
     partnerBannerLabel = "จัดการร้านค้าพาร์ทเนอร์";
     partnerBannerTitle = `ร้านค้าของคุณ: ${primaryShop.name}`;
     partnerBannerHref = "/partner/dashboard";
+    partnerBannerBg =
+      "bg-gradient-to-r from-[#c2410c] via-[#f97316] to-[#f59e0b]";
 
     if (primaryShop.approvalStatus === "approved") {
       partnerBannerDesc = `สถานะ: อนุมัติแล้ว • เปิดรับงานปกติ (${shortArea}) | จัดการคิวงาน ดูสถิติ และตอบคำถามลูกค้า`;
@@ -412,6 +494,24 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
       partnerBannerBg =
         "bg-gradient-to-r from-[#e11d48] via-[#f97316] to-[#fb923c]";
     }
+  } else if (isPartnerUser) {
+    partnerBannerLabel = "โหมดพาร์ทเนอร์ • พร้อมเปิดร้าน";
+    partnerBannerTitle = "เปิดร้านค้าหรือลงทะเบียนช่างชุมชน อ.แว้ง";
+    partnerBannerDesc =
+      "รับงานตรงจากลูกค้าในพื้นที่ ไม่มีค่าธรรมเนียม พร้อมระบบจัดการคิวงานและออเดอร์เรียลไทม์";
+    partnerBannerCta = "ลงทะเบียนเปิดร้าน";
+    partnerBannerHref = "/partner/register";
+    partnerBannerBg =
+      "bg-gradient-to-r from-[#c2410c] via-[#f97316] to-[#f59e0b]";
+  }
+
+  let profileLoadingMessage = "กำลังบันทึกข้อมูล...";
+  if (isSigningOut) {
+    profileLoadingMessage = "กำลังออกจากระบบ...";
+  } else if (isUploadingAvatar) {
+    profileLoadingMessage = "กำลังอัปโหลดรูปโปรไฟล์...";
+  } else if (isSavingPassword) {
+    profileLoadingMessage = "กำลังเปลี่ยนรหัสผ่าน...";
   }
 
   return (
@@ -454,9 +554,9 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
           {/* Left Profile Summary & Navigation Card */}
           <aside className="lg:col-span-4">
-            <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.05)]">
-              {/* Hala-Bala Tropical Canopy Banner */}
-              <div className="relative h-[126px] w-full overflow-hidden bg-gradient-to-br from-emerald-900 via-teal-700 to-amber-500/85">
+            <div className={profileCardBorderClass}>
+              {/* Role-Aware Profile Canopy Banner */}
+              <div className={profileBannerGradient}>
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute -left-8 -top-10 h-40 w-40 rounded-full bg-emerald-300/25 blur-2xl"
@@ -505,7 +605,7 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
                       avatarInputRef.current?.click();
                     }}
                     aria-label="อัปโหลดรูปโปรไฟล์"
-                    className="absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#f97316] text-white shadow-sm transition hover:bg-[#ea580c] disabled:opacity-60"
+                    className={cameraBtnClass}
                   >
                     {isUploadingAvatar && (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -525,33 +625,72 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
                   )}
 
                   <div className="mt-2.5 flex justify-center">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11.5px] font-bold text-emerald-700 ring-1 ring-emerald-200">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    <span className={roleBadgeWrapClass}>
+                      {isAdminUser && <ShieldCheck className="h-3.5 w-3.5" />}
+                      {!isAdminUser && isPartnerUser && (
+                        <Store className="h-3.5 w-3.5 text-[#f97316]" />
+                      )}
+                      {!isAdminUser && !isPartnerUser && (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#0d9488]" />
+                      )}
                       <span>{verifiedBadgeText}</span>
                     </span>
                   </div>
 
-                  {/* 3 Compact Real Stats Pills */}
-                  <div className="mt-3.5 grid grid-cols-3 gap-1.5">
-                    <div className="rounded-xl border border-amber-200/70 bg-amber-50/70 px-1.5 py-2 text-center">
-                      <p className="flex items-center justify-center gap-0.5 text-[11px] font-extrabold text-amber-800">
-                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                        <span className="truncate">{averageRatingText}</span>
-                      </p>
+                  {/* 3 Role-Aware Compact Stats Pills */}
+                  {isPartnerUser && (
+                    <div className="mt-3.5 grid grid-cols-3 gap-1.5">
+                      <div className="rounded-xl border border-amber-200/70 bg-amber-50/70 px-1.5 py-2 text-center">
+                        <p className="flex items-center justify-center gap-0.5 text-[11px] font-extrabold text-amber-800">
+                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                          <span className="truncate">{averageRatingText}</span>
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-orange-200/70 bg-orange-50/70 px-1.5 py-2 text-center">
+                        <p className="flex items-center justify-center gap-1 text-[11px] font-bold text-[#c2410c]">
+                          <Store className="h-3 w-3 text-[#f97316]" />
+                          <span>{approvedShops.length} ร้าน</span>
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-slate-200/80 bg-slate-50 px-1.5 py-2 text-center">
+                        <p className="flex items-center justify-center gap-1 text-[11px] font-bold text-slate-700">
+                          <Bookmark className="h-3 w-3 text-slate-500" />
+                          <span>{bookmarkedListings.length} บันทึก</span>
+                        </p>
+                      </div>
                     </div>
-                    <div className="rounded-xl border border-slate-200/80 bg-slate-50 px-1.5 py-2 text-center">
-                      <p className="flex items-center justify-center gap-1 text-[11px] font-bold text-slate-700">
-                        <Wrench className="h-3 w-3 text-[#0d9488]" />
-                        <span>{approvedShops.length} ร้าน</span>
-                      </p>
+                  )}
+
+                  {!isPartnerUser && (
+                    <div className="mt-3.5 grid grid-cols-3 gap-1.5">
+                      <div className="rounded-xl border border-teal-200/70 bg-[#ecfdf5] px-1.5 py-2 text-center">
+                        <p className="flex items-center justify-center gap-0.5 text-[11px] font-bold text-[#0f766e]">
+                          <MapPin className="h-3 w-3 shrink-0 text-[#0d9488]" />
+                          <span className="truncate">
+                            {tambon || "ยังไม่ระบุ"}
+                          </span>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("orders");
+                        }}
+                        className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-1.5 py-2 text-center transition hover:bg-emerald-100"
+                      >
+                        <p className="flex items-center justify-center gap-1 text-[11px] font-bold text-emerald-800">
+                          <Package className="h-3 w-3 text-emerald-600" />
+                          <span>ออเดอร์</span>
+                        </p>
+                      </button>
+                      <div className="rounded-xl border border-orange-200/70 bg-orange-50/60 px-1.5 py-2 text-center">
+                        <p className="flex items-center justify-center gap-1 text-[11px] font-bold text-[#ea580c]">
+                          <Bookmark className="h-3 w-3" />
+                          <span>{bookmarkedListings.length} บันทึก</span>
+                        </p>
+                      </div>
                     </div>
-                    <div className="rounded-xl border border-orange-200/70 bg-orange-50/60 px-1.5 py-2 text-center">
-                      <p className="flex items-center justify-center gap-1 text-[11px] font-bold text-[#ea580c]">
-                        <Bookmark className="h-3 w-3" />
-                        <span>{bookmarkedListings.length} บันทึก</span>
-                      </p>
-                    </div>
-                  </div>
+                  )}
                 </div>
 
                 {/* Tab Navigation */}
@@ -568,6 +707,17 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
                   >
                     <User className="h-4 w-4 shrink-0" />
                     <span>ข้อมูลส่วนตัวและการติดต่อ</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("orders");
+                    }}
+                    className={getTabButtonClass("orders")}
+                  >
+                    <Package className="h-4 w-4 shrink-0" />
+                    <span>คำสั่งซื้อของฉัน</span>
                   </button>
 
                   <button
@@ -623,7 +773,7 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
                     <button
                       type="button"
                       onClick={() => {
-                        void handleSignOutClick();
+                        setShowLogoutConfirm(true);
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[13px] font-bold text-rose-600 transition hover:bg-rose-50"
                     >
@@ -638,13 +788,18 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
 
           {/* Right Column: Partner Hero Banner + Active Tab Panel */}
           <section className="space-y-4 lg:col-span-8">
-            {/* Vibrant Orange Partner Management Banner */}
+            {/* Role-Aware Hero Banner (Customer Hub vs Partner Studio) */}
             <div
               className={`flex flex-col justify-between gap-4 rounded-3xl p-5 text-white shadow-sm sm:flex-row sm:items-center sm:p-6 ${partnerBannerBg}`}
             >
               <div className="flex min-w-0 items-center gap-3.5">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
-                  <Store className="h-6 w-6 text-white" />
+                  {(primaryShop || isPartnerUser) && (
+                    <Store className="h-6 w-6 text-white" />
+                  )}
+                  {!primaryShop && !isPartnerUser && (
+                    <Package className="h-6 w-6 text-white" />
+                  )}
                 </div>
                 <div className="min-w-0">
                   <p className="text-[11.5px] font-bold text-white/90">
@@ -659,13 +814,54 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
                 </div>
               </div>
 
-              <Link
-                href={partnerBannerHref}
-                className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-xs font-extrabold text-[#ea580c] shadow-sm transition hover:bg-orange-50 sm:text-[13px]"
-              >
-                <span>{partnerBannerCta}</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+              {primaryShop && (
+                <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                  <Link
+                    href={partnerBannerHref}
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-xs font-extrabold text-[#ea580c] shadow-sm transition hover:bg-orange-50 sm:text-[13px]"
+                  >
+                    <span>{partnerBannerCta}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/partner/dashboard/orders"
+                    className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-white/40 bg-white/15 px-3.5 text-xs font-bold text-white backdrop-blur-xs transition hover:bg-white/25"
+                  >
+                    ออเดอร์เข้า
+                  </Link>
+                </div>
+              )}
+
+              {!primaryShop && isPartnerUser && (
+                <Link
+                  href={partnerBannerHref}
+                  className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-xs font-extrabold text-[#ea580c] shadow-sm transition hover:bg-orange-50 sm:text-[13px]"
+                >
+                  <span>{partnerBannerCta}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              )}
+
+              {!primaryShop && !isPartnerUser && (
+                <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("orders");
+                    }}
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-xs font-extrabold text-[#0f766e] shadow-sm transition hover:bg-emerald-50 sm:text-[13px]"
+                  >
+                    <span>{partnerBannerCta}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                  <Link
+                    href="/partner/register"
+                    className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-white/40 bg-white/15 px-3.5 text-xs font-bold text-white backdrop-blur-xs transition hover:bg-white/25"
+                  >
+                    สมัครเปิดร้าน
+                  </Link>
+                </div>
+              )}
             </div>
 
             {/* TAB 1: Personal Info & Contact */}
@@ -795,22 +991,36 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
                         <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#f97316]" />
                         <select
                           id="profile-area"
-                          value={state.preferences.selectedArea}
+                          value={tambon}
                           onChange={(event) => {
-                            setSelectedArea(
-                              event.target.value as SubDistrictId
-                            );
-                            showToast("บันทึกพื้นที่ประจำแล้ว", "success");
+                            const nextTambon = event.target.value;
+                            setTambon(nextTambon);
+                            const matchedArea = areas.find((area) => {
+                              return (
+                                area.id !== "all" &&
+                                area.shortName === nextTambon
+                              );
+                            });
+                            if (matchedArea) {
+                              setSelectedArea(
+                                matchedArea.id as SubDistrictId
+                              );
+                            }
                           }}
                           className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-10 pr-9 text-sm font-medium text-slate-900 focus:border-[#f97316] focus:outline-none"
                         >
-                          {areas.map((area) => {
-                            return (
-                              <option key={area.id} value={area.id}>
-                                {area.name}
-                              </option>
-                            );
-                          })}
+                          <option value="">เลือกตำบลของคุณ</option>
+                          {areas
+                            .filter((area) => {
+                              return area.id !== "all";
+                            })
+                            .map((area) => {
+                              return (
+                                <option key={area.id} value={area.shortName}>
+                                  {area.name}
+                                </option>
+                              );
+                            })}
                         </select>
                         <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       </div>
@@ -842,7 +1052,7 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
                     <p className="flex items-center gap-1.5 text-xs text-slate-500">
                       <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-500" />
                       <span>
-                        ข้อมูลเบอร์โทรและ LINE ID ช่วยให้การติดต่อและจัดการบัญชีสะดวกขึ้น
+                        ชื่อ-นามสกุล เบอร์โทร และตำบลจะถูกกรอกให้อัตโนมัติตอนจองคิวหรือสั่งซื้อสินค้า
                       </span>
                     </p>
                     <button
@@ -938,6 +1148,13 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
                     })}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* TAB: My Orders (Realtime Tracking) */}
+            {activeTab === "orders" && (
+              <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_30px_rgba(15,23,42,0.04)] sm:p-6">
+                <CustomerOrdersTab />
               </div>
             )}
 
@@ -1494,6 +1711,32 @@ export function ProfileView({ initialOwnedListings = [] }: ProfileViewProps) {
           </section>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={showLogoutConfirm}
+        title="ยืนยันออกจากระบบ"
+        description="คุณต้องการออกจากระบบบัญชีใกล้บ้านใช่หรือไม่? สามารถกลับเข้าสู่ระบบได้ทุกเมื่อ"
+        confirmLabel="ออกจากระบบ"
+        cancelLabel="ยกเลิก"
+        variant="danger"
+        isLoading={isSigningOut}
+        onCancel={() => {
+          setShowLogoutConfirm(false);
+        }}
+        onConfirm={() => {
+          void handleConfirmSignOut();
+        }}
+      />
+
+      <LoadingOverlay
+        isOpen={
+          isUploadingAvatar ||
+          isSavingProfile ||
+          isSavingPassword ||
+          isSigningOut
+        }
+        message={profileLoadingMessage}
+      />
     </div>
   );
 }

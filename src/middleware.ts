@@ -87,13 +87,15 @@ export async function middleware(request: NextRequest) {
   const isPartnerDashboardRoute = pathname.startsWith("/partner/dashboard");
   const isProfileRoute = pathname.startsWith("/profile");
   const isNotificationsRoute = pathname.startsWith("/notifications");
+  const isOrdersRoute = pathname.startsWith("/orders/");
 
   if (
     !isAdminRoute &&
     !isPartnerRegisterRoute &&
     !isPartnerDashboardRoute &&
     !isProfileRoute &&
-    !isNotificationsRoute
+    !isNotificationsRoute &&
+    !isOrdersRoute
   ) {
     return response;
   }
@@ -117,7 +119,7 @@ export async function middleware(request: NextRequest) {
       .eq("id", user.id)
       .maybeSingle();
 
-    let role = "partner";
+    let role = "user";
     if (!error && profile && typeof profile.role === "string") {
       role = profile.role;
     }

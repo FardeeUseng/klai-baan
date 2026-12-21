@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   BadgeCheck,
   Banknote,
   Bookmark,
+  CalendarCheck,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -19,13 +21,17 @@ import {
   PenLine,
   Phone,
   Send,
+  Share2,
   ShieldCheck,
   ShoppingCart,
   Sparkles,
   Star,
   X,
 } from "lucide-react";
+import { AuthGateModal } from "@/components/auth/AuthGateModal";
 import { CategoryIcon } from "@/components/home/CategoryIcon";
+import { OrderBookingModal } from "@/components/orders/OrderBookingModal";
+import { ShopCoverPlaceholder } from "@/components/ui/ShopCoverPlaceholder";
 import { QUICK_TAGS } from "@/data/mockData";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import {
@@ -137,7 +143,9 @@ export function PartnerDetailScreen({
   listingId,
   expectedMode,
 }: PartnerDetailScreenProps) {
+  const router = useRouter();
   const {
+    authUser,
     dataSource,
     state,
     listings,
@@ -164,12 +172,40 @@ export function PartnerDetailScreen({
   const [singleLightboxPhoto, setSingleLightboxPhoto] =
     useState<PortfolioItem | null>(null);
   const [isShopLinkCopied, setIsShopLinkCopied] = useState(false);
+  const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
+  const [isAuthGateOpen, setIsAuthGateOpen] = useState(false);
 
   useBodyScrollLock(lightboxIndex !== null || singleLightboxPhoto !== null);
 
   const listing = useMemo(() => {
     return resolveListing(listings, listingId);
   }, [listings, listingId]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !listing) {
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("openOrder") !== "1") {
+      return;
+    }
+    params.delete("openOrder");
+    const nextSearch = params.toString();
+    let cleanUrl = window.location.pathname;
+    if (nextSearch.length > 0) {
+      cleanUrl = `${window.location.pathname}?${nextSearch}`;
+    }
+    router.replace(cleanUrl, { scroll: false });
+
+    if (!authUser) {
+      setIsAuthGateOpen(true);
+      return;
+    }
+    if (listing.ownerId && authUser.id === listing.ownerId) {
+      return;
+    }
+    setIsOrderModalOpen(true);
+  }, [listing, authUser, router]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -291,6 +327,22 @@ export function PartnerDetailScreen({
   const resolvedMode = expectedMode ?? listing.mode;
   const isMarket = listing.mode === "market";
   const isBookmarked = state.bookmarkedListingIds.includes(listing.id);
+  const isListingOwner = Boolean(
+    authUser && listing.ownerId && authUser.id === listing.ownerId
+  );
+  const orderReturnPath = `${getShopPath(listing)}?openOrder=1`;
+
+  function handleOpenOrderFlow() {
+    if (!authUser) {
+      setIsAuthGateOpen(true);
+      return;
+    }
+    if (isListingOwner) {
+      showToast("นี่คือร้านค้าของคุณ");
+      return;
+    }
+    setIsOrderModalOpen(true);
+  }
 
   let modeBreadcrumbLabel = "หาช่าง & แรงงาน";
   let modeBreadcrumbHref = "/?mode=service";
@@ -344,9 +396,9 @@ export function PartnerDetailScreen({
   const categoryMeta = getCategoryById(listing.categoryId);
   const areaMeta = getAreaById(listing.areaId);
 
-  let heroCoverUrl = listing.coverUrl;
-  if (!heroCoverUrl || heroCoverUrl.trim().length === 0) {
-    heroCoverUrl = listing.imageUrl;
+  let heroCoverUrl = "";
+  if (listing.coverUrl && listing.coverUrl.trim().length > 0) {
+    heroCoverUrl = listing.coverUrl.trim();
   }
 
   let avatarRingClass =
@@ -413,14 +465,21 @@ export function PartnerDetailScreen({
     });
   }
 
-  function handleShare() {
+  function getCanonicalShareUrl(): string {
+    if (typeof window === "undefined") {
+      return "";
+    }
+    if (listing) {
+      return `${window.location.origin}${getShopPath(listing)}`;
+    }
+    return window.location.href;
+  }
+
+  function handleCopyShopLink() {
     if (typeof window === "undefined") {
       return;
     }
-    let shareUrl = window.location.href;
-    if (listing) {
-      shareUrl = `${window.location.origin}${getShopPath(listing)}`;
-    }
+    const shareUrl = getCanonicalShareUrl();
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard
         .writeText(shareUrl)
@@ -436,7 +495,41 @@ export function PartnerDetailScreen({
         });
       return;
     }
-    showToast("แชร์ลิงก์: " + shareUrl);
+    showToast("คัดลอกลิงก์: " + shareUrl);
+  }
+
+  function handleNativeShare() {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const shareUrl = getCanonicalShareUrl();
+    if (navigator.share && listing) {
+      navigator
+        .share({
+          title: listing.name,
+          text: `${listing.name} • ${listing.priceDisplay} (${areaMeta.shortName} อ.แว้ง)`,
+          url: shareUrl,
+        })
+        .catch(() => {
+          // user dismissed share dialog
+        });
+      return;
+    }
+    handleCopyShopLink();
+  }
+
+  let saveButtonClass =
+    "inline-flex h-10 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2 text-[11.5px] font-bold text-slate-700 shadow-xs transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800";
+  if (isBookmarked) {
+    saveButtonClass =
+      "inline-flex h-10 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-amber-300 bg-amber-50 px-2 text-[11.5px] font-extrabold text-amber-800 shadow-xs transition hover:bg-amber-100";
+  }
+
+  let copyButtonClass =
+    "inline-flex h-10 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2 text-[11.5px] font-bold text-slate-700 shadow-xs transition hover:border-teal-300 hover:bg-[#ecfdf5] hover:text-[#0f766e]";
+  if (isShopLinkCopied) {
+    copyButtonClass =
+      "inline-flex h-10 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[#0d9488] bg-[#ecfdf5] px-2 text-[11.5px] font-extrabold text-[#0f766e] shadow-xs transition";
   }
 
   function handleCallClick() {
@@ -544,28 +637,6 @@ export function PartnerDetailScreen({
         <h1 className="min-w-0 flex-1 truncate text-[15.5px] font-extrabold text-slate-900">
           {listing.name}
         </h1>
-        <button
-          type="button"
-          onClick={() => {
-            handleShare();
-          }}
-          aria-label="คัดลอกลิงก์ร้าน"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"
-        >
-          {isShopLinkCopied && <Check className="h-4.5 w-4.5 text-[#0d9488]" />}
-          {!isShopLinkCopied && <Link2 className="h-4.5 w-4.5" />}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            toggleBookmarkListing(listing.id);
-          }}
-          aria-label="บันทึกรายการโปรด"
-          aria-pressed={isBookmarked}
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-slate-100"
-        >
-          <Bookmark className={bookmarkIconClass} />
-        </button>
       </header>
 
       {/* Main Content Container */}
@@ -586,33 +657,6 @@ export function PartnerDetailScreen({
             <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
             <span className="font-bold text-slate-800">{listing.name}</span>
           </nav>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                handleShare();
-              }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 shadow-xs transition hover:border-teal-200 hover:bg-[#ecfdf5] hover:text-[#0f766e]"
-            >
-              {isShopLinkCopied && <Check className="h-3.5 w-3.5 text-[#0d9488]" />}
-              {!isShopLinkCopied && <Link2 className="h-3.5 w-3.5" />}
-              {isShopLinkCopied && <span>คัดลอกแล้ว</span>}
-              {!isShopLinkCopied && <span>คัดลอกลิงก์ร้าน</span>}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                toggleBookmarkListing(listing.id);
-              }}
-              aria-pressed={isBookmarked}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 shadow-xs transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800"
-            >
-              <Bookmark className={bookmarkIconClass} />
-              {isBookmarked && <span>บันทึกแล้ว</span>}
-              {!isBookmarked && <span>บันทึกร้าน</span>}
-            </button>
-          </div>
         </div>
 
         {/* 12-Column Responsive Split Grid */}
@@ -627,12 +671,15 @@ export function PartnerDetailScreen({
               <div
                 className={`relative h-[196px] w-full overflow-hidden sm:h-[240px] lg:h-[260px] ${heroBgGradient}`}
               >
-                {heroCoverUrl && (
+                {heroCoverUrl.length > 0 && (
                   <img
                     src={heroCoverUrl}
                     alt={`ภาพปก ${listing.name}`}
                     className={heroCoverObjectClass}
                   />
+                )}
+                {heroCoverUrl.length === 0 && (
+                  <ShopCoverPlaceholder isMarket={isMarket} />
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-900/20 to-slate-900/20" />
 
@@ -708,6 +755,53 @@ export function PartnerDetailScreen({
                       </span>
                     </div>
                   </div>
+                </div>
+
+                {/* Prominent Share / Copy Link / Save Action Strip (Mobile & Tablet — Desktop uses sticky contact card) */}
+                <div
+                  aria-label="แชร์ คัดลอกลิงก์ และบันทึกร้าน"
+                  className="mt-4 grid grid-cols-3 gap-2 lg:hidden"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleNativeShare();
+                    }}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-xs transition hover:border-teal-300 hover:bg-[#ecfdf5] hover:text-[#0f766e]"
+                  >
+                    <Share2 className="h-3.5 w-3.5 shrink-0 text-[#0d9488]" />
+                    <span>แชร์</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleCopyShopLink();
+                    }}
+                    className={copyButtonClass}
+                  >
+                    {isShopLinkCopied && (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#0d9488]" />
+                    )}
+                    {!isShopLinkCopied && (
+                      <Link2 className="h-3.5 w-3.5 shrink-0 text-[#0d9488]" />
+                    )}
+                    {isShopLinkCopied && <span>คัดลอกแล้ว</span>}
+                    {!isShopLinkCopied && <span>คัดลอกลิงก์</span>}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleBookmarkListing(listing.id);
+                    }}
+                    aria-pressed={isBookmarked}
+                    className={saveButtonClass}
+                  >
+                    <Bookmark className={bookmarkIconClass} />
+                    {isBookmarked && <span>บันทึกแล้ว</span>}
+                    {!isBookmarked && <span>บันทึก</span>}
+                  </button>
                 </div>
 
                 {/* Quick Info Strip */}
@@ -808,18 +902,55 @@ export function PartnerDetailScreen({
                       <span>ทัก LINE</span>
                     </a>
                   </div>
-                  {isMarket && (
+                  {isListingOwner && (
+                    <div className="space-y-2 rounded-2xl border border-teal-200/80 bg-[#ecfdf5] p-3 text-center">
+                      <p className="text-xs font-bold text-[#0f766e]">
+                        นี่คือร้านค้าของคุณ
+                      </p>
+                      <Link
+                        href="/partner/dashboard/orders"
+                        className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-[#0d9488] px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#0f766e]"
+                      >
+                        จัดการออเดอร์ร้านนี้ →
+                      </Link>
+                    </div>
+                  )}
+                  {!isListingOwner && !isMarket && (
                     <button
                       type="button"
                       onClick={() => {
-                        addListingToCart(listing);
-                        openCheckout();
+                        handleOpenOrderFlow();
                       }}
                       className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-4 text-[13.5px] font-extrabold text-white shadow-sm transition hover:opacity-95"
                     >
-                      <ShoppingCart className="h-4 w-4" />
-                      <span>สั่งซื้อผ่านตลาดชุมชน</span>
+                      <CalendarCheck className="h-4 w-4" />
+                      <span>จองคิวบริการในระบบ</span>
                     </button>
+                  )}
+                  {!isListingOwner && isMarket && (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleOpenOrderFlow();
+                        }}
+                        className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-4 text-[13px] font-extrabold text-white shadow-sm transition hover:opacity-95"
+                      >
+                        <CalendarCheck className="h-4 w-4" />
+                        <span>สั่งซื้อสินค้าในระบบ</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          addListingToCart(listing);
+                          openCheckout();
+                        }}
+                        className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50 px-4 text-[13px] font-extrabold text-[#ea580c] transition hover:bg-orange-100"
+                      >
+                        <ShoppingCart className="h-4 w-4" />
+                        <span>ใส่ตะกร้ารอบส่ง</span>
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -1455,19 +1586,91 @@ export function PartnerDetailScreen({
                     <span>ทัก LINE โดยตรง</span>
                   </a>
 
-                  {isMarket && (
+                  {isListingOwner && (
+                    <div className="space-y-2 rounded-2xl border border-teal-200/80 bg-[#ecfdf5] p-3.5 text-center">
+                      <p className="text-xs font-bold text-[#0f766e]">
+                        นี่คือร้านค้าของคุณ
+                      </p>
+                      <Link
+                        href="/partner/dashboard/orders"
+                        className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-[#0d9488] px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#0f766e]"
+                      >
+                        จัดการออเดอร์ร้านนี้ →
+                      </Link>
+                    </div>
+                  )}
+
+                  {!isListingOwner && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleOpenOrderFlow();
+                      }}
+                      className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-4 text-[13.5px] font-extrabold text-white shadow-sm transition hover:opacity-95 active:scale-[0.98]"
+                    >
+                      <CalendarCheck className="h-4 w-4 shrink-0" />
+                      {isMarket && <span>สั่งซื้อสินค้าในระบบ</span>}
+                      {!isMarket && <span>จองคิวบริการในระบบ</span>}
+                    </button>
+                  )}
+
+                  {!isListingOwner && isMarket && (
                     <button
                       type="button"
                       onClick={() => {
                         addListingToCart(listing);
                         openCheckout();
                       }}
-                      className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-4 text-[13.5px] font-extrabold text-white shadow-sm transition hover:opacity-95 active:scale-[0.98]"
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 text-[13px] font-extrabold text-[#ea580c] transition hover:bg-orange-100 active:scale-[0.98]"
                     >
                       <ShoppingCart className="h-4 w-4 shrink-0" />
-                      <span>สั่งซื้อผ่านตลาดชุมชน</span>
+                      <span>ใส่ตะกร้ารอบส่ง 16:30</span>
                     </button>
                   )}
+                </div>
+
+                {/* Sticky Share / Copy / Save Actions */}
+                <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleNativeShare();
+                    }}
+                    className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-[#faf8f5] px-2 text-[11.5px] font-bold text-slate-700 transition hover:border-teal-300 hover:bg-[#ecfdf5] hover:text-[#0f766e]"
+                  >
+                    <Share2 className="h-3.5 w-3.5 shrink-0 text-[#0d9488]" />
+                    <span>แชร์</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleCopyShopLink();
+                    }}
+                    className={copyButtonClass}
+                  >
+                    {isShopLinkCopied && (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#0d9488]" />
+                    )}
+                    {!isShopLinkCopied && (
+                      <Link2 className="h-3.5 w-3.5 shrink-0 text-[#0d9488]" />
+                    )}
+                    {isShopLinkCopied && <span>คัดลอกแล้ว</span>}
+                    {!isShopLinkCopied && <span>คัดลอก</span>}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleBookmarkListing(listing.id);
+                    }}
+                    aria-pressed={isBookmarked}
+                    className={saveButtonClass}
+                  >
+                    <Bookmark className={bookmarkIconClass} />
+                    {isBookmarked && <span>บันทึกแล้ว</span>}
+                    {!isBookmarked && <span>บันทึก</span>}
+                  </button>
                 </div>
 
                 <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500">
@@ -1578,6 +1781,24 @@ export function PartnerDetailScreen({
           </div>
         </div>
       )}
+
+      <AuthGateModal
+        isOpen={isAuthGateOpen}
+        shopName={listing.name}
+        isMarket={isMarket}
+        returnPath={orderReturnPath}
+        onClose={() => {
+          setIsAuthGateOpen(false);
+        }}
+      />
+
+      <OrderBookingModal
+        isOpen={isOrderModalOpen}
+        listing={listing}
+        onClose={() => {
+          setIsOrderModalOpen(false);
+        }}
+      />
     </div>
   );
 }

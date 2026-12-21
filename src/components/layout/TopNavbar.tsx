@@ -5,10 +5,11 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDown,
+  ClipboardList,
   Home,
   LogIn,
-  LogOut,
   MapPin,
+  Package,
   Search,
   ShieldCheck,
   Sparkles,
@@ -43,7 +44,6 @@ export function TopNavbar() {
     listings,
     pendingPartners,
     authUser,
-    signOut,
     setSelectedArea,
     setActiveMode,
     setSelectedCategory,
@@ -87,6 +87,21 @@ export function TopNavbar() {
   const isAdmin = pathname.startsWith("/admin");
 
   let isRegisteredPartner = false;
+  let isAdminUser = false;
+  let isPartnerMode = false;
+  let canManageShop = false;
+  let roleBadgeClass =
+    "rounded-full bg-[#0d9488] px-1.5 py-0.5 text-[9.5px] font-bold text-white xl:hidden";
+  let roleTextClass = "block text-[9.5px] font-extrabold text-[#0f766e]";
+  let topStripClass =
+    "h-[3px] w-full bg-gradient-to-r from-[#0f766e] via-[#10b981] to-[#14b8a6]";
+  let headerSurfaceClass =
+    "relative border-b border-teal-100/90 bg-white/95 shadow-[0_8px_28px_rgba(15,118,110,0.07)] backdrop-blur-xl";
+  let profilePillClass =
+    "flex shrink-0 items-center gap-2 rounded-full border border-teal-200/80 bg-gradient-to-r from-emerald-50/90 to-white py-1 pl-1 pr-2.5 shadow-xs transition hover:border-[#0d9488]/60 hover:shadow-sm xl:pr-3";
+  let modeChipLabel = "";
+  let modeChipClass = "";
+
   if (authUser) {
     const hasApprovedListing = listings.some((item) => {
       return item.ownerId === authUser.id;
@@ -95,6 +110,38 @@ export function TopNavbar() {
       return item.ownerId === authUser.id;
     });
     isRegisteredPartner = hasApprovedListing || hasPendingListing;
+    isAdminUser = authUser.role === "admin";
+    isPartnerMode =
+      !isAdminUser && (authUser.role === "partner" || isRegisteredPartner);
+    canManageShop = isPartnerMode || isAdminUser;
+
+    if (isAdminUser) {
+      roleBadgeClass =
+        "rounded-full bg-slate-900 px-1.5 py-0.5 text-[9.5px] font-bold text-white xl:hidden";
+      roleTextClass = "block text-[9.5px] font-extrabold text-slate-800";
+      topStripClass =
+        "h-[4px] w-full bg-gradient-to-r from-slate-900 via-[#0f766e] to-[#10b981]";
+      headerSurfaceClass =
+        "relative border-b border-slate-300/90 bg-white/95 shadow-[0_8px_28px_rgba(15,23,42,0.09)] backdrop-blur-xl";
+      profilePillClass =
+        "flex shrink-0 items-center gap-2 rounded-full border border-slate-300 bg-slate-100/90 py-1 pl-1 pr-2.5 shadow-xs transition hover:border-slate-500 hover:shadow-sm xl:pr-3";
+      modeChipLabel = "โหมดผู้ดูแล";
+      modeChipClass =
+        "hidden rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white lg:inline-flex";
+    } else if (isPartnerMode) {
+      roleBadgeClass =
+        "rounded-full bg-[#f97316] px-1.5 py-0.5 text-[9.5px] font-bold text-white xl:hidden";
+      roleTextClass = "block text-[9.5px] font-extrabold text-[#ea580c]";
+      topStripClass =
+        "h-[4px] w-full bg-gradient-to-r from-[#c2410c] via-[#f97316] to-[#fbbf24]";
+      headerSurfaceClass =
+        "relative border-b border-orange-200/90 bg-[#fffaf5]/95 shadow-[0_8px_28px_rgba(234,88,12,0.09)] backdrop-blur-xl";
+      profilePillClass =
+        "flex shrink-0 items-center gap-2 rounded-full border border-orange-200 bg-orange-50/90 py-1 pl-1 pr-2.5 shadow-xs transition hover:border-[#f97316]/70 hover:shadow-sm xl:pr-3";
+      modeChipLabel = "โหมดร้านค้า";
+      modeChipClass =
+        "hidden rounded-full border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold text-[#c2410c] lg:inline-flex";
+    }
   }
 
   let userDisplayLabel = "";
@@ -187,12 +234,15 @@ export function TopNavbar() {
     return `${base} opacity-75`;
   }
 
+  const isPartnerOrders = pathname.startsWith("/partner/dashboard/orders");
+  const isPartnerDashboardOnly = isPartnerDashboard && !isPartnerOrders;
+
   return (
     <header className="sticky top-0 z-40 hidden md:block">
-      {/* Slim emerald-to-orange community signature strip */}
-      <div className="h-[3px] w-full bg-gradient-to-r from-[#0f766e] via-[#10b981] via-55% to-[#f97316]" />
+      {/* Role-aware top signature strip */}
+      <div className={topStripClass} />
 
-      <div className="relative border-b border-teal-100/90 bg-white/95 shadow-[0_8px_28px_rgba(15,118,110,0.07)] backdrop-blur-xl">
+      <div className={headerSurfaceClass}>
         {/* Ambient Hala-Bala Waeng tint & subtle flying hornbill silhouettes */}
         <div
           aria-hidden="true"
@@ -225,9 +275,14 @@ export function TopNavbar() {
                   <span className="text-[16px] font-extrabold tracking-tight text-slate-900">
                     ใกล้บ้าน
                   </span>
-                  <span className="hidden rounded-full bg-teal-50 px-1.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-[#0f766e] ring-1 ring-teal-200/70 2xl:inline-block">
-                    KlaiBaan
-                  </span>
+                  {modeChipLabel.length > 0 && (
+                    <span className={modeChipClass}>{modeChipLabel}</span>
+                  )}
+                  {modeChipLabel.length === 0 && (
+                    <span className="hidden rounded-full bg-teal-50 px-1.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-[#0f766e] ring-1 ring-teal-200/70 2xl:inline-block">
+                      KlaiBaan
+                    </span>
+                  )}
                 </div>
                 <p className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-[11px] font-bold text-[#ea580c]">
                   <HornbillIcon className="h-3.5 w-3.5 shrink-0 text-[#f97316]" />
@@ -329,34 +384,57 @@ export function TopNavbar() {
                 </Link>
               )}
 
-              <Link
-                href="/partner/dashboard"
-                className={getNavPillClass(isPartnerDashboard, "orange")}
-              >
-                <Store
-                  className={getNavIconClass(isPartnerDashboard, "orange")}
-                />
-                <span>จัดการร้าน</span>
-              </Link>
+              {canManageShop && (
+                <>
+                  <Link
+                    href="/partner/dashboard"
+                    className={getNavPillClass(isPartnerDashboardOnly, "orange")}
+                  >
+                    <Store
+                      className={getNavIconClass(isPartnerDashboardOnly, "orange")}
+                    />
+                    <span>จัดการร้าน</span>
+                  </Link>
+                  <Link
+                    href="/partner/dashboard/orders"
+                    className={getNavPillClass(isPartnerOrders, "orange")}
+                  >
+                    <ClipboardList
+                      className={getNavIconClass(isPartnerOrders, "orange")}
+                    />
+                    <span>ออเดอร์เข้า</span>
+                  </Link>
+                </>
+              )}
 
-              <Link
-                href="/admin"
-                className={getNavPillClass(isAdmin, "teal")}
-              >
-                <ShieldCheck className={getNavIconClass(isAdmin, "teal")} />
-                <span>แอดมิน</span>
-              </Link>
+              {isAdminUser && (
+                <Link
+                  href="/admin"
+                  className={getNavPillClass(isAdmin, "teal")}
+                >
+                  <ShieldCheck className={getNavIconClass(isAdmin, "teal")} />
+                  <span>แอดมิน</span>
+                </Link>
+              )}
             </nav>
 
             <div className="flex shrink-0 items-center gap-1.5 border-l border-slate-200/90 pl-2.5">
               {!authUser && (
-                <Link
-                  href="/login"
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#0d9488] to-[#0f766e] px-4 text-[12.5px] font-bold text-white shadow-[0_6px_16px_rgba(13,148,136,0.28)] transition hover:brightness-105"
-                >
-                  <LogIn className="h-3.5 w-3.5" />
-                  <span>เข้าสู่ระบบ</span>
-                </Link>
+                <>
+                  <Link
+                    href="/register"
+                    className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-teal-200 bg-white px-3.5 text-[12.5px] font-bold text-[#0f766e] shadow-xs transition hover:border-[#0d9488] hover:bg-[#ecfdf5]"
+                  >
+                    สมัครสมาชิก
+                  </Link>
+                  <Link
+                    href="/login"
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#0d9488] to-[#0f766e] px-4 text-[12.5px] font-bold text-white shadow-[0_6px_16px_rgba(13,148,136,0.28)] transition hover:brightness-105"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    <span>เข้าสู่ระบบ</span>
+                  </Link>
+                </>
               )}
 
               {authUser && (
@@ -364,7 +442,7 @@ export function TopNavbar() {
                   <Link
                     href="/profile"
                     aria-label="โปรไฟล์สมาชิก"
-                    className="flex shrink-0 items-center gap-2 rounded-full border border-teal-200/80 bg-gradient-to-r from-emerald-50/90 to-white py-1 pl-1 pr-2.5 shadow-xs transition hover:border-[#0d9488]/60 hover:shadow-sm xl:pr-3"
+                    className={profilePillClass}
                   >
                     <DefaultAvatar
                       src={authUser.avatarUrl}
@@ -376,32 +454,25 @@ export function TopNavbar() {
                       <span className="block max-w-[96px] truncate text-[11.5px] font-bold text-slate-900 2xl:max-w-[132px]">
                         {userDisplayLabel}
                       </span>
-                      <span className="block text-[9.5px] font-extrabold text-[#0f766e]">
+                      <span className={roleTextClass}>
                         {getRoleDisplayLabel(authUser.role)}
                       </span>
                     </span>
-                    <span className="rounded-full bg-[#0d9488] px-1.5 py-0.5 text-[9.5px] font-bold text-white xl:hidden">
+                    <span className={roleBadgeClass}>
                       {getRoleDisplayLabel(authUser.role)}
                     </span>
                   </Link>
 
-                  <NotificationDropdown variant="desktop" />
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const ok = await signOut();
-                      if (ok) {
-                        router.push("/");
-                        router.refresh();
-                      }
-                    }}
-                    title="ออกจากระบบ"
-                    aria-label="ออกจากระบบ"
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-600 shadow-xs transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                  <Link
+                    href="/profile?tab=orders"
+                    title="คำสั่งซื้อของฉัน"
+                    aria-label="คำสั่งซื้อของฉัน"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-700 shadow-xs transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#ea580c]"
                   >
-                    <LogOut className="h-3.5 w-3.5" />
-                  </button>
+                    <Package className="h-4 w-4" />
+                  </Link>
+
+                  <NotificationDropdown variant="desktop" />
                 </>
               )}
             </div>

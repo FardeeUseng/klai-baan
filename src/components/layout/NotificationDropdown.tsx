@@ -241,16 +241,16 @@ export function NotificationDropdown({
           </div>
 
           {/* Dropdown Footer */}
-          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/80 px-4 py-2.5">
-            <button
-              type="button"
+          <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-4 py-2.5">
+            <Link
+              href="/profile?tab=orders"
               onClick={() => {
                 setIsOpen(false);
               }}
-              className="text-[11.5px] font-semibold text-slate-500 transition hover:text-slate-800"
+              className="text-[11.5px] font-bold text-[#ea580c] transition hover:underline"
             >
-              ปิดหน้าต่าง
-            </button>
+              คำสั่งซื้อของฉัน
+            </Link>
             <Link
               href="/notifications"
               onClick={() => {

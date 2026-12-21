@@ -9,19 +9,21 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Loader2,
   MapPin,
   Minus,
   Package,
   Plus,
-  ShieldCheck,
   ShoppingCart,
   Smartphone,
   Store,
   X,
 } from "lucide-react";
+import { createOrderAction as createTrackedOrderAction } from "@/app/actions/orders";
 import { DELIVERY_SLOT_OPTIONS } from "@/data/mockData";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { getAreaById, validateThaiPhone } from "@/lib/format";
+import { isUuid } from "@/lib/supabase/types";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import type {
   DeliverySlotId,
@@ -29,6 +31,10 @@ import type {
   SubDistrictId,
   SubmittedMarketOrder,
 } from "@/types/klaibaan";
+import {
+  OrderType,
+  PaymentMethod as TrackedPaymentMethod,
+} from "@/types/order";
 
 function summarizeShortItemNames(names: string[]): string {
   const shortNames = names.map((fullName) => {
@@ -56,8 +62,10 @@ export function MarketCheckoutScreen({
 }: MarketCheckoutScreenProps) {
   const router = useRouter();
   const {
+    authUser,
     areas,
     state,
+    refreshFromSupabase,
     updateCartItemQty,
     restoreDefaultCart,
     submitMarketOrder,
@@ -103,6 +111,7 @@ export function MarketCheckoutScreen({
   const [nameError, setNameError] = useState("");
   const [addressError, setAddressError] = useState("");
   const [isMobileItemsOpen, setIsMobileItemsOpen] = useState(false);
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [confirmedOrder, setConfirmedOrder] =
     useState<SubmittedMarketOrder | null>(null);
 
@@ -215,7 +224,7 @@ export function MarketCheckoutScreen({
     setPhoneError(check.errorMessage);
   }
 
-  function handleSubmitOrder(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmitOrder(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (cartItems.length === 0) {
@@ -260,6 +269,64 @@ export function MarketCheckoutScreen({
       return;
     }
 
+    const primaryListingId = cartItems[0].listingId;
+    let serverOrderCode: string | undefined = undefined;
+
+    if (isUuid(primaryListingId)) {
+      if (!authUser) {
+        showToast(
+          "กรุณาเข้าสู่ระบบก่อนยืนยันคำสั่งซื้อ เพื่อติดตามสถานะได้แบบเรียลไทม์",
+          "warning"
+        );
+        if (onClose) {
+          onClose();
+        }
+        router.push("/login?next=%2Fmarket%2Fcheckout");
+        return;
+      }
+
+      let subtotal = 0;
+      const summaryParts: string[] = [];
+      for (const item of cartItems) {
+        subtotal += item.unitPrice * item.quantity;
+        summaryParts.push(`${item.name} x${item.quantity}`);
+      }
+
+      let trackedPayment = TrackedPaymentMethod.Cash;
+      if (paymentMethod === "promptpay") {
+        trackedPayment = TrackedPaymentMethod.PromptPay;
+      }
+
+      const selectedAreaObj = getAreaById(areaId);
+      setIsSubmittingOrder(true);
+      try {
+        const result = await createTrackedOrderAction({
+          listingId: primaryListingId,
+          orderType: OrderType.Market,
+          paymentMethod: trackedPayment,
+          itemsSummary: summaryParts.join(", "),
+          scheduledAt: selectedSlot.label,
+          serviceAddress: cleanAddress,
+          subDistrict: selectedAreaObj.shortName,
+          customerName: cleanName,
+          customerPhone: phoneCheck.digits,
+          totalAmount: subtotal,
+        });
+
+        if (!result.ok || !result.data) {
+          showToast(result.message, "error");
+          return;
+        }
+        serverOrderCode = result.data.orderCode;
+        void refreshFromSupabase();
+      } catch {
+        showToast("ไม่สามารถส่งคำสั่งซื้อได้ กรุณาลองใหม่อีกครั้ง", "error");
+        return;
+      } finally {
+        setIsSubmittingOrder(false);
+      }
+    }
+
     const created = submitMarketOrder({
       slotId: selectedSlot.id,
       slotLabel: selectedSlot.label,
@@ -269,6 +336,7 @@ export function MarketCheckoutScreen({
       phone: phoneCheck.digits,
       paymentMethod,
       note: "",
+      serverOrderCode,
     });
 
     if (created) {
@@ -471,18 +539,34 @@ export function MarketCheckoutScreen({
             </div>
 
             <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-              <Link
-                href="/admin"
-                onClick={() => {
-                  if (onClose) {
-                    onClose();
-                  }
-                }}
-                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0d9488] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f766e]"
-              >
-                <ShieldCheck className="h-4 w-4" />
-                <span>ดูสรุปรอบส่ง (แอดมิน)</span>
-              </Link>
+              {confirmedOrder.id.startsWith("KB-") && (
+                <Link
+                  href={`/orders/${confirmedOrder.id}`}
+                  onClick={() => {
+                    if (onClose) {
+                      onClose();
+                    }
+                  }}
+                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-4 text-sm font-bold text-white shadow-sm transition hover:brightness-105"
+                >
+                  <Package className="h-4 w-4" />
+                  <span>ติดตามคำสั่งซื้อเรียลไทม์</span>
+                </Link>
+              )}
+              {!confirmedOrder.id.startsWith("KB-") && (
+                <Link
+                  href="/profile?tab=orders"
+                  onClick={() => {
+                    if (onClose) {
+                      onClose();
+                    }
+                  }}
+                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0d9488] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f766e]"
+                >
+                  <Package className="h-4 w-4" />
+                  <span>ดูประวัติคำสั่งซื้อ</span>
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -1029,9 +1113,13 @@ export function MarketCheckoutScreen({
 
                 <button
                   type="submit"
-                  className="mt-4 inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#f97316] px-4 text-[15px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98]"
+                  disabled={isSubmittingOrder}
+                  className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f97316] px-4 text-[15px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98] disabled:opacity-60"
                 >
-                  ยืนยันคำสั่งซื้อ
+                  {isSubmittingOrder && (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  )}
+                  <span>ยืนยันคำสั่งซื้อ</span>
                 </button>
 
                 <p className="mt-2.5 text-center text-[11.5px] text-slate-500">
@@ -1053,9 +1141,13 @@ export function MarketCheckoutScreen({
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex h-12 min-w-[180px] items-center justify-center rounded-xl bg-[#f97316] px-6 text-[15px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c]"
+                  disabled={isSubmittingOrder}
+                  className="inline-flex h-12 min-w-[180px] items-center justify-center gap-2 rounded-xl bg-[#f97316] px-6 text-[15px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] disabled:opacity-60"
                 >
-                  ยืนยันคำสั่งซื้อ
+                  {isSubmittingOrder && (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  )}
+                  <span>ยืนยันคำสั่งซื้อ</span>
                 </button>
               </div>
             </section>
@@ -1078,9 +1170,13 @@ export function MarketCheckoutScreen({
               <button
                 type="submit"
                 form="market-checkout-form"
-                className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#f97316] px-5 text-[14px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98]"
+                disabled={isSubmittingOrder}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#f97316] px-5 text-[14px] font-extrabold text-white shadow-sm transition hover:bg-[#ea580c] active:scale-[0.98] disabled:opacity-60"
               >
-                ยืนยันสั่งซื้อ
+                {isSubmittingOrder && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                <span>ยืนยันสั่งซื้อ</span>
               </button>
             </div>
           </div>

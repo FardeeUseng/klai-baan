@@ -323,7 +323,7 @@ export function mapListingRowToItem(row: SupabaseListingRow): ListingItem {
   if (row.avatar_url && row.avatar_url.trim().length > 0) {
     avatarUrl = row.avatar_url.trim();
   }
-  let coverUrl = defaultImage;
+  let coverUrl = "";
   if (row.cover_image_url && row.cover_image_url.trim().length > 0) {
     coverUrl = row.cover_image_url.trim();
   }

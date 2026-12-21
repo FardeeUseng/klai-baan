@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bell, Home, LogIn, Store, User, Wrench } from "lucide-react";
+import {
+  Bell,
+  Home,
+  LogIn,
+  ShieldCheck,
+  Store,
+  User,
+  Wrench,
+} from "lucide-react";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { buildHomeUrl, parseFeedModeParam } from "@/lib/queryParams";
 import type { FeedMode } from "@/types/klaibaan";
@@ -11,8 +19,14 @@ export function BottomNav() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { authUser, setActiveMode, setSelectedCategory, unreadNotificationCount } =
-    useKlaiBaan();
+  const {
+    authUser,
+    listings,
+    pendingPartners,
+    setActiveMode,
+    setSelectedCategory,
+    unreadNotificationCount,
+  } = useKlaiBaan();
 
   if (
     pathname.startsWith("/listings/") ||
@@ -22,6 +36,21 @@ export function BottomNav() {
     pathname.startsWith("/partner/")
   ) {
     return null;
+  }
+
+  let isAdminUser = false;
+  let isPartnerMode = false;
+  if (authUser) {
+    const hasApprovedListing = listings.some((item) => {
+      return item.ownerId === authUser.id;
+    });
+    const hasPendingListing = pendingPartners.some((item) => {
+      return item.ownerId === authUser.id;
+    });
+    isAdminUser = authUser.role === "admin";
+    isPartnerMode =
+      !isAdminUser &&
+      (authUser.role === "partner" || hasApprovedListing || hasPendingListing);
   }
 
   const isHomeRoute = pathname === "/";
@@ -49,7 +78,16 @@ export function BottomNav() {
 
   function getTabClass(isActive: boolean): string {
     if (isActive) {
+      if (isAdminUser) {
+        return "text-slate-900 font-bold";
+      }
+      if (isPartnerMode) {
+        return "text-[#ea580c] font-bold";
+      }
       return "text-[#0d9488] font-bold";
+    }
+    if (isPartnerMode) {
+      return "text-slate-500 hover:text-[#ea580c]";
     }
     return "text-slate-500 hover:text-[#0d9488]";
   }
@@ -59,6 +97,19 @@ export function BottomNav() {
       return 2.4;
     }
     return 1.9;
+  }
+
+  let activeBarClass = "absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#0d9488]";
+  let navSurfaceClass =
+    "sticky bottom-0 z-30 border-t border-slate-200/80 bg-white/95 backdrop-blur-md";
+  if (isAdminUser) {
+    activeBarClass = "absolute -top-1.5 h-0.5 w-8 rounded-full bg-slate-900";
+    navSurfaceClass =
+      "sticky bottom-0 z-30 border-t border-slate-300/90 bg-white/95 backdrop-blur-md";
+  } else if (isPartnerMode) {
+    activeBarClass = "absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#f97316]";
+    navSurfaceClass =
+      "sticky bottom-0 z-30 border-t border-orange-200/90 bg-[#fffaf5]/95 backdrop-blur-md";
   }
 
   let marketIconClass = "h-5 w-5";
@@ -74,10 +125,7 @@ export function BottomNav() {
   }
 
   return (
-    <nav
-      aria-label="เมนูหลัก"
-      className="sticky bottom-0 z-30 border-t border-slate-200/80 bg-white/95 backdrop-blur-md"
-    >
+    <nav aria-label="เมนูหลัก" className={navSurfaceClass}>
       <div className={gridColsClass}>
         <button
           type="button"
@@ -86,46 +134,78 @@ export function BottomNav() {
           }}
           className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] transition ${getTabClass(isAllActive)}`}
         >
-          {isAllActive && (
-            <span className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#0d9488]" />
-          )}
+          {isAllActive && <span className={activeBarClass} />}
           <Home className="h-5 w-5" strokeWidth={getStrokeWidth(isAllActive)} />
           <span>หน้าแรก</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            handleModeNavigate("market");
-          }}
-          className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] transition ${getTabClass(isMarketActive)}`}
-        >
-          {isMarketActive && (
-            <span className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#f97316]" />
-          )}
-          <Store
-            className={marketIconClass}
-            strokeWidth={getStrokeWidth(isMarketActive)}
-          />
-          <span className={marketLabelClass}>ตลาด</span>
-        </button>
+        {!isAdminUser && (
+          <button
+            type="button"
+            onClick={() => {
+              handleModeNavigate("market");
+            }}
+            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] transition ${getTabClass(isMarketActive)}`}
+          >
+            {isMarketActive && (
+              <span className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#f97316]" />
+            )}
+            <Store
+              className={marketIconClass}
+              strokeWidth={getStrokeWidth(isMarketActive)}
+            />
+            <span className={marketLabelClass}>ตลาด</span>
+          </button>
+        )}
 
-        <button
-          type="button"
-          onClick={() => {
-            handleModeNavigate("service");
-          }}
-          className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] transition ${getTabClass(isServiceActive)}`}
-        >
-          {isServiceActive && (
-            <span className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#0d9488]" />
-          )}
-          <Wrench
-            className="h-5 w-5"
-            strokeWidth={getStrokeWidth(isServiceActive)}
-          />
-          <span>หาช่าง</span>
-        </button>
+        {isAdminUser && (
+          <Link
+            href="/partner/dashboard"
+            className="relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-semibold text-[#ea580c] transition hover:bg-orange-50"
+          >
+            <Store className="h-5 w-5" strokeWidth={2} />
+            <span>ร้านค้า</span>
+          </Link>
+        )}
+
+        {!isPartnerMode && !isAdminUser && (
+          <button
+            type="button"
+            onClick={() => {
+              handleModeNavigate("service");
+            }}
+            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] transition ${getTabClass(isServiceActive)}`}
+          >
+            {isServiceActive && <span className={activeBarClass} />}
+            <Wrench
+              className="h-5 w-5"
+              strokeWidth={getStrokeWidth(isServiceActive)}
+            />
+            <span>หาช่าง</span>
+          </button>
+        )}
+
+        {isPartnerMode && (
+          <Link
+            href="/partner/dashboard"
+            className="relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-bold text-[#c2410c] transition hover:bg-orange-50"
+          >
+            <span className="flex h-6 w-10 items-center justify-center rounded-full bg-orange-100 text-[#ea580c]">
+              <Store className="h-4 w-4" strokeWidth={2.2} />
+            </span>
+            <span>ร้านค้า</span>
+          </Link>
+        )}
+
+        {isAdminUser && (
+          <Link
+            href="/admin"
+            className="relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-bold text-slate-900 transition hover:bg-slate-100"
+          >
+            <ShieldCheck className="h-5 w-5" strokeWidth={2.2} />
+            <span>แอดมิน</span>
+          </Link>
+        )}
 
         {!authUser && (
           <Link
@@ -143,9 +223,7 @@ export function BottomNav() {
               href="/notifications"
               className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] transition ${getTabClass(isNotifActive)}`}
             >
-              {isNotifActive && (
-                <span className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#0d9488]" />
-              )}
+              {isNotifActive && <span className={activeBarClass} />}
               <span className="relative inline-flex">
                 <Bell
                   className="h-5 w-5"
@@ -164,9 +242,7 @@ export function BottomNav() {
               href="/profile"
               className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] transition ${getTabClass(isProfileActive)}`}
             >
-              {isProfileActive && (
-                <span className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#0d9488]" />
-              )}
+              {isProfileActive && <span className={activeBarClass} />}
               <User
                 className="h-5 w-5"
                 strokeWidth={getStrokeWidth(isProfileActive)}
