@@ -28,6 +28,7 @@ import { BASE_ONLINE_PROVIDERS_OFFSET } from "@/data/mockData";
 import { useKlaiBaan } from "@/components/providers/KlaiBaanProvider";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
+import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
 import { Sparkline } from "@/components/ui/Sparkline";
 import { getRoleDisplayLabel } from "@/lib/auth";
 import {
@@ -305,12 +306,8 @@ export function AdminDashboard() {
         className="hidden w-[256px] shrink-0 flex-col border-r border-teal-900/20 bg-teal-800 text-white lg:sticky lg:top-0 lg:flex lg:h-screen"
       >
         <div className="flex items-center gap-3 border-b border-teal-700/80 px-5 py-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl shadow-sm ring-2 ring-white/25">
-            <img
-              src="/images/hornbill-icon.png"
-              alt="โลโก้นกเงือก ใกล้บ้าน อ.แว้ง"
-              className="h-full w-full object-cover"
-            />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#0d2420] shadow-sm ring-2 ring-emerald-300/35">
+            <HornbillLogoGraphic className="h-9 w-9" />
           </div>
           <div className="min-w-0">
             <p className="truncate text-[15px] font-extrabold leading-tight">

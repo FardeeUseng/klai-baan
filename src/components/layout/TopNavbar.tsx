@@ -22,6 +22,7 @@ import {
   FlyingHornbillSilhouette,
   HornbillIcon,
 } from "@/components/ui/HornbillIcon";
+import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
 import { getRoleDisplayLabel } from "@/lib/auth";
 import {
   buildHomeUrl,
@@ -263,12 +264,8 @@ export function TopNavbar() {
               }}
               className="group flex shrink-0 items-center gap-2.5"
             >
-              <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl shadow-[0_6px_16px_rgba(13,148,136,0.24)] ring-2 ring-teal-500/20 transition group-hover:scale-105 group-hover:ring-[#f97316]/40">
-                <img
-                  src="/images/hornbill-icon.png"
-                  alt="โลโก้นกเงือก ใกล้บ้าน อ.แว้ง"
-                  className="h-full w-full object-cover"
-                />
+              <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#0d2420] shadow-[0_6px_16px_rgba(13,148,136,0.28)] ring-2 ring-emerald-400/35 transition group-hover:scale-105 group-hover:ring-[#f97316]/60">
+                <HornbillLogoGraphic className="h-10 w-10" />
               </div>
               <div className="leading-tight">
                 <div className="flex items-center gap-1.5">

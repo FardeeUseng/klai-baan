@@ -44,6 +44,7 @@ import { DefaultAvatar } from "@/components/ui/DefaultAvatar";
 import { HornbillIcon } from "@/components/ui/HornbillIcon";
 import { LoadingOverlay } from "@/components/ui/LoadingOverlay";
 import { ShopCoverPlaceholder } from "@/components/ui/ShopCoverPlaceholder";
+import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
 import {
   formatThaiTimeLabel,
   getAreaById,
@@ -524,12 +525,8 @@ export function PartnerDashboardScreen({
       {/* Mobile Header */}
       <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-teal-100/90 bg-white/95 px-4 py-3 shadow-xs backdrop-blur-md md:hidden">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl shadow-sm ring-1 ring-teal-500/20">
-            <img
-              src="/images/hornbill-icon.png"
-              alt="โลโก้นกเงือก ใกล้บ้าน อ.แว้ง"
-              className="h-full w-full object-cover"
-            />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#0d2420] shadow-sm ring-1 ring-emerald-400/35">
+            <HornbillLogoGraphic className="h-8 w-8" />
           </div>
           <div className="min-w-0">
             <p className="truncate text-[14.5px] font-extrabold leading-tight text-slate-900">

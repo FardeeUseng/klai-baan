@@ -2,12 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { WaengBackdropFlanks } from "@/components/ui/WaengBackdropFlanks";
+import { WaengCulturalBanner } from "@/components/ui/WaengCulturalBanner";
+import { HornbillLogoGraphic } from "@/components/ui/WaengGraphicIcons";
 
 interface LoadingOverlayProps {
   isOpen: boolean;
   message?: string;
   subMessage?: string;
 }
+
+const HEX_CLIP_STYLE = {
+  clipPath: "polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%)",
+};
 
 export function LoadingOverlay({
   isOpen,
@@ -29,24 +36,53 @@ export function LoadingOverlay({
       role="status"
       aria-live="polite"
       aria-busy="true"
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/35 px-4 backdrop-blur-[3px]"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-[#06110e]/75 p-4 backdrop-blur-md"
     >
-      <div className="flex w-full max-w-[280px] flex-col items-center rounded-3xl border border-white/80 bg-[#fffdf9]/95 px-6 py-7 text-center shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
-        <div className="relative flex h-20 w-20 items-center justify-center">
-          <div className="absolute inset-0 animate-spin rounded-full border-4 border-teal-100 border-t-[#0d9488] border-r-[#f97316]" />
-          <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-sm ring-2 ring-teal-50">
-            <img
-              src="/images/hornbill-icon.png"
-              alt="ใกล้บ้าน"
-              className="h-full w-full object-cover"
-            />
+      <WaengBackdropFlanks accent="emerald" />
+
+      <div className="relative z-10 w-full max-w-[390px] overflow-hidden rounded-[26px] border border-emerald-200/15 bg-[#101f1c] text-white shadow-[0_32px_90px_rgba(0,0,0,0.65),0_0_0_1px_rgba(52,211,153,0.08)]">
+        {/* Top Header */}
+        <div className="px-6 pb-3 pt-5 text-center">
+          <p className="text-[10.5px] font-bold tracking-wider text-emerald-300/90">
+            ใกล้บ้าน • อ.แว้ง ดินแดนนกเงือก
+          </p>
+          <h2 className="mt-0.5 text-[20px] font-extrabold leading-snug tracking-tight text-white">
+            {message}
+          </h2>
+        </div>
+
+        {/* Full-Bleed Hala-Bala Hornbill Banner with Glowing Animated Hex Emblem */}
+        <div className="relative h-[168px] w-full overflow-hidden bg-[#0c1a17]">
+          <WaengCulturalBanner accent="emerald" />
+
+          <div className="relative z-10 flex h-full w-full items-center justify-center">
+            <div className="relative flex h-24 w-24 items-center justify-center">
+              <div className="absolute inset-0 animate-spin rounded-full border-[3px] border-emerald-900/70 border-r-[#f97316] border-t-emerald-300 shadow-[0_0_28px_rgba(52,211,153,0.4)]" />
+              <div
+                style={HEX_CLIP_STYLE}
+                className="flex h-[78px] w-[78px] items-center justify-center bg-emerald-400/35 shadow-[0_0_32px_rgba(52,211,153,0.5)] backdrop-blur-xs"
+              >
+                <div
+                  style={HEX_CLIP_STYLE}
+                  className="flex h-[66px] w-[66px] items-center justify-center bg-[#0f241f]/95"
+                >
+                  <HornbillLogoGraphic className="h-12 w-12 animate-pulse" />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <p className="mt-4 text-[15px] font-extrabold text-slate-900">
-          {message}
-        </p>
-        <p className="mt-1 text-xs font-medium text-slate-500">{subMessage}</p>
+        {/* Bottom Subtitle + Progress Shimmer */}
+        <div className="space-y-4 px-6 pb-6 pt-2 text-center">
+          <p className="text-[13.5px] leading-relaxed text-slate-200">
+            {subMessage}
+          </p>
+
+          <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-emerald-950/90 ring-1 ring-emerald-400/20">
+            <div className="absolute inset-y-0 left-0 w-2/3 animate-pulse rounded-full bg-gradient-to-r from-[#0d9488] via-emerald-300 to-[#f97316]" />
+          </div>
+        </div>
       </div>
     </div>,
     document.body

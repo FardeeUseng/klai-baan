@@ -3,7 +3,16 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Lock, LogIn, ShieldCheck, UserPlus, X } from "lucide-react";
+import {
+  LogIn,
+  PhoneCall,
+  ShieldCheck,
+  UserPlus,
+  X,
+} from "lucide-react";
+import { WaengBackdropFlanks } from "@/components/ui/WaengBackdropFlanks";
+import { WaengCulturalBanner } from "@/components/ui/WaengCulturalBanner";
+import { HexLockGraphic } from "@/components/ui/WaengGraphicIcons";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 
 interface AuthGateModalProps {
@@ -13,6 +22,10 @@ interface AuthGateModalProps {
   returnPath: string;
   onClose: () => void;
 }
+
+const HEX_CLIP_STYLE = {
+  clipPath: "polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%)",
+};
 
 export function AuthGateModal({
   isOpen,
@@ -59,11 +72,13 @@ export function AuthGateModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06110e]/75 p-4 backdrop-blur-md"
       onClick={() => {
         onClose();
       }}
     >
+      <WaengBackdropFlanks accent="emerald" />
+
       <div
         role="dialog"
         aria-modal="true"
@@ -71,22 +86,23 @@ export function AuthGateModal({
         onClick={(event) => {
           event.stopPropagation();
         }}
-        className="w-full max-w-md overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+        className="relative z-10 w-full max-w-[400px] overflow-hidden rounded-[26px] border border-emerald-200/15 bg-[#101f1c] text-white shadow-[0_32px_90px_rgba(0,0,0,0.65),0_0_0_1px_rgba(52,211,153,0.08)]"
       >
-        <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-[#0f766e] to-[#0d9488] px-5 py-4 text-white">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/20 ring-1 ring-white/30">
-              <Lock className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <h2
-                id="auth-gate-title"
-                className="text-[16px] font-extrabold leading-snug"
-              >
-                เข้าสู่ระบบก่อนสั่งซื้อ / จองคิว
-              </h2>
-              <p className="truncate text-xs text-white/90">{shopName}</p>
-            </div>
+        {/* Top Title Header */}
+        <div className="flex items-start justify-between gap-3 px-6 pb-3 pt-5">
+          <div className="min-w-0">
+            <p className="text-[10.5px] font-bold tracking-wider text-emerald-300/90">
+              ใกล้บ้าน • อ.แว้ง ดินแดนนกเงือก
+            </p>
+            <h2
+              id="auth-gate-title"
+              className="mt-0.5 text-[20px] font-extrabold leading-snug tracking-tight text-white"
+            >
+              เข้าสู่ระบบก่อน{actionLabel}
+            </h2>
+            <p className="mt-0.5 truncate text-xs font-medium text-slate-300/85">
+              {shopName}
+            </p>
           </div>
 
           <button
@@ -95,28 +111,67 @@ export function AuthGateModal({
               onClose();
             }}
             aria-label="ปิดหน้าต่าง"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/15 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 px-5 py-5">
-          <div className="flex items-start gap-2.5 rounded-2xl border border-teal-200/80 bg-[#ecfdf5] px-3.5 py-3 text-xs leading-relaxed text-[#0f766e]">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#0d9488]" />
-            <p className="font-medium">
-              กรุณาเข้าสู่ระบบก่อน{actionLabel}ในระบบ เพื่อให้คุณติดตามสถานะคำสั่งซื้อแบบเรียลไทม์ได้
-              และช่วยปกป้องร้านค้าชุมชนใน อ.แว้ง จากคำสั่งซื้อปลอมครับ
-            </p>
+        {/* Full-Bleed Hala-Bala Hornbill Banner with Glowing Emerald Hex Lock */}
+        <div className="relative h-[176px] w-full overflow-hidden bg-[#0c1a17]">
+          <WaengCulturalBanner accent="emerald" />
+
+          <div className="relative z-10 flex h-full w-full items-center justify-center">
+            <div
+              style={HEX_CLIP_STYLE}
+              className="flex h-[84px] w-[84px] items-center justify-center bg-emerald-400/35 shadow-[0_0_38px_rgba(52,211,153,0.55)] backdrop-blur-xs"
+            >
+              <div
+                style={HEX_CLIP_STYLE}
+                className="flex h-[70px] w-[70px] items-center justify-center bg-[#0f241f]/95"
+              >
+                <HexLockGraphic className="h-11 w-11" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="space-y-4 px-6 pb-6 pt-2">
+          <p className="text-[13px] leading-relaxed text-slate-200">
+            เข้าสู่ระบบเพื่อเปิดหน้าติดตามสถานะคำสั่งซื้อแบบเรียลไทม์
+            และช่วยให้ชุมชน อ.แว้ง ปลอดภัยจากคำสั่งซื้อปลอมครับ
+          </p>
+
+          <div className="space-y-2">
+            <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-400/25 bg-emerald-950/60 px-3.5 py-2.5 text-[12px] font-medium leading-snug text-emerald-200">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-emerald-400/15 text-emerald-300">
+                <ShieldCheck className="h-3.5 w-3.5" />
+              </span>
+              <span>
+                หลังเข้าสู่ระบบจะพากลับหน้าร้านและเปิดฟอร์ม{actionLabel}ให้อัตโนมัติ
+              </span>
+            </div>
+
+            <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/25 bg-amber-950/45 px-3.5 py-2.5 text-[12px] font-medium leading-snug text-amber-200">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-amber-400/15 text-amber-300">
+                <PhoneCall className="h-3.5 w-3.5" />
+              </span>
+              <span>
+                ยังกด <strong className="text-amber-100">โทรติดต่อ</strong> หรือ{" "}
+                <strong className="text-amber-100">ทัก LINE</strong>{" "}
+                ได้ทันทีโดยไม่ต้องเข้าสู่ระบบ
+              </span>
+            </div>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2.5 pt-1">
             <Link
               href={loginHref}
               onClick={() => {
                 onClose();
               }}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-4 text-sm font-extrabold text-white shadow-sm transition hover:brightness-105 active:scale-[0.98]"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#f97316] to-[#ea580c] px-4 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(249,115,22,0.36)] transition hover:brightness-110 active:scale-[0.98]"
             >
               <LogIn className="h-4 w-4 shrink-0" />
               <span>เข้าสู่ระบบ</span>
@@ -127,19 +182,12 @@ export function AuthGateModal({
               onClick={() => {
                 onClose();
               }}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#0d9488] bg-white px-4 text-sm font-extrabold text-[#0f766e] transition hover:bg-[#ecfdf5] active:scale-[0.98]"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-950/50 px-4 text-sm font-bold text-emerald-200 transition hover:border-emerald-300/60 hover:bg-emerald-900/50 hover:text-white active:scale-[0.98]"
             >
               <UserPlus className="h-4 w-4 shrink-0" />
               <span>สมัครสมาชิกใหม่</span>
             </Link>
           </div>
-
-          <p className="text-center text-[11.5px] text-slate-500">
-            หมายเหตุ: คุณยังสามารถกด{" "}
-            <strong className="text-slate-700">โทรติดต่อ</strong> หรือ{" "}
-            <strong className="text-slate-700">ทัก LINE</strong>{" "}
-            ได้ทันทีโดยไม่ต้องเข้าสู่ระบบ
-          </p>
         </div>
       </div>
     </div>,

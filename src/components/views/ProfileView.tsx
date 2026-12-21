@@ -1715,7 +1715,7 @@ export function ProfileView({
       <ConfirmModal
         isOpen={showLogoutConfirm}
         title="ยืนยันออกจากระบบ"
-        description="คุณต้องการออกจากระบบบัญชีใกล้บ้านใช่หรือไม่? สามารถกลับเข้าสู่ระบบได้ทุกเมื่อ"
+        description="คุณต้องการออกจากระบบบัญชีใกล้บ้านใช่หรือไม่?"
         confirmLabel="ออกจากระบบ"
         cancelLabel="ยกเลิก"
         variant="danger"
